@@ -79,26 +79,21 @@ function psql(sql) {
     // ---- the landing card pin ----
     await page.reload();
     await page.waitForSelector('.note-tile', { timeout: 15000 });
-    const cardSel = (body) => page.locator('.note-tile', { hasText: body }).first();
+    const cardSel = (body) => page.locator(`.note-tile[data-note-id="${idOf(body)}"]`).first(); // a live note's text is its textarea's value, not visible text
     const todayWrite = cardSel('Today write');
-    const pinEl = todayWrite.locator('.note-pin');
-    check('a task card wears the pushpin', await pinEl.count() === 1);
-    check('a non-task card has none', await cardSel('Plain note').locator('.note-pin').count() === 0);
+    const pinEl = todayWrite.locator('.pin-chip');
+    check('a task tile wears the component\'s own pushpin', await pinEl.count() === 1 && await pinEl.isVisible());
+    check('a non-task tile shows none', !(await cardSel('Plain note').locator('.pin-chip').isVisible().catch(() => false)));
     const corner = await todayWrite.evaluate((card) => {
-      const c = card.getBoundingClientRect();
-      const p = card.querySelector('.note-pin').getBoundingClientRect();
-      return { right: Math.round(c.right - p.right), bottom: Math.round(c.bottom - p.bottom) };
+      const n = card.querySelector('.sticky-note').getBoundingClientRect();
+      const p = card.querySelector('.pin-chip').getBoundingClientRect();
+      return { inside: p.left >= n.left && p.right <= n.right && p.top >= n.top && p.bottom <= n.bottom, lowerHalf: p.top > n.top + n.height / 2 };
     });
-    check('the pin sits in the bottom-right corner', corner.right <= 12 && corner.bottom <= 12, JSON.stringify(corner));
-    const faint = await pinEl.evaluate((el) => +getComputedStyle(el).opacity);
-    await pinEl.hover();
-    await page.waitForFunction((sel) => +getComputedStyle(document.querySelector(sel)).opacity > 0.5,
-      `.note-tile[data-note-id="${idOf('Today write')}"] .note-pin`, { timeout: 2000 }).catch(() => {});
-    const hovered = await pinEl.evaluate((el) => +getComputedStyle(el).opacity);
-    check('faint at rest, darker under the pointer', faint < 0.3 && hovered > 0.5, `${faint} → ${hovered}`);
+    check('the pin sits inside the note, in its bottom row', corner.inside && corner.lowerHalf, JSON.stringify(corner));
+    check('the pin is not lit at rest', !(await pinEl.evaluate((el) => el.classList.contains('active'))));
     const urlBefore = page.url();
     await pinEl.click();
-    await page.waitForFunction((id) => !!document.querySelector(`.note-tile[data-note-id="${id}"] .note-pin.pinned`), idOf('Today write'));
+    await page.waitForFunction((id) => !!document.querySelector(`.note-tile[data-note-id="${id}"] .pin-chip.active`), idOf('Today write'));
     await page.waitForFunction(() => true);
     const pinnedAt = psql(`SELECT pinned_at IS NOT NULL FROM note WHERE note_id=${idOf('Today write')}`);
     check('clicking pins it (lit, stored)', pinnedAt === 't');
@@ -113,7 +108,7 @@ function psql(sql) {
     const tracks = () => page.evaluate(() =>
       getComputedStyle(document.querySelector('.daily-grid')).gridTemplateColumns.split(' ').filter(Boolean).length);
     check('wide window: the daily board is 4 across', (await tracks()) === 4, String(await tracks()));
-    check('the pinned card shows lit on the board', await page.locator('.daily-grid .note-tile').first().locator('.note-pin.pinned').count() === 1);
+    check('the pinned card shows lit on the board', await page.locator('.daily-grid .note-tile').first().locator('.pin-chip.active').count() === 1);
     await page.setViewportSize({ width: 760, height: 1200 });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.daily-grid')).gridTemplateColumns.split(' ').length < 4);
     check('narrow window: fewer columns', (await tracks()) < 4, String(await tracks()));

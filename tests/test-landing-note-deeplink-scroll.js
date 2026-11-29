@@ -92,7 +92,7 @@ const LATENCY_MS = 300; // widgets must straggle in while the settle-scroll runs
   await card.waitFor({ timeout: 10000 });
   check('note card appears on the landing page', true);
 
-  await card.click();
+  await card.locator('.note-tile-ctx').click(); // the caption opens the modal (the note itself is live)
   // Since 2026-11-25 a note card opens the note MODAL; its pad tile opens
   // the pad at the note (NOTE_UI_PLAN.md §7).
   await page.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 15000 });

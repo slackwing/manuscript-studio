@@ -66,6 +66,7 @@ func homeNoteOf(n database.HomeNote, nameOf func(int) string) homeNote {
 	if n.ManuscriptID != nil {
 		if name := nameOf(*n.ManuscriptID); name != "" {
 			manuscript = name
+			hn.ManuscriptName = name
 		}
 	}
 	if n.SketchID != nil {

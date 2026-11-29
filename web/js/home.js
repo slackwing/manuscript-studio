@@ -246,10 +246,12 @@ const WriteSysHome = {
     matches.forEach(n => grid.appendChild(this.noteCardEl(n)));
   },
 
-  // A note in a grid (2026-11-29): the TILE is the sticky note itself — the
-  // shared component, read-only, at its own width — followed by a foot row
-  // (where it lives · the daily-tasks pin). No frame of its own: the rounded
-  // card is for manuscripts / scratchpads / boards. Clicking opens the modal.
+  // A note in a grid (2026-11-29): the tile is THE live note — the shared
+  // component, every chip and control, bound to the API (note-widget.js
+  // mountLiveNote: the same mount the modal and the veil use) — followed by
+  // a caption with where it lives, which opens the note modal (placements).
+  // No frame of its own: the rounded card is for manuscripts / scratchpads /
+  // boards. Someone else's note keeps its text theirs (lockBody).
   noteCardEl(n) {
     const ctx = n.context || 'no context';
     const tile = document.createElement('div');
@@ -259,56 +261,44 @@ const WriteSysHome = {
     if (n.scratchpad_id) tile.dataset.scratchpadId = n.scratchpad_id;
     if (n.manuscript_id) tile.dataset.manuscriptId = n.manuscript_id;
     if (n.sentence_id) tile.dataset.sentenceId = n.sentence_id;
-    tile.tabIndex = 0;
-    tile.setAttribute('role', 'button');
-    tile.title = 'Open note';
 
     const W = window.WriteSysNoteWidget;
-    if (W) {
-      tile.appendChild(W.buildNoteElement(n, {}, { readOnly: true, showComplete: false }));
+    const slot = document.createElement('div');
+    slot.className = 'note-tile-note';
+    tile.appendChild(slot);
+    if (W && W.mountLiveNote) {
+      const me = (window.currentSession && window.currentSession.username) || '';
+      W.mountLiveNote(slot, n, {
+        lockBody: !!(n.owner && me && n.owner !== me),
+        onGone: () => { tile.remove(); this.afterTileGone(); },
+        onPinned: () => {},
+      });
     } else {
       const body = document.createElement('p');
       body.className = 'note-readonly-body';
       body.textContent = n.body || n.default_body || '(empty note)';
-      tile.appendChild(body);
+      slot.appendChild(body);
     }
 
     const foot = document.createElement('div');
     foot.className = 'note-tile-foot';
-    const ctxSpan = document.createElement('span');
-    ctxSpan.className = 'note-tile-ctx';
-    ctxSpan.textContent = ctx;
-    ctxSpan.title = ctx;
-    foot.appendChild(ctxSpan);
-    // Pin to the daily-tasks board (048): its own button at the foot's right.
-    if (W && W.pinnable && W.pinnable(n)) {
-      const pin = document.createElement('span');
-      pin.className = 'note-pin' + (n.pinned_at ? ' pinned' : '');
-      pin.setAttribute('role', 'button');
-      pin.tabIndex = 0;
-      pin.title = n.pinned_at ? 'Pinned to daily tasks' : 'Pin to daily tasks';
-      pin.innerHTML = W.PIN_SVG(15);
-      const toggle = async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const was = n.pinned_at || null;
-        n.pinned_at = was ? null : new Date().toISOString();
-        pin.classList.toggle('pinned', !!n.pinned_at);
-        pin.title = n.pinned_at ? 'Pinned to daily tasks' : 'Pin to daily tasks';
-        try {
-          await window.WriteSysNoteAPI.setPinned(n.note_id, !was);
-        } catch (err) {
-          n.pinned_at = was;
-          pin.classList.toggle('pinned', !!was);
-          pin.title = was ? 'Pinned to daily tasks' : 'Pin to daily tasks';
-        }
-      };
-      pin.addEventListener('click', toggle);
-      pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(e); });
-      foot.appendChild(pin);
-    }
+    const ctxBtn = document.createElement('span');
+    ctxBtn.className = 'note-tile-ctx';
+    ctxBtn.textContent = ctx;
+    ctxBtn.title = 'Open';
+    ctxBtn.setAttribute('role', 'button');
+    ctxBtn.tabIndex = 0;
+    foot.appendChild(ctxBtn);
     tile.appendChild(foot);
     return tile;
+  },
+
+  // A tile left the grid (deleted / completed): the section counts and the
+  // board's count follow.
+  afterTileGone() {
+    const grid = document.querySelector('#home-root .board-page [data-note-grid]');
+    const count = document.querySelector('#home-root .board-head .home-count');
+    if (grid && count) count.textContent = String(grid.querySelectorAll('.note-tile').length);
   },
 
   // opts.ghost ('manuscript'|'scratchpad') appends the ghost creation card
@@ -541,11 +531,13 @@ const WriteSysHome = {
   // note, editable, with a card per placement under it. (It used to "open
   // in context" — with placements a note has no single source.)
   wireNoteCards(root) {
-    root.querySelectorAll('.note-tile[role="button"]').forEach(card => {
-      const noteId = parseInt(card.dataset.noteId, 10);
+    // The caption under a tile opens the note modal (placements); the note
+    // itself is live — clicks in it edit.
+    root.querySelectorAll('.note-tile .note-tile-ctx[role="button"]').forEach(btn => {
+      const noteId = parseInt(btn.closest('.note-tile').dataset.noteId, 10);
       const open = () => { if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(noteId); };
-      card.addEventListener('click', open);
-      card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+      btn.addEventListener('click', open);
+      btn.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     });
   },
 

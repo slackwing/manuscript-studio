@@ -48,7 +48,7 @@ function psql(sql) {
   check('link shows the daily view in place', page.url().includes(`manuscript_id=${M}`) && /home\.html/.test(page.url()));
 
   // --- 16 of the 18 eligible; none from today, none non-task ---
-  const bodies = await page.locator('.note-tile').allInnerTexts();
+  const bodies = await page.locator('.note-tile .note-input').evaluateAll((ts) => ts.map((x) => x.value)); // the live note's text is its textarea's value
   check('shows exactly 16 cards', bodies.length === 16, `cards=${bodies.length}`);
   check('all cards are eligible seeds', bodies.every(b => b.includes('Daily seed')));
   check('today-created and non-task notes excluded',
@@ -116,7 +116,7 @@ function psql(sql) {
   await page.waitForSelector('.note-tile', { timeout: 8000 });
   const ruled = await page.evaluate(() => {
     const cards = [...document.querySelectorAll('.note-tile')];
-    const types = cards.map(c => (c.querySelector('.dim-type') || {}).textContent || '');
+    const types = cards.map(c => ((c.querySelector('.dim-type .dim-label') || c.querySelector('.dim-type') || {}).textContent || '').trim());
     return {
       total: cards.length,
       hone: types.filter(t => t === 'hone').length,

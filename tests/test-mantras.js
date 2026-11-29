@@ -120,12 +120,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       covers: r.left === 0 && r.top === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight,
       opacity: getComputedStyle(v).opacity, cols: g.style.getPropertyValue('--mv-cols'), n: notes.length,
       widths: notes.map((n) => Math.round(n.getBoundingClientRect().width)), std: Math.round(std),
-      readOnly: notes.every((n) => !n.querySelector('textarea') && !n.querySelector('.note-del')),
+      full: notes.every((n) => n.querySelector('textarea.note-input') && n.querySelector('.dim-type')),
       texts: notes.map((n) => n.textContent.slice(0, 20)), passThrough: !v.contains(hit),
     };
   });
   check('holding Shift in a panel: the SHELL veil covers the whole window, faded in', veil.covers && veil.opacity === '1', JSON.stringify(veil));
-  check('the veil shows the 2 mantra notes read-only at the standard width, in a 1×2 forming square', veil.n === 2 && veil.cols === '2' && veil.widths.every((w) => w === veil.std) && veil.readOnly, JSON.stringify(veil));
+  check('the veil shows the 2 mantra notes — THE note component, full — at the standard width, in a 1×2 forming square', veil.n === 2 && veil.cols === '2' && veil.widths.every((w) => w === veil.std) && veil.full, JSON.stringify(veil));
   check('the veil takes no pointer (looked at, never clicked)', veil.passThrough);
   await page.keyboard.up('Shift');
   await page.waitForFunction(() => !document.querySelector('#mantras-veil.on'), null, { timeout: 3000 });

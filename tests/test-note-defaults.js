@@ -88,10 +88,10 @@ const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5
 
     // Landing card: the default, quietly.
     await page.goto(new URL('home.html', TEST_URL).href);
-    const card = page.locator(`.note-tile:has(.sticky-note[data-note-id="${noteId}"]) .note-readonly-body`);
+    const card = page.locator(`.note-tile:has(.sticky-note[data-note-id="${noteId}"]) .note-input`);
     await card.waitFor();
-    const c = await card.evaluate((e) => ({ text: e.textContent, quiet: e.classList.contains('note-default-text'), color: getComputedStyle(e).color }));
-    check('landing card shows the default, styled as one', c.text === '{adjective} {something here}' && c.quiet, JSON.stringify(c));
+    const c = await card.evaluate((e) => ({ value: e.value, placeholder: e.placeholder }));
+    check('landing tile (the live note) shows the default as its placeholder', c.value === '' && c.placeholder === '{adjective} {something here}', JSON.stringify(c));
     await shot(page, 'default-landing');
     await page.close();
 

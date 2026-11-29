@@ -196,3 +196,19 @@ the board (POST boards/{id}/notes with the text and the card's own colour /
 type picks; the prescription wins). An empty Notes grid keeps the grid so
 the first grey note shows. Tests moved from `.card-note` to `.note-tile`;
 `test-home-free-note` types into the creator.
+
+## §10 One live note (2026-11-29, later the same day)
+
+§9's tiles were read-only — a second presentation (no textarea, no type /
+priority chips, no colour circle, 153px tall against the margin's 213).
+Andrew: *"they don't have all the parameters chips etc as a regular note …
+ONE PIECE OF CODE."* Now `note-widget.js` owns the whole thing:
+`apiHandlers(note, {host, onGone, onPinned})` is the one handler set bound
+to note-api.js, and `mountLiveNote(host, note, {onGone, onPinned, lockBody,
+focus})` mounts the full component with it (re-mounting on a colour change,
+dims in place). The modal (`rerender`), the tiles (`noteCardEl`) and the
+veil all call it. The tile's foot pin is gone (the component has its pin
+chip); the caption opens the modal. `.sticky-note` has `min-height: var(
+--sticky-note-width)` — at least a square, everywhere — and the uncreated
+note's own 215px is gone. The textarea also carries its text as its
+default value, so a note's text is readable as text (tests, hasText).

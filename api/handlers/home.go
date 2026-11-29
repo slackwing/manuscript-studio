@@ -49,20 +49,23 @@ type homeScratchpad struct {
 // A note card for the landing grid (NOTES_PLAN.md Phase 3): the note itself plus
 // a short human context ("The Wildfire", a scratchpad title, or "").
 type homeNote struct {
-	NoteID       int          `json:"note_id"`
-	Color        string       `json:"color"`
-	Body         string       `json:"body"`
-	DefaultBody  string       `json:"default_body,omitempty"` // 052: shown while body is blank
-	Priority     string       `json:"priority"`
-	TaskType     string       `json:"task_type"`
-	Impact       string       `json:"impact"`
-	Blocked      bool         `json:"blocked"`
-	UpdatedAt    time.Time    `json:"updated_at"`
-	Context      string       `json:"context"` // display label
-	ManuscriptID *int         `json:"manuscript_id,omitempty"`
-	ScratchpadID *int         `json:"scratchpad_id,omitempty"`
-	SentenceID   string       `json:"sentence_id,omitempty"`
-	Tags         []models.Tag `json:"tags,omitempty"`
+	NoteID       int       `json:"note_id"`
+	Color        string    `json:"color"`
+	Body         string    `json:"body"`
+	DefaultBody  string    `json:"default_body,omitempty"` // 052: shown while body is blank
+	Priority     string    `json:"priority"`
+	TaskType     string    `json:"task_type"`
+	Impact       string    `json:"impact"`
+	Blocked      bool      `json:"blocked"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Context      string    `json:"context"` // display label
+	ManuscriptID *int      `json:"manuscript_id,omitempty"`
+	// ManuscriptName: the linked manuscript's display name (the note
+	// component's manuscript chip reads it, as the modal's note does).
+	ManuscriptName string       `json:"manuscript_name,omitempty"`
+	ScratchpadID   *int         `json:"scratchpad_id,omitempty"`
+	SentenceID     string       `json:"sentence_id,omitempty"`
+	Tags           []models.Tag `json:"tags,omitempty"`
 	// Daily-tasks page only: points were awarded to this note today.
 	DoneToday bool `json:"done_today,omitempty"`
 	// Set for completed notes — shown in All notes, filtered from the

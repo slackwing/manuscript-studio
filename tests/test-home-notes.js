@@ -31,24 +31,26 @@ function psql(sql) {
   const headings = await page.locator('.home-section-head h2').allTextContents();
   check('Notes section present on the landing page', headings.some(h => /notes/i.test(h)), headings.join(','));
 
-  // The note card mounts the SHARED note component (read-only + card variant),
-  // so its body/chips come from buildNoteElement. Body + color + context here.
+  // A note in the grid IS the live note component (2026-11-29): textarea,
+  // chips, controls — the same element the margin and the modal show.
   const card = page.locator('.note-tile').first();
-  check('a note card is rendered', await page.locator('.note-tile').count() >= 1);
-  check('card mounts the shared note component (read-only card variant)',
-    await card.locator('.sticky-note.sticky-note-readonly').count() === 1);
-  const bodyText = await card.locator('.note-readonly-body').textContent().catch(() => '');
-  check('card shows the note body', /landing-grid note/.test(bodyText), bodyText.trim());
-  check('card body is NOT editable (no textarea)', await card.locator('textarea').count() === 0);
-  const isOrange = await card.evaluate(el => el.classList.contains('color-orange')).catch(() => false);
-  check('card wears the note color (orange)', isOrange);
+  check('a note tile is rendered', await page.locator('.note-tile').count() >= 1);
+  check('the tile mounts THE note component — live (a textarea, the type chip, the colour circle), not a variant',
+    await card.locator('.sticky-note:not(.sticky-note-readonly) textarea.note-input').count() === 1
+    && await card.locator('.sticky-note .dim-type').count() === 1
+    && await card.locator('.sticky-note .sticky-note-color-circle').count() === 1);
+  const bodyText = await card.locator('.note-input').inputValue().catch(() => '');
+  check('tile shows the note body', /landing-grid note/.test(bodyText), bodyText.trim());
+  const isOrange = await card.evaluate(el => el.classList.contains('color-orange') && !!el.querySelector('.sticky-note.color-orange')).catch(() => false);
+  check('tile wears the note color (orange)', isOrange);
   const ctx = await card.locator('.note-tile-ctx').textContent().catch(() => '');
-  check('card shows the scratchpad context', /My Pad/.test(ctx), ctx.trim());
+  check('tile caption shows the scratchpad context', /My Pad/.test(ctx), ctx.trim());
+  const dims = await card.locator('.sticky-note').evaluate(el => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; });
+  check('the note is at least a square (its width is its minimum height)', dims.w === 232 && dims.h >= dims.w, JSON.stringify(dims));
   // Component-owned typography (notes/note-widget.css): ONE line-height
-  // everywhere — home.css once restated the body rule with 1.25 while the
-  // base said 1.2 (the drift the settings modal made visible).
-  const lh = await card.locator('.note-readonly-body').evaluate(el => getComputedStyle(el).lineHeight);
-  check('card body wears the component line-height (21.6px = 1.2 × 18px)', lh === '21.6px', lh);
+  // everywhere.
+  const lh = await card.locator('.note-input').evaluate(el => getComputedStyle(el).lineHeight);
+  check('tile body wears the component line-height (21.6px = 1.2 × 18px)', lh === '21.6px', lh);
 
   await page.screenshot({ path: `${OUT}/home-notes.png` });
 
@@ -67,7 +69,7 @@ function psql(sql) {
   await page.locator('#nf-text').fill('Come back');
   await page.waitForFunction(() => document.querySelectorAll('.note-tile').length === 1, null, { timeout: 5000 });
   check('literal text search narrows to the matching note',
-    /Come back/.test(await page.locator('.note-tile .note-readonly-body').first().textContent()));
+    /Come back/.test(await page.locator('.note-tile .note-input').first().inputValue()));
   await page.locator('#nf-text').fill('Come on back');
   await page.waitForFunction(() => document.querySelectorAll('.note-tile').length === 0, null, { timeout: 5000 });
   check('literal match only — "Come on back" matches nothing',
@@ -88,7 +90,7 @@ function psql(sql) {
   const doneCard = page.locator('.note-tile.note-done');
   check('All notes lists the completed note', await doneCard.count() === 1);
   check('completed card wears the done marker',
-    /A finished thought/.test(await doneCard.locator('.note-readonly-body').textContent().catch(() => '')));
+    /A finished thought/.test(await doneCard.locator('.note-input').inputValue().catch(() => '')));
   await page.goto(HOME_URL);
   await page.waitForSelector('.note-tile');
   check('landing grid hides the completed note',

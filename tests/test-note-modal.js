@@ -38,7 +38,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.waitForSelector(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`, { timeout: 20000 });
 
   // ---- open: the modal, not the context ----
-  await page.click(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`);
+  await page.click(`#home-root .note-tile[data-note-id=\"${seeded.noteId}\"] .note-tile-ctx`);
   await page.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
   await page.waitForSelector('.nm-overlay .nm-cards .nm-card', { timeout: 10000 });
   const opened = await page.evaluate(() => {
@@ -105,7 +105,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const H = { 'X-CSRF-Token': sessionStorage.getItem('csrf_token') || localStorage.getItem('csrf_token') };
     for (const sid of [s7, s9]) await fetch(`api/notes/${id}/sentences/${encodeURIComponent(sid)}`, { method: 'PUT', headers: H });
   }, { id: seeded.noteId, s7, s9 });
-  await page.click(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`);
+  await page.click(`#home-root .note-tile[data-note-id=\"${seeded.noteId}\"] .note-tile-ctx`);
   await page.waitForFunction(() => document.querySelectorAll('.nm-overlay .nm-card').length === 5, null, { timeout: 10000 });
   check('five placements tile as a 3-column forming square', (await page.evaluate(() => document.querySelector('.nm-cards').style.getPropertyValue('--nm-cols'))) === '3');
 
@@ -116,7 +116,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('a manuscript card opens the book at that sentence (and closes the modal)', framed.modalGone && framed.src.includes('note-sentence=' + encodeURIComponent(s2)), JSON.stringify(framed));
   await page.evaluate(() => window.WriteSysTabs.activate(null));
   await page.waitForSelector(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`, { timeout: 15000 });
-  await page.click(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`);
+  await page.click(`#home-root .note-tile[data-note-id=\"${seeded.noteId}\"] .note-tile-ctx`);
   await page.waitForSelector('.nm-overlay .nm-card-pad', { timeout: 10000 });
   await page.click('.nm-overlay .nm-card-pad');
   await page.waitForSelector('.spm-overlay .ProseMirror', { timeout: 15000 });
@@ -142,7 +142,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('a sketch got a note', !!sketchNote, String(sketchNote));
   if (sketchNote) {
     await page.waitForSelector(`#home-root .note-tile[data-note-id="${sketchNote}"]`, { timeout: 15000 });
-    await page.click(`#home-root .note-tile[data-note-id="${sketchNote}"]`);
+    await page.click(`#home-root .note-tile[data-note-id=\"${sketchNote}\"] .note-tile-ctx`);
     await page.waitForSelector('.nm-overlay .nm-card', { timeout: 10000 });
     const sk = await page.evaluate(() => [...document.querySelectorAll('.nm-overlay .nm-card')].map((c) => (c.classList.contains('card-scratchpad') ? 's' : 'm') + ':' + ((c.querySelector('.nm-card-sub') || {}).textContent || '')));
     check('the sketch note\'s modal shows its sketch\'s pad as a "sketch" tile', sk.length === 1 && sk[0] === 's:sketch', JSON.stringify(sk));
@@ -153,7 +153,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- the modal covers ITS PANE, never the screen (AGENTS.md N16, 2026-11-29) ----
   {
     // Unsplit: the overlay fills Home's pane — below the chrome, full width, to the bottom.
-    await page.click(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`);
+    await page.click(`#home-root .note-tile[data-note-id=\"${seeded.noteId}\"] .note-tile-ctx`);
     await page.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
     const solo = await page.evaluate(() => {
       const ovEl = document.querySelector('.nm-overlay');
@@ -182,7 +182,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.evaluate(() => window.WriteSysTabs.activate(null)); // Home takes the left pane
     await page.waitForSelector('#ms-tab-panels.split.home-left', { timeout: 8000 });
     await page.waitForSelector(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`, { timeout: 10000 });
-    await page.click(`#home-root .note-tile[data-note-id="${seeded.noteId}"]`);
+    await page.click(`#home-root .note-tile[data-note-id=\"${seeded.noteId}\"] .note-tile-ctx`);
     await page.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
     const split = await page.evaluate(() => {
       const ovEl = document.querySelector('.nm-overlay');
@@ -219,7 +219,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
   const frame = page.frames().find((f) => f.url().includes('view=board'));
   await frame.waitForSelector(`.board-page .note-tile[data-note-id="${seeded.noteId}"]`, { timeout: 20000 });
-  await frame.evaluate((id) => document.querySelector(`.board-page .note-tile[data-note-id="${id}"]`).click(), seeded.noteId);
+  await frame.evaluate((id) => document.querySelector(`.board-page .note-tile[data-note-id="${id}"] .note-tile-ctx`).click(), seeded.noteId);
   await frame.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
   check('on a board, a card opens the same modal', (await frame.locator('.nm-overlay .nm-card').count()) === 5);
   await page.evaluate(async (id) => { await window.WriteSysHome.api(`api/boards/${id}`, { method: 'DELETE' }); window.WriteSysTabs.unpin('board', id); }, b.board_id);

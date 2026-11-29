@@ -658,6 +658,7 @@
     const ta = noteEl.querySelector('.note-input');
     if (ta) {
       ta.value = note.body || '';
+      ta.textContent = note.body || ''; // the default value too: the note's text is readable as text (hasText, innerText), not only as a value
       // 052: a blank note shows its DEFAULT (fill-ins / first words) as the
       // placeholder — typing replaces it, clearing brings it back.
       ta.placeholder = note.default_body || 'Write a note...';
@@ -1175,10 +1176,54 @@
     return noteEl;
   }
 
+  // ---- The live note, bound to the note API (2026-11-29) ----
+  // ONE handler set for a note whose edits go straight to note-api.js — the
+  // note modal, the landing / board / daily tiles, the mantras veil: every
+  // place a note shows outside the manuscript margin (notes.js binds the
+  // same component to its own sentence-aware handlers). Every change saves;
+  // a colour change re-mounts (the note's chrome follows its colour); dims
+  // update in place; delete / complete hand the note back to the host
+  // (onGone) — the modal closes, a tile leaves the grid.
+  function apiHandlers(note, opts) {
+    const A = window.WriteSysNoteAPI;
+    const gone = () => { if (opts.onGone) opts.onGone(note); };
+    return {
+      onSaveText: (text) => { note.body = text.trim() || null; A.update(note.note_id, { body: text.trim() }).catch(() => {}); },
+      onColor: (color) => { note.color = color; A.update(note.note_id, { color }).catch(() => {}); mountLiveNote(opts.host, note, opts); },
+      onDims: (patch) => { Object.assign(note, patch); A.update(note.note_id, patch).catch(() => {}); const el = opts.host && opts.host.querySelector(':scope > .sticky-note'); if (el) updateDims(el, note); },
+      onDelete: () => { A.remove(note.note_id).catch(() => {}); gone(); },
+      onComplete: () => { A.complete(note.note_id).catch(() => {}); gone(); },
+      onScorePoints: (points) => { A.scorePoints(note.note_id, points).catch(() => {}); },
+      onAddTag: async (name) => { try { const r = await A.addTag(note.note_id, name); note.tags = (r && r.tags) || note.tags; } catch (e) { /* chips re-render from note */ } },
+      onRemoveTag: async (tagId) => { try { await A.removeTag(note.note_id, tagId); note.tags = (note.tags || []).filter((x) => x.tag_id !== tagId); } catch (e) { /* ditto */ } },
+      onLinkManuscript: async (mid) => { try { const r = await A.linkManuscript(note.note_id, mid); note.manuscript_id = r.manuscript_id || null; note.manuscript_name = r.manuscript_name || ''; } catch (e) { /* unchanged */ } },
+      onUnlinkManuscript: async () => { try { await A.linkManuscript(note.note_id, 0); note.manuscript_id = null; note.manuscript_name = ''; } catch (e) { /* unchanged */ } },
+      onPinned: () => { if (opts.onPinned) opts.onPinned(note); },
+    };
+  }
+
+  // mountLiveNote(host, note, { onGone, onPinned, lockBody, focus }): puts
+  // THE note — the full component, every chip and control, bound to the
+  // API — into host (replacing a previous mount). lockBody for someone
+  // else's note (the text is theirs; chips stay live). Returns the element.
+  function mountLiveNote(host, note, opts) {
+    opts = Object.assign({}, opts || {}, { host });
+    const had = host.querySelector(':scope > .sticky-note');
+    const focused = !!(had && document.activeElement && had.contains(document.activeElement));
+    const el = buildNoteElement(note, apiHandlers(note, opts), { showDelete: true, showComplete: true, lockBody: !!opts.lockBody });
+    if (had) had.replaceWith(el); else host.appendChild(el);
+    const ta = el.querySelector('.note-input');
+    if (ta) {
+      ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px';
+      if (focused || opts.focus) { ta.focus(); try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) { /* not a text control */ } }
+    }
+    return el;
+  }
+
   // squareCols: the forming-square tiling's column count for n items —
   // ⌈√n⌉: 1 → 1, 2 → 1×2, 3 → 2+1, 4 → 2×2, 5 → 3+2, 6 → 3×2, 7 → 3×2+1 …
   // Shared by the note modal's placement tiles and the mantras veil.
   const squareCols = (n) => Math.max(1, Math.ceil(Math.sqrt(n)));
-  const WriteSysNoteWidget = { squareCols, buildUncreatedNote, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
+  const WriteSysNoteWidget = { squareCols, buildUncreatedNote, apiHandlers, mountLiveNote, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
   if (typeof window !== 'undefined') window.WriteSysNoteWidget = WriteSysNoteWidget;
 })();

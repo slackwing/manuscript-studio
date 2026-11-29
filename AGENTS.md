@@ -286,10 +286,18 @@ Every schema change is a new changeset:
 
 ## 4. Testing
 
-**2026-11-29 update.** The rounded note *card* variant is retired: a note in
-any grid (landing, board, daily, All-notes) IS the sticky note itself,
-read-only, at its own width, followed by a bare foot row (where it lives ·
-the pin). The manuscript / scratchpad / board cards stay rounded squares
+**2026-11-29 update.** The rounded note *card* variant is retired, and so
+is showing your own note "read-only": a note in any grid (landing, board,
+daily, All-notes), in the modal and in the mantras veil is THE LIVE NOTE —
+`WriteSysNoteWidget.mountLiveNote(host, note, …)`: the full component,
+every chip and control, bound to the note API by the one handler set
+(`apiHandlers`). A grid tile is that note followed by a bare caption
+(where it lives; it opens the modal). `readOnly` remains only for a note
+you may not edit (someone else's in the margin; the settings audit
+dialog); `lockBody` for someone else's words with live chips. A note is at
+least a square (`.sticky-note` min-height = its width). Andrew, after the
+read-only tiles: *"what do you not understand about SAME component … I
+WANT A SINGLE VIEW, ONE PIECE OF CODE"*. The manuscript / scratchpad / board cards stay rounded squares
 but are the sticky note's width now (`.card-grid` cells =
 `--sticky-note-width`), so grids of cards and notes line up. The note
 creator in a grid is the shared grey uncreated note

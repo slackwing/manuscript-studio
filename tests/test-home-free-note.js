@@ -48,7 +48,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.goto(HOME_URL + '?view=notes');
   await page.waitForSelector('#home-root [data-note-grid] .uncreated-note', { timeout: 15000 });
   check('the All-notes view has the grey creator too', true);
-  await page.click(`#home-root .note-tile[data-note-id="${id}"]`);
+  await page.click(`#home-root .note-tile[data-note-id=\"${id}\"] .note-tile-ctx`);
   await page.waitForSelector('.nm-overlay .note-trash', { timeout: 10000 });
   const trash = page.locator('.nm-overlay .note-trash');
   await trash.dispatchEvent('click');

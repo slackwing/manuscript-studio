@@ -162,9 +162,9 @@ body.home-page {
    now (.card-grid), so a grid of cards, notes or both stays regular. The
    tile is a bare cell: the note, then a foot row with where it lives and,
    for a task, the daily-tasks pin. Clicking a tile opens the note modal. */
-.note-tile { position: relative; width: var(--sticky-note-width, 232px); cursor: pointer; }
-.note-tile > .sticky-note { width: var(--sticky-note-width, 232px); box-sizing: border-box; }
-.note-tile.note-done > .sticky-note { opacity: 0.6; } /* All-notes shows completed */
+.note-tile { position: relative; width: var(--sticky-note-width, 232px); }
+.note-tile-note > .sticky-note { width: var(--sticky-note-width, 232px); box-sizing: border-box; }
+.note-tile.note-done .note-tile-note > .sticky-note { opacity: 0.6; } /* All-notes shows completed */
 .note-tile-foot {
   display: flex;
   align-items: center;
@@ -173,25 +173,8 @@ body.home-page {
   min-height: 24px;
   margin: 4px 4px 0;
 }
-.note-tile-ctx { font: 11px "Helvetica", sans-serif; font-style: italic; color: #6b6b6b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Pin to the daily-tasks board (048): faint at the foot's right, darker
-   under the pointer, lit (house blue) once pinned. Its own button — the
-   tile's click (open) must not fire. */
-.note-pin {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: #57503f;
-  opacity: 0.18;
-  cursor: pointer;
-  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
-}
-.note-pin:hover { opacity: 0.75; background: rgba(0, 0, 0, 0.06); }
-.note-pin.pinned { opacity: 1; color: #2a6fb0; }
+.note-tile-ctx { font: 11px "Helvetica", sans-serif; font-style: italic; color: #6b6b6b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.note-tile-ctx:hover { color: #2a6fb0; text-decoration: underline dotted; }
 /* At most 4 across (4 × note width + 3 × 14) on the landing and the daily
    board (4 × 4 = 16) — narrower only when the window is. Needed because the
    split pane's left pane can be far wider than .home-main's 1060px
@@ -263,7 +246,7 @@ body.home-page {
 .na-goto svg { display: block; }
 .na-points-input { width: 44px; font: 12px "Helvetica", sans-serif; border: 1px solid #ccc; border-radius: 4px; padding: 1px 3px; background: #fff; }
 /* Deep-linked note tile (settings → go-to arrow): brief highlight pulse. */
-.note-tile.note-flash > .sticky-note { animation: note-flash 2.4s ease-out; }
+.note-tile.note-flash .note-tile-note > .sticky-note { animation: note-flash 2.4s ease-out; }
 @keyframes note-flash {
   0%, 55% { box-shadow: 0 0 0 3px #f0c419; }
   100% { box-shadow: 0 0 0 3px transparent; }

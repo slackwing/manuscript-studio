@@ -62,8 +62,12 @@
     grid.innerHTML = '';
     grid.style.setProperty('--mv-cols', String(W.squareCols(notes.length)));
     notes.forEach((n) => {
-      const note = Object.assign({}, n, { note_id: n.note_id });
-      grid.appendChild(W.buildNoteElement(note, {}, { readOnly: true, showComplete: false }));
+      // The same live note as everywhere (the veil takes no pointer, so it
+      // is only looked at — but it IS the note, chips and all).
+      const slot = document.createElement('div');
+      slot.className = 'mantras-slot';
+      grid.appendChild(slot);
+      W.mountLiveNote(slot, Object.assign({}, n), {});
     });
     if (!notes.length) {
       const empty = document.createElement('div');

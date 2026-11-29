@@ -39,6 +39,9 @@
   background: var(--sticky-default);
   border-radius: 2px;
   padding: 12px;
+  /* At least a square (2026-11-29): the note's width is also its minimum
+     height, in every host; it grows past that with its text. */
+  min-height: var(--sticky-note-width, 232px);
   box-shadow:
     2px 2px 4px rgba(0, 0, 0, 0.1),
     0 0 0 1px rgba(0, 0, 0, 0.05);

@@ -48,36 +48,12 @@
     if (e.key === 'Escape' && !document.querySelector('.note-linkpop')) { e.preventDefault(); close(); }
   }
 
-  // The widget's handlers: every change goes to the API; delete / complete
-  // close the modal (the page behind re-renders on 'note-modal-closed').
-  function handlers(note, hostEl) {
-    const A = api();
-    return {
-      onSaveText: (text) => { note.body = text.trim() || null; A.update(note.note_id, { body: text.trim() }).catch(() => {}); },
-      onColor: (color) => {
-        note.color = color;
-        A.update(note.note_id, { color }).catch(() => {});
-        rerender(note, hostEl);
-      },
-      onDims: (patch) => { Object.assign(note, patch); A.update(note.note_id, patch).catch(() => {}); window.WriteSysNoteWidget.updateDims(hostEl.firstElementChild, note); },
-      onDelete: () => { A.remove(note.note_id).catch(() => {}); close(); },
-      onComplete: () => { A.complete(note.note_id).catch(() => {}); close(); },
-      onScorePoints: (points) => { A.scorePoints(note.note_id, points).catch(() => {}); },
-      onAddTag: async (name) => { try { const r = await A.addTag(note.note_id, name); note.tags = (r && r.tags) || note.tags; } catch (e) { /* chips re-render from note */ } },
-      onRemoveTag: async (tagId) => { try { await A.removeTag(note.note_id, tagId); note.tags = (note.tags || []).filter((t) => t.tag_id !== tagId); } catch (e) { /* ditto */ } },
-      onLinkManuscript: async (mid) => { try { const r = await A.linkManuscript(note.note_id, mid); note.manuscript_id = r.manuscript_id || null; note.manuscript_name = r.manuscript_name || ''; } catch (e) { /* unchanged */ } },
-      onUnlinkManuscript: async () => { try { await A.linkManuscript(note.note_id, 0); note.manuscript_id = null; note.manuscript_name = ''; } catch (e) { /* unchanged */ } },
-      onPinned: () => {},
-    };
-  }
-
-  function rerender(note, hostEl) {
-    const W = window.WriteSysNoteWidget;
-    const focused = document.activeElement && hostEl.contains(document.activeElement);
-    hostEl.innerHTML = '';
-    hostEl.appendChild(W.buildNoteElement(note, handlers(note, hostEl), { showDelete: true, showComplete: true }));
-    const ta = hostEl.querySelector('.note-input');
-    if (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; if (focused) ta.focus(); }
+  // The note in the modal is THE live note (note-widget.js mountLiveNote —
+  // the same component + API handlers the tiles and the veil use); delete /
+  // complete close the modal (the page behind re-renders on
+  // 'note-modal-closed').
+  function rerender(note, hostEl, focus) {
+    window.WriteSysNoteWidget.mountLiveNote(hostEl, note, { onGone: close, focus: !!focus });
   }
 
   const cols = (n) => window.WriteSysNoteWidget.squareCols(n); // the shared forming-square tiling
@@ -194,12 +170,8 @@
     box.appendChild(placementCards(noteId, placements || {}));
     overlay.appendChild(box);
     paneHost().appendChild(overlay); // the pane, never the screen (tabs.js paneRoot)
-    rerender(note, noteHost);
+    rerender(note, noteHost, opts.focus !== false);
     document.addEventListener('keydown', onKey, true);
-    if (opts.focus !== false) {
-      const ta = noteHost.querySelector('.note-input');
-      if (ta) { ta.focus(); try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) { /* not a text control */ } }
-    }
   }
 
   window.WriteSysNoteModal = { open, close, _cols: cols };
