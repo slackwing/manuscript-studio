@@ -79,14 +79,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click(`#home-root .card-board[data-board-id="${boardId}"]`);
   await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
   const bf = page.frames().find((f) => f.url().includes(`board_id=${boardId}`));
-  await bf.waitForSelector('.board-page.board-system [data-note-grid] .card-note', { timeout: 20000 });
+  await bf.waitForSelector('.board-page.board-system [data-note-grid] .note-tile', { timeout: 20000 });
   const bp = await bf.evaluate(() => ({
     title: (document.querySelector('.board-page h2.board-title') || {}).textContent,
     nameInput: !!document.querySelector('.board-page .board-name'),
     del: !!document.querySelector('.board-page .board-delete'),
     rules: !!document.querySelector('.board-page #board-rules'),
     sort: !!document.querySelector('.board-page #board-sort .dim-chip'),
-    notes: [...document.querySelectorAll('.board-page [data-note-grid] .card-note')].map((c) => c.textContent.includes('grocery') ? 'other' : 'mantra'),
+    notes: [...document.querySelectorAll('.board-page [data-note-grid] .note-tile')].map((c) => c.textContent.includes('grocery') ? 'other' : 'mantra'),
   }));
   check('board page: plain "Mantras" title (no input), no Delete, no rules editor; sort stays', bp.title === 'Mantras' && !bp.nameInput && !bp.del && !bp.rules && bp.sort, JSON.stringify(bp));
   check('board page shows the two mantra notes (any case of the tag) and nothing else', bp.notes.length === 2 && bp.notes.every((k) => k === 'mantra'), JSON.stringify(bp.notes));

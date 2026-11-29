@@ -1,6 +1,7 @@
-// The landing's Notes section has a "+" ghost card (2026-11-25): it births a
-// FREE note (placed nowhere) and opens it in the note modal, where it is
-// edited; its card in the grid follows. The All-notes view carries the +.
+// The landing's Notes section ends with the grey UNCREATED note (2026-11-29;
+// a "+" card before): typing in it births a FREE note (placed nowhere) with
+// the text and opens it in the note modal, where it is edited; its tile in
+// the grid follows. The All-notes view carries the creator too.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const { TEST_URL, loginAsTestUser, cleanupTestNotes } = require('./test-utils');
@@ -19,17 +20,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await cleanupTestNotes();
   await loginAsTestUser(page);
   await page.goto(HOME_URL);
-  await page.waitForSelector('#home-root [data-note-grid] .card-ghost[data-ghost="note"]', { timeout: 20000 });
-  check('the Notes grid ends with a "New note" ghost card', await page.evaluate(() => { const g = document.querySelector('#home-root [data-note-grid]'); return g.lastElementChild.dataset.ghost === 'note'; }));
+  await page.waitForSelector('#home-root [data-note-grid] .uncreated-note', { timeout: 20000 });
+  const ghost = await page.evaluate(() => { const g = document.querySelector('#home-root [data-note-grid]'); const u = g.lastElementChild; return { last: u.classList.contains('uncreated-note'), grey: !u.classList.contains('has-defaults'), width: Math.round(u.getBoundingClientRect().width), std: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-note-width')) }; });
+  check('the Notes grid ends with the grey uncreated note (the shared creator), at the note width', ghost.last && ghost.grey && ghost.width === Math.round(ghost.std), JSON.stringify(ghost));
 
-  await page.click('#home-root [data-note-grid] .card-ghost[data-ghost="note"]');
+  // Typing into it births the note (with the text) and opens it in the modal.
+  // (The + card reveals its textarea on hover, as in the margin.)
+  await page.hover('#home-root [data-note-grid] .uncreated-note');
+  await page.waitForFunction(() => document.querySelector('#home-root [data-note-grid] .uncreated-note').classList.contains('hovered') || document.querySelector('#home-root [data-note-grid] .uncreated-note.first-uncreated'), null, { timeout: 3000 });
+  await page.click('#home-root [data-note-grid] .uncreated-note .note-input');
+  await page.keyboard.type('F');
   await page.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 15000 });
   const id = psql(`SELECT max(note_id) FROM note WHERE user_id='${(await page.evaluate(() => window.currentSession && window.currentSession.username)) || 'test'}'`);
-  const born = await page.evaluate(() => ({ focused: document.activeElement === document.querySelector('.nm-overlay .nm-note .note-input'), yellow: !!document.querySelector('.nm-overlay .sticky-note.color-yellow'), cards: document.querySelectorAll('.nm-overlay .nm-card').length }));
-  check('+ births a yellow free note and opens it in the modal, caret in it, no placement cards', born.focused && born.yellow && born.cards === 0, JSON.stringify(born));
+  const born = await page.evaluate(() => { const ta = document.querySelector('.nm-overlay .nm-note .note-input'); return { focused: document.activeElement === ta, caretAtEnd: ta.selectionStart === ta.value.length && ta.value.length > 0, yellow: !!document.querySelector('.nm-overlay .sticky-note.color-yellow'), cards: document.querySelectorAll('.nm-overlay .nm-card').length }; });
+  check('typing births a yellow free note and opens it in the modal, caret after the text, no placement cards', born.focused && born.caretAtEnd && born.yellow && born.cards === 0, JSON.stringify(born));
   const row = () => psql(`SELECT color || '|' || coalesce(body,'<null>') FROM note WHERE note_id=${id}`);
-  check('DB: a free note (no placements, no manuscript)', row() === 'yellow|<null>' && psql(`SELECT count(*) FROM note_sentence WHERE note_id=${id}`) === '0', row());
-  await page.keyboard.type('Free as a bird');
+  check('DB: a free note with the typed text (no placements, no manuscript)', row() === 'yellow|F' && psql(`SELECT count(*) FROM note_sentence WHERE note_id=${id}`) === '0', row());
+  await page.keyboard.type('ree as a bird');
   let saved = false;
   for (let i = 0; i < 60 && !saved; i++) { await sleep(150); saved = row() === 'yellow|Free as a bird'; }
   check('typing in the modal saves the note', saved, row());
@@ -39,9 +46,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('after closing, the new note is the first card in the grid', true);
 
   await page.goto(HOME_URL + '?view=notes');
-  await page.waitForSelector('#home-root [data-note-grid] .card-ghost[data-ghost="note"]', { timeout: 15000 });
-  check('the All-notes view has the + too', true);
-  await page.click(`#home-root .card-note[data-note-id="${id}"]`);
+  await page.waitForSelector('#home-root [data-note-grid] .uncreated-note', { timeout: 15000 });
+  check('the All-notes view has the grey creator too', true);
+  await page.click(`#home-root .note-tile[data-note-id="${id}"]`);
   await page.waitForSelector('.nm-overlay .note-trash', { timeout: 10000 });
   const trash = page.locator('.nm-overlay .note-trash');
   await trash.dispatchEvent('click');

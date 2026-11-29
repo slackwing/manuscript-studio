@@ -44,21 +44,21 @@ function psql(sql) {
   // The URL flips first; the daily payload renders when its fetch lands —
   // its "← Home" link marks the view (the landing has none).
   await page.waitForSelector('a.home-back', { timeout: 15000 });
-  await page.waitForSelector('.card-note', { timeout: 8000 });
+  await page.waitForSelector('.note-tile', { timeout: 8000 });
   check('link shows the daily view in place', page.url().includes(`manuscript_id=${M}`) && /home\.html/.test(page.url()));
 
   // --- 16 of the 18 eligible; none from today, none non-task ---
-  const bodies = await page.locator('.card-note').allInnerTexts();
+  const bodies = await page.locator('.note-tile').allInnerTexts();
   check('shows exactly 16 cards', bodies.length === 16, `cards=${bodies.length}`);
   check('all cards are eligible seeds', bodies.every(b => b.includes('Daily seed')));
   check('today-created and non-task notes excluded',
     !bodies.some(b => b.includes('Today task') || b.includes('Yesterday non-task')));
 
   // --- Deterministic: same set, same order, across reloads ---
-  const ids1 = await page.locator('.card-note').evaluateAll(cs => cs.map(c => c.dataset.noteId));
+  const ids1 = await page.locator('.note-tile').evaluateAll(cs => cs.map(c => c.dataset.noteId));
   await page.reload();
-  await page.waitForSelector('.card-note', { timeout: 8000 });
-  const ids2 = await page.locator('.card-note').evaluateAll(cs => cs.map(c => c.dataset.noteId));
+  await page.waitForSelector('.note-tile', { timeout: 8000 });
+  const ids2 = await page.locator('.note-tile').evaluateAll(cs => cs.map(c => c.dataset.noteId));
   check('same 16 in the same order after reload', ids1.join(',') === ids2.join(','), `${ids1.length} vs ${ids2.length}`);
 
   // --- Points awarded today → dimmed + gold check, still clickable ---
@@ -72,14 +72,14 @@ function psql(sql) {
   }, { id: doneId, csrf });
   check('points awarded via API', st < 300, `status=${st}`);
   await page.reload();
-  await page.waitForSelector('.card-note', { timeout: 8000 });
-  const doneCard = page.locator(`.card-note[data-note-id="${doneId}"]`);
+  await page.waitForSelector('.note-tile', { timeout: 8000 });
+  const doneCard = page.locator(`.note-tile[data-note-id="${doneId}"]`);
   check('awarded note is marked done', await doneCard.evaluate(el => el.classList.contains('daily-done')));
   check('gold check overlaid', await doneCard.locator('.daily-check svg').count() === 1);
-  check('other cards not marked', await page.locator('.card-note.daily-done').count() === 1);
+  check('other cards not marked', await page.locator('.note-tile.daily-done').count() === 1);
   check('overlay does not swallow clicks', await doneCard.locator('.daily-check').evaluate(
     el => getComputedStyle(el).pointerEvents === 'none'));
-  const ids3 = await page.locator('.card-note').evaluateAll(cs => cs.map(c => c.dataset.noteId));
+  const ids3 = await page.locator('.note-tile').evaluateAll(cs => cs.map(c => c.dataset.noteId));
   check('the set itself is unchanged by scoring', ids1.join(',') === ids3.join(','));
 
   // --- COMPLETED today stays on today's page, wearing the done check ---
@@ -91,11 +91,11 @@ function psql(sql) {
   }, { id: completeId, csrf });
   check('completed a visible task via API', cst < 300, `status=${cst}`);
   await page.reload();
-  await page.waitForSelector('.card-note', { timeout: 8000 });
+  await page.waitForSelector('.note-tile', { timeout: 8000 });
   const afterComplete = await page.evaluate((id) => ({
-    total: document.querySelectorAll('.card-note').length,
-    stillThere: !!document.querySelector(`.card-note[data-note-id="${id}"]`),
-    done: !!document.querySelector(`.card-note[data-note-id="${id}"].daily-done`),
+    total: document.querySelectorAll('.note-tile').length,
+    stillThere: !!document.querySelector(`.note-tile[data-note-id="${id}"]`),
+    done: !!document.querySelector(`.note-tile[data-note-id="${id}"].daily-done`),
   }), completeId);
   check('completed-today task still shown, marked done',
     afterComplete.stillThere && afterComplete.done && afterComplete.total === 16, JSON.stringify(afterComplete));
@@ -113,9 +113,9 @@ function psql(sql) {
   check('rule hone ≤ 1 accepted', (await addRule({ task_type: 'hone', max_per_day: 1, tags: [] })) === 200);
   check('rule purple ≤ 2 accepted', (await addRule({ color: 'purple', max_per_day: 2, tags: [] })) === 200);
   await page.reload();
-  await page.waitForSelector('.card-note', { timeout: 8000 });
+  await page.waitForSelector('.note-tile', { timeout: 8000 });
   const ruled = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('.card-note')];
+    const cards = [...document.querySelectorAll('.note-tile')];
     const types = cards.map(c => (c.querySelector('.dim-type') || {}).textContent || '');
     return {
       total: cards.length,
@@ -127,10 +127,10 @@ function psql(sql) {
   // 9 remain (below 16, so every eligible task shows).
   check('caps applied: ≤1 hone, ≤2 purple', ruled.hone === 1 && ruled.purple === 2, JSON.stringify(ruled));
   check('backfill keeps every eligible task (9 here)', ruled.total === 9, String(ruled.total));
-  const ruledIds1 = await page.locator('.card-note').evaluateAll(cs => cs.map(c => c.dataset.noteId));
+  const ruledIds1 = await page.locator('.note-tile').evaluateAll(cs => cs.map(c => c.dataset.noteId));
   await page.reload();
-  await page.waitForSelector('.card-note', { timeout: 8000 });
-  const ruledIds2 = await page.locator('.card-note').evaluateAll(cs => cs.map(c => c.dataset.noteId));
+  await page.waitForSelector('.note-tile', { timeout: 8000 });
+  const ruledIds2 = await page.locator('.note-tile').evaluateAll(cs => cs.map(c => c.dataset.noteId));
   check('ruled pick is deterministic across reloads', ruledIds1.join(',') === ruledIds2.join(','));
   // Removing the rules restores the plain 16.
   const ruleIds = await page.evaluate(async () => (await (await fetch('api/daily-rules', { credentials: 'same-origin' })).json()).rules.map(r => r.rule_id));
@@ -140,8 +140,8 @@ function psql(sql) {
     }, { id, csrf });
   }
   await page.reload();
-  await page.waitForSelector('.card-note', { timeout: 8000 });
-  check('deleting rules restores the plain 16', (await page.locator('.card-note').count()) === 16);
+  await page.waitForSelector('.note-tile', { timeout: 8000 });
+  check('deleting rules restores the plain 16', (await page.locator('.note-tile').count()) === 16);
 
   // Book strip: the daily-tasks button (right of settings) routes to this view.
   await page.goto(TEST_URL);

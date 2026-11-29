@@ -563,25 +563,20 @@
     handlers = handlers || {};
     opts = opts || {};
     const showComplete = opts.showComplete !== false;
-    // Two ORTHOGONAL axes:
-    //   readOnly — not editable (no ×, no +tag, no textarea, no toggles). What.
-    //   card     — the compact landing-card LOOK (miniature rectangular chips,
-    //              clamped preview body). How it presents.
-    // A landing note card sets both; they're independent by design (the "card
-    // style" comes from `card`, not from read-only-ness). The card frame +
-    // context line are added by the caller around this element.
+    // readOnly — not editable (no ×, no +tag, no textarea, no toggles). A
+    // note in a grid (the landing, a board) is this element itself, read-
+    // only; the one look everywhere (N15). (The compact "card" variant is
+    // gone, 2026-11-29.)
     const readOnly = !!opts.readOnly;
     // lockBody (v3 multi-user): the TEXT is read-only (someone else's words)
     // but chips/complete/tags stay interactive — the manage-others-notes
     // presentation. Orthogonal to readOnly (which kills everything).
     const lockBody = !!opts.lockBody && !readOnly;
-    const card = !!opts.card;
 
     const noteEl = document.createElement('div');
     noteEl.className = 'sticky-note';
     if (opts.collapsed) noteEl.classList.add('sticky-note-collapsed');
     if (readOnly) noteEl.classList.add('sticky-note-readonly');
-    if (card) noteEl.classList.add('sticky-note-card'); // compact-chips + clamp look
     noteEl.dataset.noteId = esc(note.note_id);
     noteEl.addEventListener('pointerdown', () => touchRecent(note));
     if (note.color) noteEl.classList.add(`color-${note.color}`);

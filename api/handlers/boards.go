@@ -420,14 +420,28 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 	if b == nil {
 		return
 	}
+	// The caller's text and picks (the grey card's colour / type) apply
+	// where the board's prescription is silent; the prescription wins.
 	var req struct {
-		Color string `json:"color"`
+		Color    string  `json:"color"`
+		Body     *string `json:"body"`
+		TaskType string  `json:"task_type"`
+		Priority string  `json:"priority"`
+		Impact   string  `json:"impact"`
 	}
 	if r.ContentLength != 0 {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "Invalid body", http.StatusBadRequest)
 			return
 		}
+	}
+	if req.Priority != "" && !validPriority(req.Priority) {
+		http.Error(w, "invalid priority", http.StatusBadRequest)
+		return
+	}
+	if req.Impact != "" && !validImpact(req.Impact) {
+		http.Error(w, "invalid impact", http.StatusBadRequest)
+		return
 	}
 	ctx := r.Context()
 	rules, err := h.DB.ListBoardRules(ctx, username, b.BoardID)
@@ -445,9 +459,15 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 	pick, hasRoom := database.BoardPick(b, rules, current)
 	p := pick.Prescribe()
 
-	note := &models.Note{UserID: username, Color: "yellow", Priority: "none", Impact: "n/a"}
+	note := &models.Note{UserID: username, Color: "yellow", Priority: "none", Impact: "n/a", Body: req.Body, TaskType: req.TaskType}
 	if req.Color != "" {
 		note.Color = req.Color
+	}
+	if req.Priority != "" {
+		note.Priority = req.Priority
+	}
+	if req.Impact != "" {
+		note.Impact = req.Impact
 	}
 	if p.Color != nil { // the board's ask beats the caller's default
 		note.Color = *p.Color

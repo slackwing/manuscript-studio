@@ -69,7 +69,7 @@ const psql = (sql) => execSync(
     [...document.querySelectorAll('#nf-crit .tag-chip')].some((c) => c.textContent.includes('ideas')), null, { timeout: 5000 });
   check('Enter confirms the highlighted tag into the filter', true);
   // Filter applied: only the 3 "ideas" notes remain.
-  await page.waitForFunction(() => document.querySelectorAll('.card-note').length === 3, null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('.note-tile').length === 3, null, { timeout: 5000 });
   check('filter narrows the grid to the tagged notes', true);
 
   // Cache landed in localStorage.

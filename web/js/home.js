@@ -156,7 +156,7 @@ const WriteSysHome = {
   // sits after the last card — faint outline, centered +, label on hover.
   // Both grids use the same component; only kind/label differ.
   ghostCard(kind) {
-    const label = { manuscript: 'New manuscript', note: 'New note', board: 'New board' }[kind] || 'New scratchpad';
+    const label = { manuscript: 'New manuscript', board: 'New board' }[kind] || 'New scratchpad';
     return `<button type="button" class="card card-ghost" data-ghost="${kind}" title="${label}">
       <span class="ghost-plus">+</span>
     </button>`;
@@ -246,38 +246,44 @@ const WriteSysHome = {
     matches.forEach(n => grid.appendChild(this.noteCardEl(n)));
   },
 
+  // A note in a grid (2026-11-29): the TILE is the sticky note itself — the
+  // shared component, read-only, at its own width — followed by a foot row
+  // (where it lives · the daily-tasks pin). No frame of its own: the rounded
+  // card is for manuscripts / scratchpads / boards. Clicking opens the modal.
   noteCardEl(n) {
     const ctx = n.context || 'no context';
-    const card = document.createElement('div');
-    card.className = `card card-note color-${this.esc(n.color)}`;
-    if (n.completed_at) card.classList.add('note-done'); // All-notes shows completed
-    card.dataset.noteId = n.note_id;
-    if (n.scratchpad_id) card.dataset.scratchpadId = n.scratchpad_id;
-    if (n.manuscript_id) card.dataset.manuscriptId = n.manuscript_id;
-    if (n.sentence_id) card.dataset.sentenceId = n.sentence_id;
-    card.tabIndex = 0;
-    card.setAttribute('role', 'button');
-    card.title = 'Open note';
+    const tile = document.createElement('div');
+    tile.className = `note-tile color-${this.esc(n.color)}`;
+    if (n.completed_at) tile.classList.add('note-done'); // All-notes shows completed
+    tile.dataset.noteId = n.note_id;
+    if (n.scratchpad_id) tile.dataset.scratchpadId = n.scratchpad_id;
+    if (n.manuscript_id) tile.dataset.manuscriptId = n.manuscript_id;
+    if (n.sentence_id) tile.dataset.sentenceId = n.sentence_id;
+    tile.tabIndex = 0;
+    tile.setAttribute('role', 'button');
+    tile.title = 'Open note';
 
-    // The note component, read-only + card look. No handlers → nothing editable.
-    if (window.WriteSysNoteWidget) {
-      const noteEl = window.WriteSysNoteWidget.buildNoteElement(
-        n, {}, { readOnly: true, card: true, showComplete: false });
-      card.appendChild(noteEl);
+    const W = window.WriteSysNoteWidget;
+    if (W) {
+      tile.appendChild(W.buildNoteElement(n, {}, { readOnly: true, showComplete: false }));
     } else {
       const body = document.createElement('p');
-      body.className = 'card-note-body';
+      body.className = 'note-readonly-body';
       body.textContent = n.body || n.default_body || '(empty note)';
-      card.appendChild(body);
+      tile.appendChild(body);
     }
 
-    // Pin to the daily-tasks board (048): a faint pushpin in the card's
-    // bottom-right corner, darker under the pointer, lit once pinned. Its
-    // own button — the card's click (open in context) must not fire.
-    const W = window.WriteSysNoteWidget;
+    const foot = document.createElement('div');
+    foot.className = 'note-tile-foot';
+    const ctxSpan = document.createElement('span');
+    ctxSpan.className = 'note-tile-ctx';
+    ctxSpan.textContent = ctx;
+    ctxSpan.title = ctx;
+    foot.appendChild(ctxSpan);
+    // Pin to the daily-tasks board (048): its own button at the foot's right.
     if (W && W.pinnable && W.pinnable(n)) {
       const pin = document.createElement('span');
-      pin.className = 'card-pin' + (n.pinned_at ? ' pinned' : '');
+      pin.className = 'note-pin' + (n.pinned_at ? ' pinned' : '');
       pin.setAttribute('role', 'button');
       pin.tabIndex = 0;
       pin.title = n.pinned_at ? 'Pinned to daily tasks' : 'Pin to daily tasks';
@@ -299,18 +305,10 @@ const WriteSysHome = {
       };
       pin.addEventListener('click', toggle);
       pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(e); });
-      card.appendChild(pin);
+      foot.appendChild(pin);
     }
-
-    // Context line under the note content (manuscript · scratchpad).
-    const meta = document.createElement('p');
-    meta.className = 'card-meta';
-    const ctxSpan = document.createElement('span');
-    ctxSpan.className = 'note-card-ctx';
-    ctxSpan.textContent = ctx;
-    meta.appendChild(ctxSpan);
-    card.appendChild(meta);
-    return card;
+    tile.appendChild(foot);
+    return tile;
   },
 
   // opts.ghost ('manuscript'|'scratchpad') appends the ghost creation card
@@ -439,7 +437,7 @@ const WriteSysHome = {
           }
           grid.appendChild(card);
         });
-        else grid.outerHTML = '<div class="home-empty">Nothing here yet.</div>';
+        else if (!grid.dataset.noteGhost) grid.outerHTML = '<div class="home-empty">Nothing here yet.</div>';
       }
     }
 
@@ -452,7 +450,7 @@ const WriteSysHome = {
     // the scroll back.
     const targetNote = new URLSearchParams(window.location.search).get('note');
     if (targetNote && !this._noteDeepLinked) {
-      const card = root.querySelector(`.card-note[data-note-id="${CSS.escape(targetNote)}"]`);
+      const card = root.querySelector(`.note-tile[data-note-id="${CSS.escape(targetNote)}"]`);
       if (card) {
         this._noteDeepLinked = true;
         card.scrollIntoView({ block: 'center' });
@@ -543,7 +541,7 @@ const WriteSysHome = {
   // note, editable, with a card per placement under it. (It used to "open
   // in context" — with placements a note has no single source.)
   wireNoteCards(root) {
-    root.querySelectorAll('.card-note[role="button"]').forEach(card => {
+    root.querySelectorAll('.note-tile[role="button"]').forEach(card => {
       const noteId = parseInt(card.dataset.noteId, 10);
       const open = () => { if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(noteId); };
       card.addEventListener('click', open);
@@ -636,28 +634,74 @@ const WriteSysHome = {
     this.mountNoteGhost(grid, 'board');
   },
 
-  // The note "+" after a grid's last card — the landing's and a board's
-  // are the same ghost; only what it makes differs (a free note, or a note
-  // born on the board).
+  // The note creator after a grid's last tile (2026-11-29): the grey
+  // UNCREATED note — the same component the manuscript margin uses
+  // (note-widget.js buildUncreatedNote), here born FREE on the landing or
+  // ON THE BOARD, where its defaults are the board's prescription (what the
+  // board asks of a note: colour, tags, dims — previewed on the card before
+  // the note exists). Typing / a colour / a type creates it; the note then
+  // opens in the modal, caret after what was typed.
   mountNoteGhost(grid, view) {
-    if (!grid || grid.querySelector('.card-ghost[data-ghost="note"]')) return;
-    grid.insertAdjacentHTML('beforeend', this.ghostCard('note'));
-    const g = grid.querySelector('.card-ghost[data-ghost="note"]');
-    g.addEventListener('click', () => (view === 'board' ? this.createBoardNote() : this.createFreeNote()));
+    const W = window.WriteSysNoteWidget;
+    if (!grid || !W || grid.querySelector('.uncreated-note')) return;
+    const hasNotes = !!grid.querySelector('.note-tile');
+    const el = W.buildUncreatedNote({
+      variant: hasNotes ? 'subsequent' : 'first',
+      defaults: view === 'board' ? this.boardDefaults() : {},
+      onCreate: (text, dims, ta) => (view === 'board' ? this.createBoardNote(text, dims, ta) : this.createFreeNote(text, dims, ta)),
+    });
+    el.classList.add('note-ghost');
+    grid.appendChild(el);
   },
 
-  // A note born on the board (2026-11-29): POST api/boards/{id}/notes — the
-  // server makes a note that satisfies what the board asks (its first rule
-  // with quota, inside its manuscript scope; a system board's pick) and
-  // tells which prescription it applied. Then the board refreshes and the
-  // note opens in the modal, as the landing's "+" does.
-  async createBoardNote() {
+  // The board's prescription (GET api/boards/{id}) as the ghost's defaults.
+  boardDefaults() {
+    const p = (this.board && this.board.prescription) || {};
+    return { color: p.color, tags: p.tags, task_type: p.task_type, priority: p.priority, impact: p.impact, blocked: p.blocked };
+  },
+
+  // Characters typed during the create round trip landed in the ghost's
+  // textarea (which is about to be replaced) — keep them.
+  async settleTyped(noteId, text, textarea) {
+    const live = textarea && typeof textarea.value === 'string' ? textarea.value : null;
+    if (live === null || live === (text || '') || !live.trim()) return;
+    try { await window.WriteSysNoteAPI.update(noteId, { body: live }); } catch (e) { /* the modal shows what the server has */ }
+  },
+
+  // A note born on the board: POST api/boards/{id}/notes — the server makes
+  // a note that satisfies what the board asks (its first rule with quota,
+  // inside its manuscript scope; a system board's pick; the caller's text
+  // and picks where the board is silent) — then the board refreshes and
+  // the note opens in the modal.
+  async createBoardNote(text, dims = {}, textarea = null) {
     const id = this.board && this.board.board && this.board.board.board_id;
-    if (!id) return;
+    if (!id) return null;
+    const payload = Object.assign({},
+      dims.color ? { color: dims.color } : {},
+      text && text.trim() ? { body: text } : {},
+      dims.task_type ? { task_type: dims.task_type, priority: dims.priority, impact: dims.impact } : {});
     let made;
-    try { made = await this.api(`api/boards/${id}/notes`, { method: 'POST', body: JSON.stringify({ color: 'yellow' }) }); } catch (e) { return; }
+    try { made = await this.api(`api/boards/${id}/notes`, { method: 'POST', body: JSON.stringify(payload) }); } catch (e) { return null; }
+    await this.settleTyped(made.note_id, text, textarea);
     await this.refreshBoardNotes();
     if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(made.note_id, { focus: true });
+    return made;
+  },
+
+  // A free note, born on the landing (2026-11-25): placed nowhere. Since
+  // 2026-11-29 it is born from the grey uncreated note — with what was
+  // typed / the colour / the type picked there — and opens in the modal,
+  // caret after the text.
+  async createFreeNote(text, dims = {}, textarea = null) {
+    const api = window.WriteSysNoteAPI;
+    if (!api) return null;
+    const ctx = dims.task_type ? { task_type: dims.task_type, impact: dims.impact || 'n/a' } : {};
+    let made;
+    try { made = await api.create({ color: dims.color || 'yellow', body: text && text.trim() ? text : null, priority: dims.priority || 'none', ctx }); } catch (e) { return null; }
+    await this.settleTyped(made.note_id, text, textarea);
+    await this.reload();
+    if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(made.note_id, { focus: true });
+    return made;
   },
 
   renameTab(id, name) {
@@ -673,17 +717,6 @@ const WriteSysHome = {
       if (T && T.unpin) { T.unpin('board', id); return; }
     } catch (e) { /* standalone */ }
     window.location.href = 'home.html';
-  },
-
-  // A free note, born on the landing (2026-11-25): yellow, blank, placed
-  // nowhere — its card is live, so the caret lands in it at once.
-  async createFreeNote() {
-    const api = window.WriteSysNoteAPI;
-    if (!api) return;
-    let made;
-    try { made = await api.create({ color: 'yellow' }); } catch (e) { return; }
-    await this.reload();
-    if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(made.note_id, { focus: true });
   },
 
   async createPad() {

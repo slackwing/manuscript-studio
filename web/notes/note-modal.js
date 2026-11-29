@@ -198,7 +198,7 @@
     document.addEventListener('keydown', onKey, true);
     if (opts.focus !== false) {
       const ta = noteHost.querySelector('.note-input');
-      if (ta) ta.focus();
+      if (ta) { ta.focus(); try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) { /* not a text control */ } }
     }
   }
 

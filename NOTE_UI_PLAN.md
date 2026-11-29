@@ -180,3 +180,19 @@ appears only when the type is free). Typing, a palette colour or a type
 calls `onCreate(text, dims, textarea)` exactly once; the host makes the note
 (and may re-read the textarea for characters typed during the round trip).
 Test: `tests/test-uncreated-defaults.js`.
+
+## §9 Notes in grids are sticky notes (2026-11-29)
+
+Andrew: *"should we undo that whole concept [rounded note cards] and stick
+to the single UI for notes consistent everywhere? … just make them
+[manuscript/scratchpad/board cards] 232px as well, then they're the same as
+notes … keep the + sign for the card-style ones."* So: `home.js noteCardEl`
+returns a `.note-tile` — the read-only sticky note (no `card` option any
+more; it is gone from the widget) plus a `.note-tile-foot` (context ·
+`.note-pin`); `.card-grid` cells and `.card` are `--sticky-note-width` wide;
+the note modal's placement tiles follow. The grey uncreated note is the
+creator after the last tile (`mountNoteGhost`): free on the landing, born on
+the board (POST boards/{id}/notes with the text and the card's own colour /
+type picks; the prescription wins). An empty Notes grid keeps the grid so
+the first grey note shows. Tests moved from `.card-note` to `.note-tile`;
+`test-home-free-note` types into the creator.

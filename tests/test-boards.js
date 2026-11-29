@@ -46,9 +46,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const frame = page.frames().find((f) => f.url().includes('view=board'));
   await frame.waitForSelector('.board-page #board-rules .rules-builder .dim-type', { timeout: 20000 });
-  await frame.waitForSelector('.board-page [data-note-grid] .card-note', { timeout: 20000 });
+  await frame.waitForSelector('.board-page [data-note-grid] .note-tile', { timeout: 20000 });
   const first = await frame.evaluate(() => ({
-    notes: document.querySelectorAll('.board-page [data-note-grid] .card-note').length,
+    notes: document.querySelectorAll('.board-page [data-note-grid] .note-tile').length,
     picker: [...document.querySelectorAll('.rules-manuscripts .rules-ms')].map((c) => c.textContent),
     builder: !!document.querySelector('.rules-builder .dim-cap') && !!document.querySelector('.rules-builder .dr-add'),
     cap: (document.querySelector('.rules-builder .dim-cap .dim-label') || {}).textContent,
@@ -63,20 +63,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await frame.waitForSelector('.rules-builder .tag-chip', { timeout: 5000 });
   await frame.click('.rules-builder .dr-add');
   await frame.waitForSelector('#board-rules .dr-rule', { timeout: 8000 });
-  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .card-note').length === n, 2, { timeout: 10000 }).catch(() => {});
-  const tagged = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .card-note')].map((c) => parseInt(c.dataset.noteId, 10)));
+  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .note-tile').length === n, 2, { timeout: 10000 }).catch(() => {});
+  const tagged = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .note-tile')].map((c) => parseInt(c.dataset.noteId, 10)));
   check('a "hone-me" rule leaves the two tagged notes', tagged.length === 2 && tagged.includes(seeded.a) && tagged.includes(seeded.b), JSON.stringify(tagged));
   check('DB: the rule belongs to the board, not the daily rules', psql(`SELECT count(*) FROM daily_rule WHERE user_id='${TEST_USERNAME}' AND board_id=${boardId}`) === '1' && psql(`SELECT count(*) FROM daily_rule WHERE user_id='${TEST_USERNAME}' AND board_id IS NULL`) === '0');
 
   // ---- the manuscript picker: only the book's notes ----
   await frame.click(`.rules-manuscripts .rules-ms[data-manuscript-id="${TEST_MANUSCRIPT_ID}"]`);
-  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .card-note').length === n, 1, { timeout: 10000 }).catch(() => {});
-  const picked = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .card-note')].map((c) => parseInt(c.dataset.noteId, 10)));
+  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .note-tile').length === n, 1, { timeout: 10000 }).catch(() => {});
+  const picked = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .note-tile')].map((c) => parseInt(c.dataset.noteId, 10)));
   check('picking the book keeps only its tagged note', picked.length === 1 && picked[0] === seeded.a, JSON.stringify(picked));
   check('DB: manuscript_ids saved', psql(`SELECT manuscript_ids FROM board WHERE board_id=${boardId}`) === `{${TEST_MANUSCRIPT_ID}}`);
   await frame.click(`.rules-manuscripts .rules-ms[data-manuscript-id="${TEST_MANUSCRIPT_ID}"]`); // none = all again
-  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .card-note').length === n, 2, { timeout: 10000 }).catch(() => {});
-  check('unpicking (none) means all books again', (await frame.locator('.board-page [data-note-grid] .card-note').count()) === 2);
+  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .note-tile').length === n, 2, { timeout: 10000 }).catch(() => {});
+  check('unpicking (none) means all books again', (await frame.locator('.board-page [data-note-grid] .note-tile').count()) === 2);
 
   // ---- sort (060): recent = last-touched first; manuscript = sentence order first ----
   const sids = psql(`SELECT s.sentence_id FROM sentence s JOIN migration mg ON mg.migration_id=s.migration_id WHERE mg.manuscript_id=${TEST_MANUSCRIPT_ID} AND mg.migration_id=(SELECT max(migration_id) FROM migration WHERE manuscript_id=${TEST_MANUSCRIPT_ID}) AND s.ordinal IN (2,5) ORDER BY s.ordinal`).split('\n');
@@ -89,14 +89,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return { n2, n5 };
   }, { s2: sids[0], s5: sids[1] });
   await frame.evaluate(() => window.WriteSysHome.refreshBoardNotes());
-  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .card-note').length === n, 4, { timeout: 10000 }).catch(() => {});
-  const recentOrder = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .card-note')].map((c) => parseInt(c.dataset.noteId, 10)));
+  await frame.waitForFunction((n) => document.querySelectorAll('.board-page [data-note-grid] .note-tile').length === n, 4, { timeout: 10000 }).catch(() => {});
+  const recentOrder = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .note-tile')].map((c) => parseInt(c.dataset.noteId, 10)));
   check('default sort: the last-touched note leads (created last)', recentOrder[0] === placed.n5, JSON.stringify(recentOrder));
   await frame.click('.board-sort .dim-sort');
   await frame.waitForSelector('.dim-pop button[data-v="manuscript"]', { timeout: 5000 });
   await frame.click('.dim-pop button[data-v="manuscript"]');
-  await frame.waitForFunction((n) => { const l = [...document.querySelectorAll('.board-page [data-note-grid] .card-note')].map((c) => parseInt(c.dataset.noteId, 10)); return l[0] === n; }, placed.n2, { timeout: 10000 }).catch(() => {});
-  const msOrder = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .card-note')].map((c) => parseInt(c.dataset.noteId, 10)));
+  await frame.waitForFunction((n) => { const l = [...document.querySelectorAll('.board-page [data-note-grid] .note-tile')].map((c) => parseInt(c.dataset.noteId, 10)); return l[0] === n; }, placed.n2, { timeout: 10000 }).catch(() => {});
+  const msOrder = await frame.evaluate(() => [...document.querySelectorAll('.board-page [data-note-grid] .note-tile')].map((c) => parseInt(c.dataset.noteId, 10)));
   check('manuscript sort: sentence 2 before sentence 5, then the unplaced', msOrder[0] === placed.n2 && msOrder[1] === placed.n5 && msOrder.length === 4, JSON.stringify(msOrder));
   check('DB: the sort is saved on the board', psql(`SELECT sort FROM board WHERE board_id=${boardId}`) === 'manuscript');
 

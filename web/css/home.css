@@ -46,10 +46,12 @@ body.home-page {
 
 .card-grid {
   display: grid;
-  /* Fixed square cells — 1fr tracks stretch cards wide when the row is
-     sparse, which is exactly what un-squares them. */
-  grid-template-columns: repeat(auto-fill, 210px);
+  /* Fixed cells the width of a sticky note (2026-11-29: cards and notes
+     share one width, so a grid of either — or both — stays regular; 1fr
+     tracks would stretch cards wide when the row is sparse). */
+  grid-template-columns: repeat(auto-fill, var(--sticky-note-width, 232px));
   gap: 14px;
+  align-items: start;
 }
 
 .card {
@@ -153,16 +155,30 @@ body.home-page {
 }
 .home-back:hover { text-decoration: underline; }
 
-/* ---- Note cards (NOTES_PLAN.md Phase 3) ---- */
-/* A note card wears its color as its background (reusing the sticky tints) and
-   shows a clipped body + a context line. Clicking opens it in context. */
-.card-note { cursor: pointer; }
-/* Pin to the daily-tasks board (048): faint in the bottom-right corner,
-   darker under the pointer, lit (house blue) once pinned. */
-.card-pin {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
+/* ---- Note tiles (2026-11-29; the rounded note CARD is retired) ---- */
+/* A note in a grid IS the sticky note — the shared component, read-only,
+   at its own width, with no frame of its own. The rounded white card is
+   for manuscripts / scratchpads / boards, and those are the note's width
+   now (.card-grid), so a grid of cards, notes or both stays regular. The
+   tile is a bare cell: the note, then a foot row with where it lives and,
+   for a task, the daily-tasks pin. Clicking a tile opens the note modal. */
+.note-tile { position: relative; width: var(--sticky-note-width, 232px); cursor: pointer; }
+.note-tile > .sticky-note { width: var(--sticky-note-width, 232px); box-sizing: border-box; }
+.note-tile.note-done > .sticky-note { opacity: 0.6; } /* All-notes shows completed */
+.note-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  margin: 4px 4px 0;
+}
+.note-tile-ctx { font: 11px "Helvetica", sans-serif; font-style: italic; color: #6b6b6b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Pin to the daily-tasks board (048): faint at the foot's right, darker
+   under the pointer, lit (house blue) once pinned. Its own button — the
+   tile's click (open) must not fire. */
+.note-pin {
+  flex: 0 0 auto;
   width: 24px;
   height: 24px;
   display: inline-flex;
@@ -173,104 +189,17 @@ body.home-page {
   opacity: 0.18;
   cursor: pointer;
   transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
-  z-index: 2;
 }
-.card-pin:hover { opacity: 0.75; background: rgba(255, 255, 255, 0.55); }
-.card-pin.pinned { opacity: 1; color: #2a6fb0; }
-.card-pin.pinned:hover { background: rgba(255, 255, 255, 0.55); }
-/* The context line stays clear of the pin. */
-.card-note .card-meta { padding-right: 22px; }
-/* At most 4 cards across (4 × 210 + 3 × 14) on the landing and the daily
+.note-pin:hover { opacity: 0.75; background: rgba(0, 0, 0, 0.06); }
+.note-pin.pinned { opacity: 1; color: #2a6fb0; }
+/* At most 4 across (4 × note width + 3 × 14) on the landing and the daily
    board (4 × 4 = 16) — narrower only when the window is. Needed because the
    split pane's left pane can be far wider than .home-main's 1060px
    (chrome.css drops that cap in split mode). The points grid keeps the
    cards' left AND right edges, so its section caps the same. */
 #home-root[data-view="home"] .card-grid,
 #home-root[data-view="home"] #points-section,
-.card-grid.daily-grid { max-width: calc(4 * 210px + 3 * 14px); }
-.card-note.color-yellow { background: var(--sticky-yellow); }
-.card-note.color-green  { background: var(--sticky-green); }
-.card-note.color-blue   { background: var(--sticky-blue); }
-.card-note.color-purple { background: var(--sticky-purple); }
-.card-note.color-red    { background: var(--sticky-red); }
-.card-note.color-orange { background: var(--sticky-orange); }
-.card-note-body {
-  flex: 1;
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.4;
-  color: #2a2a2a;
-  white-space: pre-wrap;
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.note-card-ctx { font-style: italic; color: #6b6b6b; }
-
-/* The note card mounts the SHARED note component (buildNoteElement, read-only +
-   card variant) inside the .card frame. The card provides the colored
-   background, rounded corners and padding; the inner sticky-note resets its own
-   frame chrome and lays out as: body (grows) · chips · context (bottom). */
-.card-note { padding: 14px; }
-.card-note .sticky-note-card {
-  background: transparent;
-  box-shadow: none;
-  padding: 0;
-  border-radius: 0;
-  flex: 1;
-  min-height: 0;
-  gap: 5px;
-  overflow: hidden;
-}
-/* Body grows and clamps; chips + context are compact and never clipped. */
-.card-note .note-container { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-/* Typography comes from the component's notes/note-widget.css — the card
-   variant only CLAMPS (it once restated the face with drifted values). */
-.card-note .note-readonly-body {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-}
-/* No horizontal rule above the chips on a card (the live note has one to
-   separate controls; a card doesn't need it). */
-.card-note .sticky-bottom-controls { border-top: none; padding-top: 0; margin: 0; flex: 0 0 auto; }
-.card-note .tags-container { margin: 0; }
-.card-note .priority-flag-container { flex: 0 0 auto; margin-top: 3px; }
-.card-note .card-meta { margin: 6px 0 0; flex: 0 0 auto; }
-
-/* Compact SMALL SQUARE chips for the card look (vs. the round pills the margin
-   and float use). Fully reset the base chip's fixed circle sizing. */
-.sticky-note-card .tag-chip,
-.sticky-note-card .priority-chip {
-  width: auto;
-  height: auto;
-  min-width: 0;
-  border-radius: 3px;
-  padding: 1px 6px;
-  font-size: 10px;
-  line-height: 1.5;
-  background: rgba(255, 255, 255, 0.6);
-  border: none;
-  color: #4a4a4a;
-}
-.sticky-note-card .priority-chip { font-weight: 600; color: #7a5c00; }
-/* Card flag: just the flag glyph — no circle border, a touch bigger. Override
-   the .active box too (the card only shows the flag when set). */
-.sticky-note-card .flag-chip,
-.sticky-note-card .flag-chip.active {
-  width: auto; height: auto;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #b33b3a;
-  padding: 0;
-  margin-left: 2px;
-}
-.sticky-note-card .flag-chip svg { width: 15px; height: 15px; }
-.sticky-note-card .tags-list { gap: 4px; align-items: center; }
-.sticky-note-card .priority-flag-chips { gap: 4px; }
+.card-grid.daily-grid { max-width: calc(4 * var(--sticky-note-width, 232px) + 3 * 14px); }
 
 /* ---- Settings page (task types) ---- */
 /* Settings page: layout and chrome come from home-main/home-section — the
@@ -333,8 +262,8 @@ body.home-page {
 .na-goto:hover { color: #2a6fb0; }
 .na-goto svg { display: block; }
 .na-points-input { width: 44px; font: 12px "Helvetica", sans-serif; border: 1px solid #ccc; border-radius: 4px; padding: 1px 3px; background: #fff; }
-/* Deep-linked note card (settings → go-to arrow): brief highlight pulse. */
-.card-note.note-flash { animation: note-flash 2.4s ease-out; }
+/* Deep-linked note tile (settings → go-to arrow): brief highlight pulse. */
+.note-tile.note-flash > .sticky-note { animation: note-flash 2.4s ease-out; }
 @keyframes note-flash {
   0%, 55% { box-shadow: 0 0 0 3px #f0c419; }
   100% { box-shadow: 0 0 0 3px transparent; }
@@ -377,8 +306,8 @@ body.home-page {
 .ms-daily-row { display: flex; justify-content: flex-end; gap: 6px; margin: 0 0 12px; }
 /* Daily-tasks page: a note already awarded points today dims under a big
    shiny gold check. pointer-events: none keeps the card clickable. */
-.card-note.daily-done { position: relative; }
-.card-note.daily-done::after {
+.note-tile.daily-done { position: relative; }
+.note-tile.daily-done::after {
   content: '';
   position: absolute;
   inset: 0;

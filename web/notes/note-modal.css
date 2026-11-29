@@ -5,7 +5,7 @@
    is the shared widget in its own slot (.sticky-note-grid → the standard
    fixed width, from note-widget.css), growing vertically with its text;
    the placement tiles are the landing's own
-   .card-grid / .card (square, 210px) with the manuscript / scratchpad
+   .card-grid / .card (square, the sticky note's width) with the manuscript / scratchpad
    kinds. The only layout fact this file adds is the column count. */
 .nm-overlay {
   position: fixed;
@@ -19,8 +19,8 @@
   padding: 8vh 16px 40px;
 }
 .nm-box { display: flex; flex-direction: column; align-items: center; gap: 22px; max-width: 100%; }
-/* A forming square: ⌈√n⌉ columns of the standard 210px cells. */
-.card-grid.nm-cards { grid-template-columns: repeat(var(--nm-cols, 1), 210px); justify-content: center; }
+/* A forming square: ⌈√n⌉ columns of the standard cells (a sticky note's width). */
+.card-grid.nm-cards { grid-template-columns: repeat(var(--nm-cols, 1), var(--sticky-note-width, 232px)); justify-content: center; }
 .nm-card-sub { margin-top: auto; font-size: 11px; color: #8a8378; }
 .nm-hint {
   position: fixed;

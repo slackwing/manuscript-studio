@@ -88,7 +88,7 @@ const LATENCY_MS = 300; // widgets must straggle in while the settle-scroll runs
     await route.continue();
   });
   await page.goto(HOME_URL);
-  const card = page.locator(`.card-note[data-note-id="${noteId}"]`);
+  const card = page.locator(`.note-tile[data-note-id="${noteId}"]`);
   await card.waitFor({ timeout: 10000 });
   check('note card appears on the landing page', true);
 

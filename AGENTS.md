@@ -286,6 +286,16 @@ Every schema change is a new changeset:
 
 ## 4. Testing
 
+**2026-11-29 update.** The rounded note *card* variant is retired: a note in
+any grid (landing, board, daily, All-notes) IS the sticky note itself,
+read-only, at its own width, followed by a bare foot row (where it lives ·
+the pin). The manuscript / scratchpad / board cards stay rounded squares
+but are the sticky note's width now (`.card-grid` cells =
+`--sticky-note-width`), so grids of cards and notes line up. The note
+creator in a grid is the shared grey uncreated note
+(`buildUncreatedNote`), on a board pre-filled with the board's
+prescription; the "+" ghost card is for the card sections only.
+
 ### N16 — An overlay belongs to its pane, never the screen
 
 Andrew (2026-11-29): a note card on the landing opened the note modal over

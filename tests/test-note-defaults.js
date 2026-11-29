@@ -88,7 +88,7 @@ const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5
 
     // Landing card: the default, quietly.
     await page.goto(new URL('home.html', TEST_URL).href);
-    const card = page.locator(`.card-note:has(.sticky-note[data-note-id="${noteId}"]) .note-readonly-body`);
+    const card = page.locator(`.note-tile:has(.sticky-note[data-note-id="${noteId}"]) .note-readonly-body`);
     await card.waitFor();
     const c = await card.evaluate((e) => ({ text: e.textContent, quiet: e.classList.contains('note-default-text'), color: getComputedStyle(e).color }));
     check('landing card shows the default, styled as one', c.text === '{adjective} {something here}' && c.quiet, JSON.stringify(c));

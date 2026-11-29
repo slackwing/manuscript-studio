@@ -33,16 +33,16 @@ function psql(sql) {
 
   // The note card mounts the SHARED note component (read-only + card variant),
   // so its body/chips come from buildNoteElement. Body + color + context here.
-  const card = page.locator('.card-note').first();
-  check('a note card is rendered', await page.locator('.card-note').count() >= 1);
+  const card = page.locator('.note-tile').first();
+  check('a note card is rendered', await page.locator('.note-tile').count() >= 1);
   check('card mounts the shared note component (read-only card variant)',
-    await card.locator('.sticky-note-card.sticky-note-readonly').count() === 1);
+    await card.locator('.sticky-note.sticky-note-readonly').count() === 1);
   const bodyText = await card.locator('.note-readonly-body').textContent().catch(() => '');
   check('card shows the note body', /landing-grid note/.test(bodyText), bodyText.trim());
   check('card body is NOT editable (no textarea)', await card.locator('textarea').count() === 0);
   const isOrange = await card.evaluate(el => el.classList.contains('color-orange')).catch(() => false);
   check('card wears the note color (orange)', isOrange);
-  const ctx = await card.locator('.note-card-ctx').textContent().catch(() => '');
+  const ctx = await card.locator('.note-tile-ctx').textContent().catch(() => '');
   check('card shows the scratchpad context', /My Pad/.test(ctx), ctx.trim());
   // Component-owned typography (notes/note-widget.css): ONE line-height
   // everywhere — home.css once restated the body rule with 1.25 while the
@@ -60,39 +60,39 @@ function psql(sql) {
     await page.locator('#nf-crit .dim-type').count() === 1
     && await page.locator('#nf-crit .blocked-chip').count() === 1
     && await page.locator('#nf-crit .dr-tag-input').count() === 1);
-  await page.waitForSelector('.card-note');
-  const before = await page.locator('.card-note').count();
+  await page.waitForSelector('.note-tile');
+  const before = await page.locator('.note-tile').count();
   check('both notes listed unfiltered', before >= 2, String(before));
   // literal text: "Come back" matches, "Come on back" would not
   await page.locator('#nf-text').fill('Come back');
-  await page.waitForFunction(() => document.querySelectorAll('.card-note').length === 1, null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('.note-tile').length === 1, null, { timeout: 5000 });
   check('literal text search narrows to the matching note',
-    /Come back/.test(await page.locator('.card-note .note-readonly-body').first().textContent()));
+    /Come back/.test(await page.locator('.note-tile .note-readonly-body').first().textContent()));
   await page.locator('#nf-text').fill('Come on back');
-  await page.waitForFunction(() => document.querySelectorAll('.card-note').length === 0, null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('.note-tile').length === 0, null, { timeout: 5000 });
   check('literal match only — "Come on back" matches nothing',
     await page.locator('.home-empty').textContent().then(t => /No matching/.test(t)));
   await page.locator('#nf-text').fill('');
   // color filter via the shared dot: pick blue
   await page.locator('#nf-crit .color-dot-solo').click();
   await page.locator('#nf-crit .dot-palette .dot-option[data-color="blue"]').click();
-  await page.waitForFunction(() => document.querySelectorAll('.card-note').length === 1, null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('.note-tile').length === 1, null, { timeout: 5000 });
   check('color chip filters to the blue note',
-    await page.locator('.card-note').evaluate(el => el.classList.contains('color-blue')));
+    await page.locator('.note-tile').evaluate(el => el.classList.contains('color-blue')));
 
   // ---- Completed notes: shown in All notes (marked done), hidden from the
   // landing grid (2026-09-09; filters later). ----
   seedNote({ user_id: 'test', color: 'green', body: 'A finished thought.', priority: 'can', scratchpad_id: padId, completed_at: { sql: 'NOW()' } });
   await page.goto(new URL('home.html?view=notes', HOME_URL).href);
-  await page.waitForSelector('.card-note');
-  const doneCard = page.locator('.card-note.note-done');
+  await page.waitForSelector('.note-tile');
+  const doneCard = page.locator('.note-tile.note-done');
   check('All notes lists the completed note', await doneCard.count() === 1);
   check('completed card wears the done marker',
     /A finished thought/.test(await doneCard.locator('.note-readonly-body').textContent().catch(() => '')));
   await page.goto(HOME_URL);
-  await page.waitForSelector('.card-note');
+  await page.waitForSelector('.note-tile');
   check('landing grid hides the completed note',
-    await page.locator('.card-note.note-done').count() === 0
+    await page.locator('.note-tile.note-done').count() === 0
     && !(await page.locator('body').innerText()).includes('A finished thought'));
 
   // cleanup
