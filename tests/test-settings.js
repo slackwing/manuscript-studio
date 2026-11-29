@@ -199,11 +199,21 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await page.waitForSelector('.card-ghost[data-ghost="scratchpad"]'); await page.click('.card-ghost[data-ghost="scratchpad"]');
   await page.waitForSelector('.spm-overlay .ProseMirror');
   const pm = page.locator('.spm-editor .ProseMirror');
+  // Late in a long run the editor can still be settling when this clicks:
+  // wait for the view to HAVE focus, for the typed text to land in the doc,
+  // then select — and say what the page sees if the selection never comes
+  // (2026-11-29: a sequence-only timeout here, green alone).
+  const padState = () => page.evaluate(() => { const v = window.WriteSysScratchpad && window.WriteSysScratchpad.view; return { focused: !!(v && v.hasFocus()), text: v ? v.state.doc.textContent.slice(0, 40) : null, empty: v ? v.state.selection.empty : null, active: document.activeElement ? (document.activeElement.tagName + '.' + document.activeElement.className).slice(0, 50) : null, overlays: document.querySelectorAll('.spm-overlay').length }; });
   await pm.click();
+  await page.waitForFunction(() => { const v = window.WriteSysScratchpad && window.WriteSysScratchpad.view; return !!v && v.hasFocus(); }, null, { timeout: 10000 }).catch(async () => { await pm.click(); });
   await page.keyboard.type('Recolor me via task type.');
-  await page.keyboard.press('Home');
-  await page.keyboard.down('Shift'); await page.keyboard.press('End'); await page.keyboard.up('Shift');
-  await waitForPadSelection(page);
+  await page.waitForFunction(() => { const v = window.WriteSysScratchpad && window.WriteSysScratchpad.view; return !!v && /Recolor me via task type\./.test(v.state.doc.textContent); }, null, { timeout: 10000 }).catch(async () => { console.log('   typed text missing:', JSON.stringify(await padState())); });
+  const selectAll = async () => { await page.keyboard.press('Home'); await page.keyboard.down('Shift'); await page.keyboard.press('End'); await page.keyboard.up('Shift'); };
+  await selectAll();
+  try { await waitForPadSelection(page, 5000); } catch (e) {
+    console.log('   selection empty after Shift+End:', JSON.stringify(await padState()), '— retrying once');
+    await pm.click(); await selectAll(); await waitForPadSelection(page);
+  }
   await page.locator('.sn-note-colorbar .sn-note-colorbtn').first().click(); // yellow
   await page.waitForTimeout(600);
   const noteId = await page.locator('.sn-note-ref').first().getAttribute('data-note-id');
