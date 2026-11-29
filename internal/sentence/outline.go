@@ -44,15 +44,37 @@ type OutlineAnchor struct {
 
 // BuildOutline constructs the outline from sentences in document (ordinal)
 // order. Each item is (sentenceID, text). A block-anchor attaches to the most
-// recently opened chapter, else the most recent part, else document root.
-// Non-command sentences are ignored. Inline anchors (not their own sentence)
-// don't appear here — the outline is structural.
+// recently opened chapter, else the most recent part, else document root —
+// EXCEPT that an anchor introduces what FOLLOWS: one sitting right before a
+// part/chapter heading (no prose between) files under that new container,
+// exactly as the page rides its ⚓ onto the heading's first paragraph
+// (2026-11-28; mirrors web/js/outline.js). Non-command sentences only
+// settle held anchors. Inline anchors (not their own sentence) don't appear
+// here — the outline is structural.
 func BuildOutline(ids []string, textByID map[string]string) *Outline {
 	o := &Outline{Parts: []OutlinePart{}, TopChapters: []OutlineChapter{}, TopAnchors: []OutlineAnchor{}}
 
 	// Indexes of the "currently open" containers, or -1.
 	curPart := -1
 	curChapter := -1 // index within the current part's Chapters, or into TopChapters when curPart == -1
+
+	// Anchors waiting for the prose (or heading) that follows them.
+	held := []OutlineAnchor{}
+	settle := func() {
+		for _, a := range held {
+			switch {
+			case curPart >= 0 && curChapter >= 0:
+				o.Parts[curPart].Chapters[curChapter].Anchors = append(o.Parts[curPart].Chapters[curChapter].Anchors, a)
+			case curPart >= 0:
+				o.Parts[curPart].Anchors = append(o.Parts[curPart].Anchors, a)
+			case curChapter >= 0:
+				o.TopChapters[curChapter].Anchors = append(o.TopChapters[curChapter].Anchors, a)
+			default:
+				o.TopAnchors = append(o.TopAnchors, a)
+			}
+		}
+		held = held[:0]
+	}
 
 	for _, id := range ids {
 		text, ok := textByID[id]
@@ -61,6 +83,9 @@ func BuildOutline(ids []string, textByID map[string]string) *Outline {
 		}
 		cmd, ok := ParseCommand(strings.TrimSpace(text))
 		if !ok || !blockCommandKinds[cmd.Kind] || cmd.Raw != strings.TrimSpace(text) {
+			if strings.TrimSpace(text) != "" {
+				settle() // prose: the held anchors land where they were
+			}
 			continue
 		}
 
@@ -84,6 +109,7 @@ func BuildOutline(ids []string, textByID map[string]string) *Outline {
 			})
 			curPart = len(o.Parts) - 1
 			curChapter = -1
+			settle() // held anchors open THIS part
 
 		case CmdChapter:
 			ch := OutlineChapter{Label: label, Description: desc, Slug: cmd.Slug, SentenceID: id, Anchors: []OutlineAnchor{}}
@@ -94,6 +120,7 @@ func BuildOutline(ids []string, textByID map[string]string) *Outline {
 				o.TopChapters = append(o.TopChapters, ch)
 				curChapter = len(o.TopChapters) - 1
 			}
+			settle() // held anchors open THIS chapter
 
 		case CmdAnchor, CmdPlaceholder, CmdSketch:
 			// A block anchor's outline text is its {label} (first arg). A
@@ -107,6 +134,7 @@ func BuildOutline(ids []string, textByID map[string]string) *Outline {
 				if !spec.Valid {
 					continue
 				}
+				settle() // a placeholder stands in for prose: anchors held so far land before it
 			}
 			// No label = not outline-worthy — one rule for anchors,
 			// placeholders, and sketches alike (an unlabeled anchor listed
@@ -114,19 +142,10 @@ func BuildOutline(ids []string, textByID map[string]string) *Outline {
 			if strings.TrimSpace(label) == "" {
 				continue
 			}
-			a := OutlineAnchor{Description: label, Slug: cmd.Slug, SentenceID: id}
-			switch {
-			case curPart >= 0 && curChapter >= 0:
-				o.Parts[curPart].Chapters[curChapter].Anchors = append(o.Parts[curPart].Chapters[curChapter].Anchors, a)
-			case curPart >= 0:
-				o.Parts[curPart].Anchors = append(o.Parts[curPart].Anchors, a)
-			case curChapter >= 0:
-				o.TopChapters[curChapter].Anchors = append(o.TopChapters[curChapter].Anchors, a)
-			default:
-				o.TopAnchors = append(o.TopAnchors, a)
-			}
+			held = append(held, OutlineAnchor{Description: label, Slug: cmd.Slug, SentenceID: id})
 		}
 	}
+	settle() // nothing followed: the anchors stay where they were
 
 	return o
 }

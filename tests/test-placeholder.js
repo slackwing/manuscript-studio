@@ -37,22 +37,22 @@ const {
     await page.waitForSelector('.sentence', { timeout: 30000 });
     await waitForPagination(page);
 
-    // Three distinct prose sentences to suggest on (document order: the
+    // Four distinct prose sentences to suggest on (document order: the
     // chapter must precede the block placeholder so the placeholder's
-    // outline row attaches to it).
+    // outline row attaches to it; the fourth sits well after, for a
+    // two-heading suggestion of its own).
     const targets = await page.evaluate(() => {
       const spans = Array.from(document.querySelectorAll('p .sentence'))
         .filter(s => s.textContent.trim().length > 20);
       const ids = [];
       for (const s of spans) {
         if (!ids.includes(s.dataset.sentenceId)) ids.push(s.dataset.sentenceId);
-        if (ids.length === 3) break;
       }
-      return ids;
+      return [ids[0], ids[1], ids[2], ids[40]];
     });
-    check('found three target sentences', targets.length === 3, targets.join(', '));
-    if (targets.length < 3) throw new Error('not enough target sentences');
-    const [chapterId, inlineId, blockId] = targets;
+    check('found four target sentences', targets.every(Boolean), targets.join(', '));
+    if (!targets.every(Boolean)) throw new Error('not enough target sentences');
+    const [chapterId, inlineId, blockId, twoHeadsId] = targets;
 
     const csrf = await page.evaluate(() => sessionStorage.getItem('csrf_token'));
     const put = async (id, text) => {
@@ -86,6 +86,14 @@ const {
     const st2 = await put(blockId,
       '\n\t&placeholder#the-argument{paragraphs}{s}{The argument}');
     check('block suggestion PUT accepted', st2 === 200, `status ${st2}`);
+
+    // ONE sentence carrying TWO chapter headings with an xxl placeholder
+    // between (a restructuring suggestion, 2026-11-28): the outline must
+    // address each heading, not the sentence — or both rows share the first
+    // heading's page and the second swallows the placeholder's pages.
+    const st3 = await put(twoHeadsId,
+      '\n&chapter{The Airport}\n\nArriving at the airport, I exited without looking.\n\n&placeholder{paragraphs}{xxl}\n\n&chapter{Basement Two}\n\n\tAfter the airport, the basement again.');
+    check('two-heading suggestion PUT accepted', st3 === 200, `status ${st3}`);
 
     await page.reload();
     await page.waitForSelector('.sentence', { timeout: 30000 });
@@ -122,10 +130,12 @@ const {
 
     // --- block form ---
     const block = await page.evaluate((id) => {
-      // paged.js may split the block across pages — query across fragments.
-      const divs = Array.from(document.querySelectorAll('.pagedjs_pages .cmd-placeholder'));
+      // paged.js may split the block across pages — query across fragments,
+      // and only THIS placeholder's (the two-heading sentence has its own).
+      const divs = Array.from(document.querySelectorAll('.pagedjs_pages .cmd-placeholder'))
+        .filter(d => d.querySelector(`.sentence[data-sentence-id="${id}"]`));
       if (divs.length === 0) return { found: false };
-      const phs = Array.from(document.querySelectorAll('.pagedjs_pages .cmd-placeholder p .ph'));
+      const phs = divs.flatMap(d => Array.from(d.querySelectorAll('p .ph')));
       const first = phs[0] ? getComputedStyle(phs[0]) : null;
       return {
         found: true,
@@ -168,13 +178,47 @@ const {
       const start = ch ? (ch.querySelector('.outline-page') || {}).textContent : null;
       return { totalPages, count, start };
     });
-    // The chapter is the last section row, so its span must reach the final
-    // page — the anchor-style placeholder row inside it must not cut it off.
-    const expectedSpan = pageInfo.start
-      ? `${Math.max(1, pageInfo.totalPages - parseInt(pageInfo.start, 10) + 1)}pp` : null;
+    // The chapter runs to the NEXT section row (The Airport) — the
+    // anchor-style placeholder row inside it must not cut it off.
+    const twoHeads = await page.evaluate(() => {
+      const pages = Array.from(document.querySelectorAll('.pagedjs_page'));
+      const pageOf = (el) => { const p = el && el.closest('.pagedjs_page'); return p ? pages.indexOf(p) + 1 : 0; };
+      const row = (re) => {
+        const n = Array.from(document.querySelectorAll('.outline-item.outline-chapter')).find(x => re.test(x.textContent));
+        return n ? { id: n.dataset.sentenceId, head: n.dataset.head, start: parseInt((n.querySelector('.outline-page') || {}).textContent, 10), count: (n.querySelector('.outline-count') || {}).textContent } : null;
+      };
+      const h3 = (re) => Array.from(document.querySelectorAll('.pagedjs_pages h3.cmd-chapter')).find(h => re.test(h.textContent));
+      return { airport: row(/The Airport/), basement: row(/Basement Two/), airportPage: pageOf(h3(/The Airport/)), basementPage: pageOf(h3(/Basement Two/)) };
+    });
+    const expectedSpan = (pageInfo.start && twoHeads.airport)
+      ? `${Math.max(1, twoHeads.airport.start - parseInt(pageInfo.start, 10))}pp` : null;
     check('chapter page count runs past the placeholder row',
       !!pageInfo.count && pageInfo.count === expectedSpan,
-      `count ${pageInfo.count}, start ${pageInfo.start}, ${pageInfo.totalPages} pages`);
+      `count ${pageInfo.count}, start ${pageInfo.start}, airport starts ${twoHeads.airport && twoHeads.airport.start}`);
+
+    // --- two headings in ONE sentence: each row addresses its own heading ---
+    check('both headings of the two-heading sentence list as chapters, same sentence id, heads 0 and 1',
+      !!twoHeads.airport && !!twoHeads.basement && twoHeads.airport.id === twoHeads.basement.id
+        && twoHeads.airport.head === '0' && twoHeads.basement.head === '1', JSON.stringify(twoHeads));
+    check('The Airport row starts on its own heading\'s page',
+      !!twoHeads.airport && twoHeads.airport.start === twoHeads.airportPage, JSON.stringify(twoHeads));
+    check('Basement Two row starts on ITS heading\'s page (after the xxl placeholder), not the sentence\'s first',
+      !!twoHeads.basement && twoHeads.basement.start === twoHeads.basementPage && twoHeads.basementPage > twoHeads.airportPage, JSON.stringify(twoHeads));
+    check('The Airport spans the placeholder\'s pages',
+      !!twoHeads.airport && parseInt(twoHeads.airport.count, 10) === twoHeads.basementPage - twoHeads.airportPage && parseInt(twoHeads.airport.count, 10) >= 3,
+      JSON.stringify(twoHeads));
+    // Clicking the second row goes to ITS heading, not the sentence's first.
+    await page.evaluate(() => {
+      const n = Array.from(document.querySelectorAll('.outline-item.outline-chapter')).find(x => /Basement Two/.test(x.textContent));
+      n.click();
+    });
+    await page.waitForTimeout(900);
+    const clicked = await page.evaluate(() => {
+      const flashed = document.querySelector('.pagedjs_pages .flash-highlight');
+      const h = flashed && flashed.closest('h3');
+      return h ? h.textContent.trim() : (flashed ? flashed.textContent.slice(0, 40) : null);
+    });
+    check('clicking the Basement Two row lands on the Basement Two heading', clicked === 'Basement Two', String(clicked));
 
     check('no page errors', errs.length === 0, errs.join('; '));
   } finally {

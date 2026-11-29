@@ -74,15 +74,18 @@ const WriteSysPlaceholder = {
 
   // Block (paragraphs-unit) placeholder: N grey paragraphs in a wrapper.
   // Every span carries the sentence id so the whole region is one sentence.
-  blockHTML(spec, slug, id, changed, escapeHtml, markerCls) {
+  // `deleted`: a pending deletion proposal — every run is struck (and blue,
+  // as a suggested command), the wrapper says so too.
+  blockHTML(spec, slug, id, changed, escapeHtml, markerCls, deleted = false) {
     const paras = this.excerptParagraphs(spec.count);
     const slugAttr = slug ? ` data-slug="${this.esc(slug)}"` : '';
-    const chCls = changed ? ' cmd-suggested' : '';
+    const chCls = (changed ? ' cmd-suggested' : '') + (deleted ? ' suggested-delete' : '');
+    const spanCls = (changed ? ' has-suggestion' : '') + (deleted ? ' suggested-delete' : '');
     const body = paras.map((p, i) => {
       // First filler paragraph inherits the placeholder's own structural
       // marker (\n\t indent / \n\n section); the rest indent as usual.
       const cls = i === 0 ? (markerCls ? ` class="${markerCls}"` : '') : ' class="indented"';
-      return `<p${cls}><span class="sentence ph" data-sentence-id="${escapeHtml(id)}" aria-hidden="true">${this.esc(p)}</span></p>`;
+      return `<p${cls}><span class="sentence ph${spanCls}" data-sentence-id="${escapeHtml(id)}" aria-hidden="true">${this.esc(p)}</span></p>`;
     }).join('');
     return `<div class="cmd-placeholder${chCls}"${slugAttr}>${body}</div>`;
   },

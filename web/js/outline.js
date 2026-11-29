@@ -48,17 +48,32 @@ const WriteSysOutline = {
     const canon = (window.WriteSysCanonicalize && window.WriteSysCanonicalize.canonicalize)
       ? window.WriteSysCanonicalize.canonicalize
       : (t) => t;
-    const pushAnchor = (a) => {
+    const place = (a) => {
       if (curPart >= 0 && curChapter >= 0) o.parts[curPart].chapters[curChapter].anchors.push(a);
       else if (curPart >= 0) o.parts[curPart].anchors.push(a);
       else if (curChapter >= 0) o.top_chapters[curChapter].anchors.push(a);
       else o.top_anchors.push(a);
     };
+    // An anchor introduces what FOLLOWS (the page rides its ⚓ onto the next
+    // paragraph — across a heading too). So an anchor is held until the
+    // next prose; a part/chapter heading arriving first opens its container
+    // and the held anchors file there (2026-11-28: "The salvia night" sat
+    // right before a suggested chapter V and listed under IV).
+    let held = [];
+    const pushAnchor = (a) => { held.push(a); };
+    const settle = () => { held.forEach(place); held = []; };
     for (const s of sentences) {
       const rawEff = (sug[s.id] !== undefined) ? sug[s.id] : s.text;
       const eff = canon(rawEff);
+      // One sentence (a multi-paragraph suggestion) can carry SEVERAL
+      // headings; each row remembers which one it is (`head`, 0-based) so
+      // page numbers and clicks address THAT heading, not the sentence's
+      // first (2026-11-28: "III The airport" and "V" shared a row — the
+      // airport showed 1pp and V swallowed the placeholder's pages).
+      let headN = 0;
       for (const f of cmd.segmentFragments(eff)) {
         if (f.kind !== 'command') {
+          if (f.kind === 'prose' && String(f.text || '').trim()) settle(); // prose: held anchors land here
           // INLINE anchors/sketches (mid-prose, e.g. the tight canonize form
           // "prev.\n&sketch#id{label}\n\tcontent") outline exactly like
           // their block twins.
@@ -80,14 +95,16 @@ const WriteSysOutline = {
         const label = c.args[0] || '';
         const desc = c.args[1] || '';
         if (c.kind === 'title') {
-          o.title = { name: label, slug: c.slug, sentence_id: s.id };
+          o.title = { name: label, slug: c.slug, sentence_id: s.id, head: headN++ };
         } else if (c.kind === 'part') {
-          o.parts.push({ label, description: desc, slug: c.slug, sentence_id: s.id, chapters: [], anchors: [] });
+          o.parts.push({ label, description: desc, slug: c.slug, sentence_id: s.id, head: headN++, chapters: [], anchors: [] });
           curPart = o.parts.length - 1; curChapter = -1;
+          settle(); // held anchors open THIS part
         } else if (c.kind === 'chapter') {
-          const ch = { label, description: desc, slug: c.slug, sentence_id: s.id, anchors: [] };
+          const ch = { label, description: desc, slug: c.slug, sentence_id: s.id, head: headN++, anchors: [] };
           if (curPart >= 0) { o.parts[curPart].chapters.push(ch); curChapter = o.parts[curPart].chapters.length - 1; }
           else { o.top_chapters.push(ch); curChapter = o.top_chapters.length - 1; }
+          settle(); // held anchors open THIS chapter
         } else if (c.kind === 'anchor' || c.kind === 'placeholder' || c.kind === 'sketch') {
           // A placeholder lists exactly like an anchor — indistinguishable in
           // the outline — using its {label}; mis-syntaxed placeholders render
@@ -101,10 +118,14 @@ const WriteSysOutline = {
           // No label = not outline-worthy — one rule for anchors,
           // placeholders, and sketches alike (mirrors Go BuildOutline).
           if (!description.trim()) continue;
+          // A placeholder stands in for prose: anchors held so far land
+          // before it, and it is held like an anchor itself.
+          if (c.kind === 'placeholder') settle();
           pushAnchor({ description, slug: c.slug, sentence_id: s.id });
         }
       }
     }
+    settle(); // nothing followed: the anchors stay where they were
     return o;
   },
 
@@ -132,7 +153,7 @@ const WriteSysOutline = {
     (outline.top_anchors || []).forEach(a => this.pushAnchor(items, a));
     (outline.parts || []).forEach(part => {
       const label = [part.label, part.description].filter(Boolean).join(' — ');
-      items.push(this.item('outline-part', label || '(part)', part.sentence_id));
+      items.push(this.item('outline-part', label || '(part)', part.sentence_id, part.head));
       (part.chapters || []).forEach(c => this.pushChapter(items, c));
       (part.anchors || []).forEach(a => this.pushAnchor(items, a));
     });
@@ -162,11 +183,11 @@ const WriteSysOutline = {
     this.itemNodes.forEach(node => {
       node.addEventListener('click', () => {
         const id = node.dataset.sentenceId;
+        const target = this.rowElement(node);
         if (window.WriteSysRenderer && window.WriteSysRenderer.scrollToSentence) {
-          window.WriteSysRenderer.scrollToSentence(id);
-        } else {
-          const target = document.querySelector(`.sentence[data-sentence-id="${id}"]`);
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          window.WriteSysRenderer.scrollToSentence(target || id);
+        } else if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       });
     });
@@ -178,10 +199,25 @@ const WriteSysOutline = {
     this.attachScrollTracking();
   },
 
+  // rowElement finds the on-page element an outline row stands for: for a
+  // heading row, the `data-head`-th heading (h1/h2/h3) carrying the row's
+  // sentence id — a multi-paragraph suggestion can hold several headings in
+  // ONE sentence; else the sentence's first element.
+  rowElement(node) {
+    const id = node.dataset.sentenceId;
+    const head = node.dataset.head;
+    if (head !== undefined && head !== '') {
+      const heads = document.querySelectorAll(`.pagedjs_pages :is(h1, h2, h3) .sentence[data-sentence-id="${id}"]`);
+      if (heads[Number(head)]) return heads[Number(head)];
+    }
+    return document.querySelector(`.sentence[data-sentence-id="${id}"]`);
+  },
+
   // pageOfSentence returns the 1-based page number of a sentence id (its
-  // .pagedjs_page's DOM index + 1), or 0 if not found/paginated yet.
-  pageOfSentence(id) {
-    const el = document.querySelector(`.sentence[data-sentence-id="${id}"]`);
+  // .pagedjs_page's DOM index + 1), or 0 if not found/paginated yet. Pass
+  // the outline row's `head` to address a specific heading in the sentence.
+  pageOfSentence(id, head) {
+    const el = this.rowElement({ dataset: { sentenceId: id, head } });
     if (!el) return 0;
     const page = el.closest('.pagedjs_page');
     if (!page) return 0;
@@ -202,7 +238,7 @@ const WriteSysOutline = {
     if (!this.itemNodes || this.itemNodes.length === 0) return;
     const totalPages = document.querySelectorAll('.pagedjs_page').length;
     if (totalPages === 0) return;
-    const starts = this.itemNodes.map(n => this.pageOfSentence(n.dataset.sentenceId) || 0);
+    const starts = this.itemNodes.map(n => this.pageOfSentence(n.dataset.sentenceId, n.dataset.head) || 0);
     for (let i = 0; i < this.itemNodes.length; i++) {
       const start = starts[i];
       // The next SECTION row (title/part/chapter) with a known start page
@@ -326,7 +362,7 @@ const WriteSysOutline = {
 
   pushChapter(items, c) {
     const label = [c.label, c.description].filter(Boolean).join(' — ');
-    items.push(this.item('outline-chapter', label || '(chapter)', c.sentence_id));
+    items.push(this.item('outline-chapter', label || '(chapter)', c.sentence_id, c.head));
     (c.anchors || []).forEach(a => this.pushAnchor(items, a));
   },
 
@@ -335,10 +371,12 @@ const WriteSysOutline = {
     items.push(this.item('outline-anchor', label, a.sentence_id));
   },
 
-  item(cls, text, sentenceId) {
+  item(cls, text, sentenceId, head) {
     // Columns: text | page# | page-count. The reading-position caret is a
     // single element in the nav (not per-item) that glides to the active row.
-    return `<a class="outline-item ${cls}" data-sentence-id="${escapeHTML(sentenceId)}">` +
+    // `head` (headings only): which heading of its sentence this row is.
+    const headAttr = (head === undefined || head === null) ? '' : ` data-head="${head}"`;
+    return `<a class="outline-item ${cls}" data-sentence-id="${escapeHTML(sentenceId)}"${headAttr}>` +
       `<span class="outline-text">${escapeHTML(text)}</span>` +
       `<span class="outline-pageinfo"></span>` +
       `</a>`;

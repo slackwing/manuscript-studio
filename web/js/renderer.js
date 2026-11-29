@@ -829,10 +829,14 @@ const WriteSysRenderer = {
           // carries NOTHING — its preceding marker separated the content from
           // the terminator; the next sentence brings its own break.
           if (f.cmd.kind === 'end') continue;
+          // A pending margin glyph rides across a heading onto the next
+          // chapter's first paragraph: an anchor introduces what FOLLOWS,
+          // and the outline files it under that chapter too (2026-11-28 —
+          // "shouldn't we just make it make sense").
           // Otherwise a block command fragment → render its result, no diff.
           // &meta renders nothing. All share this sentence's id.
           flush();
-          const html = this.renderBlockCommandFrag(f.cmd, id, changed, f.marker, out);
+          const html = this.renderBlockCommandFrag(f.cmd, id, changed, f.marker, out, isDeleteProposal);
           if (html) out.push(html);
           continue;
         }
@@ -1178,7 +1182,12 @@ const WriteSysRenderer = {
   // element (heading / part page / anchor marker), or nothing for &meta. The
   // .sentence span carries the given id so the fragment is hoverable/
   // annotatable and shares identity with the rest of the sentence.
-  renderBlockCommandFrag(cmd, id, changed, marker, out) {
+  // `deleted`: the sentence's suggestion is a pending DELETION, so this
+  // committed command is what's being struck. A placeholder shows that the
+  // way struck prose does — crossed out — but stays BLUE like any suggested
+  // command (2026-11-28: a deleted placeholder rendered plain blue, nothing
+  // said it was going).
+  renderBlockCommandFrag(cmd, id, changed, marker, out, deleted = false) {
     // Structural break class from the fragment's leading marker. A block
     // placeholder decides by CONTEXT instead (placeholderBreakClass).
     let markerCls = this.markerClass(marker);
@@ -1186,16 +1195,17 @@ const WriteSysRenderer = {
       markerCls = this.placeholderBreakClass(markerCls, out || []);
       const lib = window.WriteSysPlaceholder;
       const spec = window.WriteSysCommand.placeholderSpec(cmd.args);
-      const sugClass = changed ? ' has-suggestion' : '';
+      const delClass = deleted ? ' suggested-delete' : '';
+      const sugClass = (changed ? ' has-suggestion' : '') + delClass;
       if (!lib || !spec.valid) {
         // Mis-syntaxed placeholder prints as literal prose (PLACEHOLDER_PLAN.md).
         return `<p><span class="sentence${sugClass}" data-sentence-id="${escapeHTML(id)}">${escapeHTML(cmd.raw)}</span></p>`;
       }
       if (spec.unit === 'paragraphs') {
-        return lib.blockHTML(spec, cmd.slug, id, changed, escapeHTML, markerCls);
+        return lib.blockHTML(spec, cmd.slug, id, changed, escapeHTML, markerCls, deleted);
       }
       // A sentences-unit placeholder alone on its line: a one-run paragraph.
-      const chCls = changed ? ' cmd-suggested' : '';
+      const chCls = (changed ? ' cmd-suggested' : '') + delClass;
       return `<p class="ph-line${markerCls ? ' ' + markerCls : ''}${chCls}"><span class="sentence${sugClass}" data-sentence-id="${escapeHTML(id)}">${lib.inlineHTML(spec, cmd.slug)}</span></p>`;
     }
     if (cmd.kind === 'meta') {
@@ -1834,8 +1844,12 @@ const WriteSysRenderer = {
   // flashes it so the reader sees where they landed. `behavior` is the
   // scrollIntoView behavior — 'auto' when the caller needs the scroll to
   // have LANDED on return (the phone suggest-edit tour pins the page next).
+  // Takes a sentence id, or the exact element to go to (an outline row's own
+  // heading when a sentence holds several).
   scrollToSentence(sentenceId, behavior = 'smooth') {
-    const target = document.querySelector(`.sentence[data-sentence-id="${sentenceId}"]`);
+    const target = (sentenceId && typeof sentenceId === 'object' && sentenceId.nodeType === 1)
+      ? sentenceId
+      : document.querySelector(`.sentence[data-sentence-id="${sentenceId}"]`);
     if (!target) return;
     target.scrollIntoView({ behavior, block: 'center' });
     target.classList.add('flash-highlight');

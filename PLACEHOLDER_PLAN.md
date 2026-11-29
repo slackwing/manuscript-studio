@@ -124,6 +124,22 @@ as inline anchors. Mis-syntaxed placeholders stay out. Placeholder slugs
 enter the slug index like any block command's, so `&reference` can
 forward-reference a scene that doesn't exist yet.
 
+**Outline rows address a heading, not a sentence (2026-11-28).** A
+multi-paragraph suggestion can hold several headings in ONE sentence (a
+restructuring edit: `&chapter{III}{The airport.} … &placeholder{paragraphs}{xxl}
+… &chapter{V}{…}`). `buildOutline` numbers a sentence's headings (`head`,
+0-based); the row carries `data-head`, and `rowElement` resolves it to the
+nth `h1/h2/h3 .sentence[data-sentence-id]` on the page — page numbers, page
+counts and the row's click all go to THAT heading. (Before: both rows took
+the first heading's page; the airport read 1pp and V swallowed the
+placeholder's pages.)
+
+**An anchor introduces what follows (2026-11-28).** An `&anchor` right before
+a part/chapter heading (no prose between) files under THAT heading in the
+outline — the JS and Go builders both hold anchors until prose or a heading
+arrives — matching the page, which rides the ⚓ onto the heading's first
+paragraph.
+
 ## 6. Rendering (web/js/placeholder.js + book.css `.ph`)
 
 Invisible lorem filler (`color: transparent`, `user-select: none`,
@@ -168,6 +184,13 @@ its overlay chip on the fragment that contains it (DOM order: last); print
 styles may drop the hatch background (browser "print backgrounds" setting);
 a stroked-outline variant (true border around the silhouette) needs a
 measured-SVG geometry pass — deferred until wanted.
+
+**Deleted (2026-11-28).** A placeholder under a pending deletion proposal is
+struck through but stays BLUE — it is a suggested command, and those read
+blue; deleted prose reads red. `renderBlockCommandFrag(…, deleted)` →
+`blockHTML(…, deleted)` add `suggested-delete` to the wrapper, the
+`.ph-line`, and every run; `book.css` `.cmd-placeholder.suggested-delete .ph`
+/ `.sentence.suggested-delete .ph`.
 
 ## 7. History
 

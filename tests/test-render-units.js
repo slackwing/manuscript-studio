@@ -294,6 +294,27 @@ const { suggestEditor } = require('./test-utils');
     const intoLast = await render([{ id: 'r11a', text: 'Prose.' }, { id: 'r11b', text: '&anchor#tail{lbl}' }]);
     check('R11: anchor after last prose unshifts into the last <p>',
       /<p class="has-anchor-margin"><span class="sentence cmd-anchor-glyph[^>]*data-slug="tail"/.test(intoLast), intoLast);
+    // An anchor right BEFORE a chapter heading introduces what follows: its
+    // ⚓ rides onto the new chapter's first paragraph (and the outline files
+    // it under that chapter — 2026-11-28, one rule for page and nav).
+    const beforeHeading = await render([{ id: 'r11d', text: 'Prose A.' }, { id: 'r11e', text: '&anchor{Salvia}' }, { id: 'r11f', text: '&chapter#c5{V}{Five}' }, { id: 'r11g', text: '\n\tProse B.' }]);
+    const hIdx = beforeHeading.indexOf('<h3'), bIdx = beforeHeading.indexOf('Prose B');
+    const afterHeading = beforeHeading.slice(hIdx);
+    check('R11: an anchor before a chapter heading rides onto the new chapter\'s first paragraph',
+      hIdx > 0 && bIdx > hIdx && /has-anchor-margin/.test(afterHeading) && afterHeading.indexOf('cmd-anchor-glyph') < afterHeading.indexOf('Prose B') && !/cmd-anchor-glyph/.test(beforeHeading.slice(0, hIdx)), beforeHeading);
+
+    // --- R14: a placeholder under a pending DELETION is struck but stays blue ---
+    // (2026-11-28: it rendered plain blue — nothing said it was going. Deleted
+    // prose goes red; a placeholder is a suggested command, and those read
+    // blue, so: blue + line-through.)
+    const delBlock = await render([{ id: 'r13a', text: 'Prose before.' }, { id: 'r13b', text: '\n\t&placeholder{paragraphs}{s}' }, { id: 'r13c', text: '\n\tProse after.' }], { r13b: '' });
+    check('R14: deleted block placeholder: wrapper + every run carry suggested-delete',
+      /cmd-placeholder cmd-suggested suggested-delete/.test(delBlock) && (delBlock.match(/sentence ph has-suggestion suggested-delete/g) || []).length === 2, delBlock);
+    const delLine = await render([{ id: 'r13d', text: 'Prose before.' }, { id: 'r13e', text: '\n\t&placeholder{sentences}{s}' }], { r13e: '' });
+    check('R14: deleted sentences-unit placeholder line carries suggested-delete',
+      /ph-line[^"]*suggested-delete/.test(delLine) && /sentence has-suggestion suggested-delete/.test(delLine), delLine);
+    const keptBlock = await render([{ id: 'r13f', text: 'Prose.' }, { id: 'r13g', text: '\n\t&placeholder{paragraphs}{s}' }], { r13g: '\n\t&placeholder{paragraphs}{m}' });
+    check('R14: a changed (not deleted) placeholder is blue only — no suggested-delete', /cmd-suggested/.test(keptBlock) && !/suggested-delete/.test(keptBlock), keptBlock);
     const standalone = await render([{ id: 'r11c', text: '&anchor#only{lbl}' }]);
     check('R11: no prose anywhere → quiet standalone cmd-anchor line, non-margin',
       /<div class="cmd-anchor">/.test(standalone) && !standalone.includes('cmd-anchor-margin'), standalone);

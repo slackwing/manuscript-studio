@@ -55,6 +55,19 @@ const { TEST_URL, loginAsTestUser,
       return out.top_chapters[0] && out.top_chapters[0].anchors.map((a) => [a.description, a.sentence_id]);
     });
     check('outline: a labelled inline anchor without a slug lists under its chapter', JSON.stringify(o) === JSON.stringify([['The salvia night', 'o-s']]), JSON.stringify(o));
+    // An anchor right before a chapter heading introduces that chapter.
+    const o2 = await page.evaluate(() => {
+      const O = window.WriteSysOutline;
+      const sentences = [
+        { id: 'c4', text: '&chapter#c4{IV}{Four}' }, { id: 'p4', text: 'Prose of four.' },
+        { id: 'an', text: '&anchor{The salvia night.}' }, { id: 'c5', text: '&chapter#c5{V}{Five}' }, { id: 'p5', text: '\n\tProse of five.' },
+        { id: 'tail', text: '&anchor{Tail anchor}' },
+      ];
+      const out = O.buildOutline(sentences, {}, window.WriteSysCommand);
+      return out.top_chapters.map((c) => [c.label, c.anchors.map((a) => a.description)]);
+    });
+    check('outline: an anchor right before a chapter heading files under THAT chapter; a trailing one stays put',
+      JSON.stringify(o2) === JSON.stringify([['IV', []], ['V', ['The salvia night.', 'Tail anchor']]]), JSON.stringify(o2));
   }
 
   // Case 2: paragraph after a placeholder (\n\t marker) → indented AND margin.

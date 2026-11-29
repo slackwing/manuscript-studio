@@ -2581,6 +2581,17 @@ p.section-break {
 .sentence.has-suggestion .ph {
   color: #2a6fb0;
 }
+/* A placeholder a suggestion DELETES: struck like deleted prose, but it
+   stays blue — it is a suggested command, and blue is what every suggested
+   command reads as (owner, 2026-11-28). The rule below .sentence.suggested-
+   delete would otherwise paint it red. */
+.sentence.suggested-delete .ph,
+.sentence.suggested-delete.ph,
+.cmd-placeholder.suggested-delete .ph {
+  color: #2a6fb0;
+  text-decoration: line-through;
+  text-decoration-color: rgba(42, 111, 176, 0.65);
+}
 .cmd-placeholder {
   position: relative;
 }
