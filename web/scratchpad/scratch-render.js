@@ -13,7 +13,11 @@ const WriteSysScratchRender = {
     const root = host.attachShadow({ mode: 'open' });
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = 'css/book.css?v=247';
+    // The SAME book.css the page loaded (its ?v= pin included) — a literal
+    // pin here went stale (v247 while the page was on v248, 2026-11-28) and
+    // the panes silently styled from an older sheet.
+    const pageSheet = document.querySelector('link[rel="stylesheet"][href*="css/book.css"]');
+    link.href = pageSheet ? pageSheet.getAttribute('href') : 'css/book.css';
     root.appendChild(link);
     const style = document.createElement('style');
     style.textContent = `

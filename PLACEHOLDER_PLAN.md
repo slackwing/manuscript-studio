@@ -190,7 +190,11 @@ struck through but stays BLUE — it is a suggested command, and those read
 blue; deleted prose reads red. `renderBlockCommandFrag(…, deleted)` →
 `blockHTML(…, deleted)` add `suggested-delete` to the wrapper, the
 `.ph-line`, and every run; `book.css` `.cmd-placeholder.suggested-delete .ph`
-/ `.sentence.suggested-delete .ph`.
+/ `.sentence.suggested-delete .ph`. In a word DIFF (the suggest-edit and
+history panes — a shadow tree that links book.css with no suggestion-context
+ancestor) `del .ph, strong .ph` keep it blue too; the pane used to show the
+same deletion grey-struck. The pane links whatever `css/book.css?v=` the page
+loaded (scratch-render.js reads the page's link; a literal pin went stale).
 
 ## 7. History
 

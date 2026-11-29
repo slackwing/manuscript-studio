@@ -177,6 +177,43 @@ const check = (name, ok, detail = '') => {
     await closeModal();
   }
 
+  // ---- a DELETED placeholder (2026-11-28): blue + struck in the pane, as on the page ----
+  // The pane is a shadow tree that links book.css but has no
+  // .sentence.has-suggestion ancestor; the filler's base grey used to beat the
+  // <del>'s red there, so the same deletion read grey-struck in the modal
+  // and blue-struck on the page ("why are some deleted placeholders grey,
+  // others blue crossed out").
+  {
+    const HOST4 = '.pagedjs_pages .sentence[data-sentence-id="mkf-4"]';
+    await page.evaluate(() => {
+      const R = window.WriteSysRenderer;
+      const s4 = R.currentSentences.find((s) => s.id === 'mkf-4');
+      s4.text = '&placeholder{sentences}{s}';
+      R.sentenceMap['mkf-4'] = s4.text;
+    });
+    await suggestLocally('mkf-4', '');
+    const onPage = await page.evaluate((sel) => {
+      const ph = document.querySelector(`${sel} .ph`);
+      const cs = ph && getComputedStyle(ph);
+      return ph ? { color: cs.color, deco: cs.textDecorationLine } : null;
+    }, HOST4);
+    check('page: the deleted placeholder is blue and struck', !!onPage && onPage.color === 'rgb(42, 111, 176)' && onPage.deco === 'line-through', JSON.stringify(onPage));
+    await page.click(HOST4);
+    const opened4 = await page.waitForSelector(LEFT, { timeout: 1500 }).catch(() => null);
+    if (!opened4) await page.click(HOST4);
+    await page.waitForSelector(LEFT, { timeout: 10000 });
+    const inPane = await paneUntil(LEFT, (p) => !!p, 6000).then(() => page.evaluate((sel) => {
+      const h = document.querySelector(sel); const r = h && h.shadowRoot;
+      const ph = r && r.querySelector('del .ph');
+      if (!ph) return null;
+      const del = ph.closest('del');
+      return { color: getComputedStyle(ph).color, delDeco: getComputedStyle(del).textDecorationLine, sheet: (r.querySelector('link[rel="stylesheet"]') || {}).getAttribute && r.querySelector('link[rel="stylesheet"]').getAttribute('href'), pageSheet: document.querySelector('link[rel="stylesheet"][href*="css/book.css"]').getAttribute('href') };
+    }, LEFT));
+    check('left pane: the struck placeholder is BLUE inside the <del>, not the filler grey', !!inPane && inPane.color === 'rgb(42, 111, 176)' && inPane.delDeco === 'line-through', JSON.stringify(inPane));
+    check('the pane links the SAME book.css the page loaded (no stale literal pin)', !!inPane && inPane.sheet === inPane.pageSheet, JSON.stringify(inPane));
+    await closeModal();
+  }
+
   // ---- display off: the pane hides the marker like the page does ---------
   await build(false);
   await openModal();

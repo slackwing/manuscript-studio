@@ -2592,6 +2592,17 @@ p.section-break {
   text-decoration: line-through;
   text-decoration-color: rgba(42, 111, 176, 0.65);
 }
+/* The same placeholder inside a word diff — a <del> (removed) or <strong>
+   (added) in the suggest-edit / history panes, which render in a shadow
+   tree that links this file but has no .sentence.has-suggestion ancestor:
+   the base grey above was winning over the del's red there, so a deleted
+   placeholder read grey-struck in the pane and blue-struck on the page
+   (owner, 2026-11-28). One look everywhere: a suggested placeholder is
+   blue; the del's strike is inherited. */
+del .ph,
+strong .ph {
+  color: #2a6fb0;
+}
 .cmd-placeholder {
   position: relative;
 }
