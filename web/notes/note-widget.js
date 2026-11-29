@@ -1060,6 +1060,10 @@
     return true;
   }
 
-  const WriteSysNoteWidget = { PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
+  // squareCols: the forming-square tiling's column count for n items —
+  // ⌈√n⌉: 1 → 1, 2 → 1×2, 3 → 2+1, 4 → 2×2, 5 → 3+2, 6 → 3×2, 7 → 3×2+1 …
+  // Shared by the note modal's placement tiles and the mantras veil.
+  const squareCols = (n) => Math.max(1, Math.ceil(Math.sqrt(n)));
+  const WriteSysNoteWidget = { squareCols, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
   if (typeof window !== 'undefined') window.WriteSysNoteWidget = WriteSysNoteWidget;
 })();

@@ -501,3 +501,38 @@ html.embedded #controls, html.embedded #ms-tabs { display: none !important; }
   align-items: center;
 }
 #controls a#settings-link, #controls a#cheatsheet-link { display: inline-flex; align-items: center; }
+
+/* ---- Mantras veil (js/mantras.js; a plug-in, 2026-11-29) ----------------
+   HOLD Shift → the whole screen (every pane) fades to the Mantras board's
+   notes, centred in a forming square (--mv-cols = ⌈√n⌉, the note modal's
+   tiling). Shell document only; above everything, including the tab strip
+   (a glance over the whole screen is the point — the one deliberate
+   exception to N16). It takes no pointer: looked at, never clicked. */
+#mantras-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40000;
+  display: grid;
+  place-items: center;
+  background: rgba(24, 20, 12, 0.82);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  overflow: hidden;
+}
+#mantras-veil.on { opacity: 1; }
+#mantras-veil .mantras-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--mv-cols, 1), var(--sticky-note-width, 232px));
+  gap: 18px;
+  justify-content: center;
+  align-content: center;
+  max-height: 100vh;
+  padding: 24px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  transform: translateY(8px);
+  transition: transform 0.28s ease;
+}
+#mantras-veil.on .mantras-grid { transform: none; }
+#mantras-veil .mantras-empty { color: #d9d2c0; font: 13px "Helvetica", sans-serif; grid-column: 1 / -1; text-align: center; }

@@ -11,6 +11,7 @@ const WriteSysSettings = {
   types: [],
 
   async init() {
+    this.initPlugins().catch(() => {});
     this.wireInput('tt-input', true);
     this.wireInput('nt-input', false);
     // Clicking anywhere off a chip disarms any pending delete.
@@ -19,6 +20,33 @@ const WriteSysSettings = {
     });
     await Promise.all([this.reload(), this.reloadActions(), this.initRules(),
       this.initMarkers(), this.reloadSuggestionHistory()]);
+  },
+
+  // Plug-ins (2026-11-29): per-user features (api/features). Flipping one
+  // tells the shell (the mantras veil reads the flag) and refreshes the
+  // landing (the Mantras system board appears / goes with the feature).
+  async initPlugins() {
+    const box = document.getElementById('pl-mantras');
+    const status = document.getElementById('pl-status');
+    if (!box) return;
+    let r = await fetch('api/features', { credentials: 'same-origin' });
+    if (r.ok) { const f = await r.json(); box.checked = !!f.mantras; }
+    box.addEventListener('change', async () => {
+      const on = box.checked;
+      r = await fetch('api/features/mantras', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
+        body: JSON.stringify({ on }),
+      });
+      if (!r.ok) { if (status) status.textContent = 'Save failed.'; box.checked = !on; return; }
+      if (status) status.textContent = '';
+      try {
+        const top = window.top || window;
+        if (top.WriteSysMantras) top.WriteSysMantras.refresh();
+        if (top.WriteSysHome && top.WriteSysHome.reload) top.WriteSysHome.reload();
+      } catch (e) { /* standalone page */ }
+    });
   },
 
   csrf() {

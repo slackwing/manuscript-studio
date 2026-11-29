@@ -80,7 +80,7 @@
     if (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; if (focused) ta.focus(); }
   }
 
-  const cols = (n) => Math.max(1, Math.ceil(Math.sqrt(n)));
+  const cols = (n) => window.WriteSysNoteWidget.squareCols(n); // the shared forming-square tiling
 
   // ---- the hover hint: the sentence as the book sets it ----
   function killHint() { if (hint) { hint.remove(); hint = null; } }

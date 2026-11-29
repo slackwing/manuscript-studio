@@ -75,3 +75,15 @@ list (the viewer's manuscripts). `GET /api/home` carries `boards` (with
 - Daily tasks as a special per-manuscript board (Andrew's hunch): the
   model already allows it — a board with `manuscript_ids = [m]`, the daily
   rules as its rules, plus the pins/seed/16 policy as a board *kind*.
+
+## System boards (061, 2026-11-29)
+
+A plug-in can own a board the system creates and removes with the feature
+(`board.system`, one live row per user per kind — partial unique index).
+First: **Mantras** (MANTRAS_PLAN.md). A system board keeps its name and
+scope (PUT with name/manuscript_ids → 409), cannot be deleted (409 — it goes
+with the feature), takes no rules (409) and picks its notes in code
+(`BoardNotes` branches on `b.System`); its sort is still the user's. The
+landing card has no delete and the page a plain heading, no Delete, no rules
+editor (`home.js`, `.board-system`). `EnsureSystemBoard` / `DeleteSystemBoard`
+in boards.go; `SystemBoardNames` maps kind → name.

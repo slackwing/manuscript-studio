@@ -247,6 +247,11 @@ func (h *BoardHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid body", http.StatusBadRequest)
 		return
 	}
+	// A system board (061) keeps its name and scope; only its sort is the user's.
+	if b.IsSystem() && (req.Name != nil || req.ManuscriptIDs != nil) {
+		http.Error(w, "A system board cannot be renamed or rescoped", http.StatusConflict)
+		return
+	}
 	if req.Name != nil && *req.Name == "" {
 		http.Error(w, "A board needs a name", http.StatusBadRequest)
 		return
@@ -277,6 +282,10 @@ func (h *BoardHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	b := h.own(w, r, username)
 	if b == nil {
+		return
+	}
+	if b.IsSystem() {
+		http.Error(w, "A system board goes with its feature (settings → plug-ins)", http.StatusConflict)
 		return
 	}
 	if _, err := h.DB.DeleteBoard(r.Context(), username, b.BoardID); err != nil {
@@ -317,6 +326,10 @@ func (h *BoardHandlers) HandleCreateRule(w http.ResponseWriter, r *http.Request)
 	}
 	b := h.own(w, r, username)
 	if b == nil {
+		return
+	}
+	if b.IsSystem() {
+		http.Error(w, "A system board has no rules of its own", http.StatusConflict)
 		return
 	}
 	var rule database.DailyRule

@@ -49,8 +49,10 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
 
   // --- Copy: bare section heads (non-task first), no descriptions ---
   const heads = await page.locator('.home-section-head h2').allInnerTexts();
-  check('sections: non-task, task, daily rules, markers, note actions, suggested edits',
-    heads.map(h => h.trim()).join('|') === 'Non-task types|Task types|Daily task rules|Markers|Note actions|Suggested edits', heads.join('|'));
+  check('sections: non-task, task, daily rules, plug-ins, markers, note actions, suggested edits',
+    heads.map(h => h.trim()).join('|') === 'Non-task types|Task types|Daily task rules|Plug-ins|Markers|Note actions|Suggested edits', heads.join('|'));
+  check('Plug-ins: the mantras switch (one word, title explains)', await page.locator('#pl-mantras').count() === 1
+    && /Shift/.test(await page.locator('label:has(#pl-mantras)').getAttribute('title')));
 
   // --- Suggested-edit history: section loads; read-only dialog reuses the
   // manuscript modal's shell + diff (suggestions.js openHistoryDialog) ---

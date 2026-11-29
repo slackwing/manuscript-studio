@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -22,17 +23,29 @@ type Board struct {
 	BoardID       int       `json:"board_id"`
 	Name          string    `json:"name"`
 	ManuscriptIDs []int     `json:"manuscript_ids"`
-	Sort          string    `json:"sort"` // 060: "recent" | "manuscript"
+	Sort          string    `json:"sort"`             // 060: "recent" | "manuscript"
+	System        string    `json:"system,omitempty"` // 061: "" = a user's board; "mantras" = the plug-in's
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
+
+// System boards (061): a plug-in's board, created and removed with the
+// feature — one per user per kind, un-renamable, un-deletable, no rules of
+// its own. Kind → the name it wears.
+var SystemBoardNames = map[string]string{"mantras": "Mantras"}
+
+// MantraTag: a note tagged this (any case) shows on the Mantras board.
+const MantraTag = "mantra"
+
+// IsSystem: the board belongs to a plug-in (SystemBoardNames).
+func (b *Board) IsSystem() bool { return b != nil && b.System != "" }
 
 // BoardSorts: the sort orders a board offers (see SortBoardNotes).
 var BoardSorts = map[string]bool{"recent": true, "manuscript": true}
 
 func (db *DB) ListBoards(ctx context.Context, username string) ([]Board, error) {
 	rows, err := db.Pool.Query(ctx, `
-		SELECT board_id, name, manuscript_ids, sort, created_at, updated_at
+		SELECT board_id, name, manuscript_ids, sort, COALESCE(system, ''), created_at, updated_at
 		FROM board WHERE user_id = $1 AND deleted_at IS NULL
 		ORDER BY created_at, board_id`, username)
 	if err != nil {
@@ -42,7 +55,7 @@ func (db *DB) ListBoards(ctx context.Context, username string) ([]Board, error) 
 	out := []Board{}
 	for rows.Next() {
 		var b Board
-		if err := rows.Scan(&b.BoardID, &b.Name, &b.ManuscriptIDs, &b.Sort, &b.CreatedAt, &b.UpdatedAt); err != nil {
+		if err := rows.Scan(&b.BoardID, &b.Name, &b.ManuscriptIDs, &b.Sort, &b.System, &b.CreatedAt, &b.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan board: %w", err)
 		}
 		if b.ManuscriptIDs == nil {
@@ -57,9 +70,9 @@ func (db *DB) ListBoards(ctx context.Context, username string) ([]Board, error) 
 func (db *DB) GetBoard(ctx context.Context, username string, boardID int) (*Board, error) {
 	var b Board
 	err := db.Pool.QueryRow(ctx, `
-		SELECT board_id, name, manuscript_ids, sort, created_at, updated_at
+		SELECT board_id, name, manuscript_ids, sort, COALESCE(system, ''), created_at, updated_at
 		FROM board WHERE board_id = $1 AND user_id = $2 AND deleted_at IS NULL`, boardID, username).
-		Scan(&b.BoardID, &b.Name, &b.ManuscriptIDs, &b.Sort, &b.CreatedAt, &b.UpdatedAt)
+		Scan(&b.BoardID, &b.Name, &b.ManuscriptIDs, &b.Sort, &b.System, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -83,6 +96,41 @@ func (db *DB) CreateBoard(ctx context.Context, username, name string, manuscript
 		return nil, fmt.Errorf("create board: %w", err)
 	}
 	return db.GetBoard(ctx, username, id)
+}
+
+// EnsureSystemBoard: the user's live board of this plug-in kind, created
+// on first call (idempotent — the partial unique index makes a race lose
+// cleanly to the existing row). Unknown kind → error.
+func (db *DB) EnsureSystemBoard(ctx context.Context, username, kind string) (*Board, error) {
+	name, ok := SystemBoardNames[kind]
+	if !ok {
+		return nil, fmt.Errorf("unknown system board kind %q", kind)
+	}
+	var id int
+	err := db.Pool.QueryRow(ctx, `
+		SELECT board_id FROM board WHERE user_id = $1 AND system = $2 AND deleted_at IS NULL`, username, kind).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = db.Pool.QueryRow(ctx, `
+			INSERT INTO board (user_id, name, system) VALUES ($1, $2, $3)
+			ON CONFLICT DO NOTHING RETURNING board_id`, username, name, kind).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) { // lost the race: the row exists now
+			err = db.Pool.QueryRow(ctx, `
+				SELECT board_id FROM board WHERE user_id = $1 AND system = $2 AND deleted_at IS NULL`, username, kind).Scan(&id)
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ensure system board %s: %w", kind, err)
+	}
+	return db.GetBoard(ctx, username, id)
+}
+
+// DeleteSystemBoard: the feature went off — its board goes (soft) with it.
+func (db *DB) DeleteSystemBoard(ctx context.Context, username, kind string) error {
+	if _, err := db.Pool.Exec(ctx, `
+		UPDATE board SET deleted_at = now() WHERE user_id = $1 AND system = $2 AND deleted_at IS NULL`, username, kind); err != nil {
+		return fmt.Errorf("delete system board %s: %w", kind, err)
+	}
+	return nil
 }
 
 // UpdateBoard patches name, manuscript_ids and/or sort (nil = unchanged).
@@ -234,6 +282,13 @@ func (db *DB) BoardNotes(ctx context.Context, username string, b *Board) ([]Home
 	if err != nil {
 		return nil, err
 	}
+	// A system board picks its notes in code, not by rules: the Mantras
+	// board is every live note of the user's tagged "mantra".
+	if b.System == "mantras" {
+		out := MantraNotes(candidates)
+		SortBoardNotes(b, out)
+		return out, nil
+	}
 	rules, err := db.ListBoardRules(ctx, username, b.BoardID)
 	if err != nil {
 		return nil, err
@@ -241,4 +296,19 @@ func (db *DB) BoardNotes(ctx context.Context, username string, b *Board) ([]Home
 	out := ApplyBoardRules(rules, candidates)
 	SortBoardNotes(b, out)
 	return out, nil
+}
+
+// MantraNotes: the candidates tagged "mantra" (tag names compared
+// case-insensitively), in their incoming order.
+func MantraNotes(candidates []HomeNote) []HomeNote {
+	out := []HomeNote{}
+	for _, n := range candidates {
+		for _, t := range n.Tags {
+			if strings.EqualFold(t.TagName, MantraTag) {
+				out = append(out, n)
+				break
+			}
+		}
+	}
+	return out
 }

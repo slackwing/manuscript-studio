@@ -228,6 +228,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 		"scratchpads": scratchpads,
 		"boards":      boards,
 		"notes":       notes,
+		"features":    FeaturesOf(r, h.DB, session.Username), // plug-ins (settings → Plug-ins)
 	})
 }
 

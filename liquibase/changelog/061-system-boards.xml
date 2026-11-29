@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 061 (2026-11-29): SYSTEM boards. A plug-in (first: "mantras") owns a
+         board the system creates and removes with the feature — one per
+         user per kind, un-renamable, un-deletable, no rules of its own (its
+         notes are picked in code: mantras = the user's notes tagged
+         "mantra"). NULL = an ordinary user board. -->
+    <changeSet id="061-system-boards" author="claude">
+        <sql>
+            ALTER TABLE board ADD COLUMN system VARCHAR(20);
+            CREATE UNIQUE INDEX idx_board_system ON board(user_id, system) WHERE system IS NOT NULL AND deleted_at IS NULL;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

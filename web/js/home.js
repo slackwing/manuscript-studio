@@ -178,9 +178,11 @@ const WriteSysHome = {
   // page (defaults to "Untitled M/D", like a pad) and how many notes it
   // shows now — no rule chips (2026-11-25). Clicking opens the board's tab.
   boardCard(b) {
-    return `<div class="card card-board" data-board-id="${b.board_id}" tabindex="0" role="button">
+    // A SYSTEM board (061 — a plug-in's, e.g. Mantras) has no delete: it
+    // goes with its feature (settings → Plug-ins).
+    return `<div class="card card-board${b.system ? ' card-system' : ''}" data-board-id="${b.board_id}" tabindex="0" role="button">
       <span class="card-kindbar"></span>
-      <button type="button" class="card-del" title="Delete board">${window.WriteSysIcons.trash(13)}</button>
+      ${b.system ? '' : `<button type="button" class="card-del" title="Delete board">${window.WriteSysIcons.trash(13)}</button>`}
       <p class="card-title">${this.esc(b.name)}</p>
       <p class="card-meta"><span>${b.note_count} ${b.note_count === 1 ? 'note' : 'notes'}</span></p>
     </div>`;
@@ -358,14 +360,18 @@ const WriteSysHome = {
       // editor (with the manuscript picker), then the notes it shows.
       const B = this.board || { board: { name: '' }, notes: [], rules: [], manuscripts: [] };
       noteList = B.notes || [];
-      html = `<section class="home-section board-page" data-board-id="${B.board.board_id}">
+      // A SYSTEM board (061): its name is fixed (a plain heading, no input),
+      // it cannot be deleted, and it has no rules of its own — the feature
+      // picks its notes (Mantras: tagged "mantra"). The sort stays the user's.
+      const sys = !!B.board.system;
+      html = `<section class="home-section board-page${sys ? ' board-system' : ''}" data-board-id="${B.board.board_id}"${sys ? ` data-system="${this.esc(B.board.system)}"` : ''}>
         <div class="home-section-head board-head">
-          <input class="board-name" value="${this.esc(B.board.name)}" placeholder="Untitled" aria-label="Board title">
+          ${sys ? `<h2 class="board-title">${this.esc(B.board.name)}</h2>` : `<input class="board-name" value="${this.esc(B.board.name)}" placeholder="Untitled" aria-label="Board title">`}
           <span class="home-count">${noteList.length}</span>
           <span class="board-sort" id="board-sort"></span>
-          <button type="button" class="board-delete" title="Delete board">Delete</button>
+          ${sys ? '' : '<button type="button" class="board-delete" title="Delete board">Delete</button>'}
         </div>
-        <div class="settings-section board-rules" id="board-rules"></div>
+        ${sys ? '' : '<div class="settings-section board-rules" id="board-rules"></div>'}
         <div class="card-grid" data-note-grid></div>
       </section>`;
     } else if (view === 'daily') {
@@ -505,7 +511,8 @@ const WriteSysHome = {
       const open = () => { if (window.WriteSysTabs) window.WriteSysTabs.openBoard(id, name); };
       card.addEventListener('click', (e) => { if (!e.target.closest('.card-del')) open(); });
       card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
-      card.querySelector('.card-del').addEventListener('click', async (e) => {
+      const del = card.querySelector('.card-del');
+      if (del) del.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!window.confirm(`Delete board "${name}"?`)) return;
         await this.api(`api/boards/${id}`, { method: 'DELETE' }).catch(() => {});
@@ -571,7 +578,7 @@ const WriteSysHome = {
     const B = this.board;
     const id = B.board.board_id;
     const nameEl = root.querySelector('.board-name');
-    nameEl.addEventListener('change', async () => {
+    if (nameEl) nameEl.addEventListener('change', async () => {
       const name = nameEl.value.trim();
       if (!name) { nameEl.value = B.board.name; return; }
       try {
@@ -580,8 +587,9 @@ const WriteSysHome = {
         this.renameTab(id, name);
       } catch (e) { nameEl.value = B.board.name; }
     });
-    nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameEl.blur(); });
-    root.querySelector('.board-delete').addEventListener('click', async () => {
+    if (nameEl) nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameEl.blur(); });
+    const delBtn = root.querySelector('.board-delete');
+    if (delBtn) delBtn.addEventListener('click', async () => {
       if (!window.confirm(`Delete board "${B.board.name}"?`)) return;
       await this.api(`api/boards/${id}`, { method: 'DELETE' }).catch(() => {});
       this.closeBoardTab(id);

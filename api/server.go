@@ -41,6 +41,7 @@ type Server struct {
 	noteActionHandlers *handlers.NoteActionHandlers
 	dailyRuleHandlers  *handlers.DailyRuleHandlers
 	boardHandlers      *handlers.BoardHandlers
+	featureHandlers    *handlers.FeatureHandlers
 	homeHandlers       *handlers.HomeHandlers
 	adminHandlers      *handlers.AdminHandlers
 	signupHandlers     *handlers.SignupHandlers
@@ -117,6 +118,10 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 			DB:           dbWrapper,
 			SessionStore: sessionStore,
 			Config:       cfg,
+		},
+		featureHandlers: &handlers.FeatureHandlers{
+			DB:           dbWrapper,
+			SessionStore: sessionStore,
 		},
 		homeHandlers: &handlers.HomeHandlers{
 			DB:           dbWrapper,
@@ -358,6 +363,8 @@ func (s *Server) setupRouter() {
 			r.Post("/daily-rules", s.dailyRuleHandlers.HandleCreate)
 			r.Delete("/daily-rules/{rule_id}", s.dailyRuleHandlers.HandleDelete)
 			// Boards (059, BOARDS_PLAN.md): saved note views; rules reuse the daily-rule shape.
+			r.Get("/features", s.featureHandlers.HandleList)
+			r.Put("/features/{name}", s.featureHandlers.HandleSet)
 			r.Get("/boards", s.boardHandlers.HandleList)
 			r.Post("/boards", s.boardHandlers.HandleCreate)
 			r.Get("/boards/{board_id}", s.boardHandlers.HandleGet)

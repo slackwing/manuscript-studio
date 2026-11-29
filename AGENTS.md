@@ -300,7 +300,9 @@ of the seam when Home is in the left pane) and `contain: layout`, which
 makes a fixed, inset-0 overlay fill the layer, i.e. the pane. Anything
 positioned inside it from window coordinates subtracts the host's box
 (note-modal.js `hostBox`). Anchored popovers (menus, pickers) that attach
-to `document.body` are unaffected and stay viewport-fixed.
+to `document.body` are unaffected and stay viewport-fixed. The one
+deliberate exception is the mantras veil (MANTRAS_PLAN.md): a glance over
+the WHOLE screen, so it lives in the shell alone and panels report to it.
 
 ### Workflow for any code change
 
