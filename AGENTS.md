@@ -286,6 +286,22 @@ Every schema change is a new changeset:
 
 ## 4. Testing
 
+### N16 — An overlay belongs to its pane, never the screen
+
+Andrew (2026-11-29): a note card on the landing opened the note modal over
+the WHOLE window, both panes of a split — "something has broken
+modularity … if this was coded right, the modal should have only covered
+within the pane". The rule: a page-covering overlay (a modal and its
+backdrop) mounts at **`WriteSysTabs.paneRoot()`**, never `document.body`.
+Inside a panel iframe that IS the body (the iframe is the pane); in the
+shell, Home is the shell document itself, so `paneRoot()` is
+`#ms-pane-overlay` — a layer with a panel's region (below the chrome, left
+of the seam when Home is in the left pane) and `contain: layout`, which
+makes a fixed, inset-0 overlay fill the layer, i.e. the pane. Anything
+positioned inside it from window coordinates subtracts the host's box
+(note-modal.js `hostBox`). Anchored popovers (menus, pickers) that attach
+to `document.body` are unaffected and stay viewport-fixed.
+
 ### Workflow for any code change
 
 1. **Before coding:** write a failing test.

@@ -150,6 +150,69 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.waitForSelector('.nm-overlay', { state: 'detached', timeout: 5000 });
   }
 
+  // ---- the modal covers ITS PANE, never the screen (AGENTS.md N16, 2026-11-29) ----
+  {
+    // Unsplit: the overlay fills Home's pane — below the chrome, full width, to the bottom.
+    await page.click(`#home-root .card-note[data-note-id="${seeded.noteId}"]`);
+    await page.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
+    const solo = await page.evaluate(() => {
+      const ovEl = document.querySelector('.nm-overlay');
+      const ov = ovEl.getBoundingClientRect();
+      const bar = document.getElementById('ms-tabs').getBoundingClientRect();
+      const layer = document.getElementById('ms-pane-overlay');
+      const lr = layer.getBoundingClientRect();
+      return { inLayer: layer.contains(ovEl), top: Math.round(ov.top), layerTop: Math.round(lr.top), barBottom: Math.round(bar.bottom), width: Math.round(ov.width), vw: innerWidth, bottom: Math.round(ov.bottom), vh: innerHeight };
+    });
+    check('unsplit: the modal mounts in the Home pane layer and fills it — below the tab strip, full width, to the bottom',
+      solo.inLayer && solo.top === solo.layerTop && solo.top >= solo.barBottom && solo.width === solo.vw && solo.bottom === solo.vh, JSON.stringify(solo));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.nm-overlay', { state: 'detached', timeout: 5000 });
+
+    // Split: two pads, split with a pad focused, then Home back in the left pane.
+    await page.evaluate(async () => {
+      const H = { 'Content-Type': 'application/json', 'X-CSRF-Token': sessionStorage.getItem('csrf_token') || localStorage.getItem('csrf_token') };
+      const a = (await (await fetch('api/scratchpads', { method: 'POST', headers: H, body: JSON.stringify({ title: 'pane pad A' }) })).json()).scratchpad_id;
+      const b2 = (await (await fetch('api/scratchpads', { method: 'POST', headers: H, body: JSON.stringify({ title: 'pane pad B' }) })).json()).scratchpad_id;
+      window.WriteSysTabs.openPad(a, 'pane pad A');
+      window.WriteSysTabs.openPad(b2, 'pane pad B');
+    });
+    await page.waitForFunction(() => !document.getElementById('ms-split-btn').disabled, null, { timeout: 10000 });
+    await page.click('#ms-split-btn');
+    await page.waitForSelector('#ms-tabs.split', { timeout: 8000 });
+    await page.evaluate(() => window.WriteSysTabs.activate(null)); // Home takes the left pane
+    await page.waitForSelector('#ms-tab-panels.split.home-left', { timeout: 8000 });
+    await page.waitForSelector(`#home-root .card-note[data-note-id="${seeded.noteId}"]`, { timeout: 10000 });
+    await page.click(`#home-root .card-note[data-note-id="${seeded.noteId}"]`);
+    await page.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
+    const split = await page.evaluate(() => {
+      const ovEl = document.querySelector('.nm-overlay');
+      const ov = ovEl.getBoundingClientRect();
+      const seam = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--split-x')) / 100 * innerWidth;
+      const right = document.querySelector('#ms-tab-panels .ms-panel.active.pane-right');
+      const rr = right.getBoundingClientRect();
+      const probeRight = document.elementFromPoint(Math.round((rr.left + rr.right) / 2), Math.round((rr.top + rr.bottom) / 2));
+      const probeLeft = document.elementFromPoint(Math.round(ov.left + 40), Math.round(ov.top + 40));
+      return { left: Math.round(ov.left), right: Math.round(ov.right), seam: Math.round(seam), rightPaneUncovered: probeRight === right, leftCovered: ovEl.contains(probeLeft), note: !!ovEl.querySelector('.sticky-note') };
+    });
+    check('split, Home left: the modal covers only the Home pane — up to the seam — and the right pane stays uncovered',
+      split.left === 0 && Math.abs(split.right - split.seam) <= 1 && split.rightPaneUncovered && split.leftCovered && split.note, JSON.stringify(split));
+    // The hover hint is placed inside the pane too.
+    await page.hover('.nm-overlay .nm-card.nm-card-manuscript');
+    await page.waitForSelector('.nm-overlay .nm-hint', { timeout: 5000 });
+    const hinted = await page.evaluate(() => {
+      const h = document.querySelector('.nm-overlay .nm-hint').getBoundingClientRect();
+      const ov = document.querySelector('.nm-overlay').getBoundingClientRect();
+      return { inside: h.left >= ov.left && h.right <= ov.right + 1 && h.top >= ov.top && h.bottom <= ov.bottom + 1, h: [h.left, h.top, h.right, h.bottom].map(Math.round), ov: [ov.left, ov.top, ov.right, ov.bottom].map(Math.round) };
+    });
+    check('the hover hint lands inside the pane', hinted.inside, JSON.stringify(hinted));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.nm-overlay', { state: 'detached', timeout: 5000 });
+    // Back to one pane for what follows.
+    await page.evaluate(() => { localStorage.removeItem('ms_split'); sessionStorage.removeItem('ms_split_session'); localStorage.removeItem('ms_pinned_tabs'); });
+    await page.reload();
+    await page.waitForSelector('#home-root .home-section', { timeout: 20000 });
+  }
+
   // ---- a board's cards open the modal too ----
   const b = await page.evaluate(async () => window.WriteSysHome.api('api/boards', { method: 'POST', body: JSON.stringify({ name: 'Modal board' }) }));
   await page.evaluate((id) => window.WriteSysTabs.openBoard(id, 'Modal board'), b.board_id);

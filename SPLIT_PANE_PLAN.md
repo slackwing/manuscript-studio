@@ -155,3 +155,18 @@ seam moves) but let the drag continue past the old halt.
   load.
 - Tests: tests/test-split-pane.js — push-off geometry, snap both ways,
   persistence of 0 across reload, restore; overflow + wheel + reveal.
+
+## Overlays belong to their pane (2026-11-29, AGENTS.md N16)
+
+A panel's modal can only ever cover its iframe — that is the pane. Home is
+the shell document (§1's one exception), so an overlay opened from the
+landing used to cover the whole window, both panes included. Now every
+page-covering overlay mounts at `WriteSysTabs.paneRoot()`: `document.body`
+inside a panel; in the shell, `#ms-pane-overlay`, a fixed layer with
+exactly a panel's region (`top: var(--ms-chrome-b)`; `width: var(--split-x)`
+with `.home-left` when Home is in the left pane — `applyLayout` toggles it
+alongside the panel host) and `contain: layout`, so a `position: fixed;
+inset: 0` overlay inside it fills the layer. The layer is `display: none`
+while empty and lets the pointer through except on its children. Window
+coordinates used inside it are shifted by the host box (the note modal's
+hover hint). Users: notes/note-modal.js, settings.js's note dialog.

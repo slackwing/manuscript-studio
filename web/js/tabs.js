@@ -213,6 +213,25 @@ window.WriteSysTabs = (function () {
     panelsHost().appendChild(frame);
   };
 
+  // paneRoot: the element a page-covering overlay (a modal with its
+  // backdrop) attaches to in THIS document — its pane, never the screen.
+  // Inside a panel iframe the document IS the pane: body. In the shell,
+  // Home is the shell document itself (SPLIT_PANE_PLAN.md §1), so its
+  // overlays go in #ms-pane-overlay, a layer with a panel's region (below
+  // the chrome, left of the seam when Home is in the left pane) and layout
+  // containment — position:fixed inside it fills the layer, not the window
+  // (2026-11-29: the note modal opened from Home covered both panes).
+  const paneRoot = () => {
+    if (!SHELL) return document.body;
+    let el = document.getElementById('ms-pane-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ms-pane-overlay';
+      document.body.appendChild(el);
+    }
+    return el;
+  };
+
   // Position everything from state. Panels never move in the DOM — only
   // classes flip. When Home shows in the left pane the host shrinks to the
   // right region (.home-left) so the landing page stays interactive.
@@ -228,6 +247,7 @@ window.WriteSysTabs = (function () {
     ensureFrame(rightActive);
     host.classList.toggle('split', split);
     host.classList.toggle('home-left', split && !leftActive);
+    paneRoot().classList.toggle('home-left', split && !leftActive); // Home's overlay layer follows its pane
     host.hidden = !split && !leftActive;
     panels.forEach((f, k) => {
       f.classList.toggle('pane-right', split && paneOf(k) === 'right');
@@ -870,5 +890,5 @@ window.WriteSysTabs = (function () {
   render();
 
   return { pin, unpin, toggle, rename, isPinned, render, openManuscript, openPad, openSettings, openCheatsheet, openBoard, activate, rememberAt,
-    route, _classify: classify };
+    route, paneRoot, _classify: classify };
 })();

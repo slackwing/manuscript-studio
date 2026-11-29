@@ -22,6 +22,16 @@
   let current = null;
 
   const api = () => window.WriteSysNoteAPI;
+  // Where this document's page-covering overlays live: the pane (an iframe's
+  // body, or the shell's Home overlay layer — tabs.js paneRoot). Positions
+  // inside it are relative to it, not the window (hostBox).
+  const paneHost = () => (window.WriteSysTabs && window.WriteSysTabs.paneRoot) ? window.WriteSysTabs.paneRoot() : document.body;
+  const hostBox = () => {
+    const h = overlay && overlay.parentElement;
+    if (!h || h === document.body) return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const r = h.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  };
   const csrf = () => (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || '';
 
   function close() {
@@ -84,14 +94,16 @@
     hint.appendChild(page);
     overlay.appendChild(hint);
     window.WriteSysScratchRender.renderText(page, text);
-    // Below the card when it fits, else above; clamped to the viewport.
+    // Below the card when it fits, else above; clamped to the PANE (the
+    // overlay's host box — window coordinates shifted to it).
     const r = card.getBoundingClientRect();
-    const W = Math.min(440, window.innerWidth - 24);
+    const b = hostBox();
+    const W = Math.min(440, b.width - 24);
     hint.style.width = W + 'px';
     const h = hint.offsetHeight || 120;
-    const top = r.bottom + 8 + h <= window.innerHeight - 8 ? r.bottom + 8 : Math.max(8, r.top - 8 - h);
-    hint.style.top = top + 'px';
-    hint.style.left = Math.max(12, Math.min(r.left + r.width / 2 - W / 2, window.innerWidth - W - 12)) + 'px';
+    const top = r.bottom + 8 + h <= b.top + b.height - 8 ? r.bottom + 8 : Math.max(b.top + 8, r.top - 8 - h);
+    hint.style.top = (top - b.top) + 'px';
+    hint.style.left = (Math.max(b.left + 12, Math.min(r.left + r.width / 2 - W / 2, b.left + b.width - W - 12)) - b.left) + 'px';
   }
 
   function placementCards(noteId, p) {
@@ -181,7 +193,7 @@
     box.appendChild(noteHost);
     box.appendChild(placementCards(noteId, placements || {}));
     overlay.appendChild(box);
-    document.body.appendChild(overlay);
+    paneHost().appendChild(overlay); // the pane, never the screen (tabs.js paneRoot)
     rerender(note, noteHost);
     document.addEventListener('keydown', onKey, true);
     if (opts.focus !== false) {

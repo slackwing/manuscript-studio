@@ -394,6 +394,29 @@ html.ms-split body.home-page .home-main {
   box-sizing: border-box;
 }
 
+/* The Home pane's OVERLAY LAYER (tabs.js paneRoot). Home is the shell
+   document, not an iframe, so an overlay it opens (a modal + backdrop) has
+   no pane of its own to fill — it used to cover the whole screen, both
+   panes included (2026-11-29). This layer has exactly a panel's region
+   (below the chrome; left of the seam when Home is in the left pane) and
+   LAYOUT CONTAINMENT, which makes it the containing block of its
+   position:fixed descendants: a fixed, inset-0 overlay inside it fills the
+   layer, i.e. the pane, as it would fill an iframe. Empty, it is not there
+   at all; non-empty, only its children take the pointer. z: above the
+   panels (800) and the landing, below the chrome (#ms-tabs 9999) — a panel's
+   modal cannot cover the tab strip either. */
+#ms-pane-overlay {
+  position: fixed;
+  top: var(--ms-chrome-b, 85px);
+  left: 0; right: 0; bottom: 0;
+  z-index: 5000;
+  contain: layout;
+  pointer-events: none;
+}
+#ms-pane-overlay:empty { display: none; }
+#ms-pane-overlay > * { pointer-events: auto; }
+html.ms-split #ms-pane-overlay.home-left { right: auto; width: var(--split-x, 50vw); }
+
 /* The divider: a 7px grab strip over the seam, 1px visual line. While
    dragging, iframes must not swallow the pointer (html.ms-divider-drag). */
 #ms-split-divider {
