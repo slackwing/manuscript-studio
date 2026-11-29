@@ -16,6 +16,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/models"
 )
 
 type BoardHandlers struct {
@@ -226,9 +227,14 @@ func (h *BoardHandlers) HandleGet(w http.ResponseWriter, r *http.Request) {
 	for _, n := range rows {
 		notes = append(notes, homeNoteOf(n, nameOf))
 	}
+	// prescription: what a note born on this board right now would carry
+	// (Criteria.Prescribe of BoardPick) — the client previews it on the
+	// board's new-note card; POST …/notes applies the same.
+	pick, _ := database.BoardPick(b, rules, rows)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"board": b, "rules": rules, "notes": notes, "manuscripts": manuscripts,
+		"prescription": pick.Prescribe(),
 	})
 }
 
@@ -394,4 +400,105 @@ func (h *BoardHandlers) HandleDeleteRule(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// HandleCreateBoardNote: POST /api/boards/{board_id}/notes {"color"?} — a
+// note BORN ON THE BOARD (2026-11-29). The server asks the board what it
+// wants of a note (database.BoardPick: the first rule with quota inside the
+// board's manuscript scope; a system board's fixed pick), prescribes the
+// smallest patch that satisfies it (Criteria.Prescribe) and makes a free
+// note that way: dims, colour, blocked, tags, manuscript stamp. Replies
+// with the note id, the prescription it applied and whether the board
+// shows the note now (false only when every rule is at its cap).
+// 201 {note_id, prescription, shown}
+func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Request) {
+	username, ok := h.session(w, r, true)
+	if !ok {
+		return
+	}
+	b := h.own(w, r, username)
+	if b == nil {
+		return
+	}
+	var req struct {
+		Color string `json:"color"`
+	}
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "Invalid body", http.StatusBadRequest)
+			return
+		}
+	}
+	ctx := r.Context()
+	rules, err := h.DB.ListBoardRules(ctx, username, b.BoardID)
+	if err != nil {
+		log.Printf("boards: rules %d: %v", b.BoardID, err)
+		http.Error(w, "Failed to load board", http.StatusInternalServerError)
+		return
+	}
+	current, err := h.DB.BoardNotes(ctx, username, b)
+	if err != nil {
+		log.Printf("boards: notes %d: %v", b.BoardID, err)
+		http.Error(w, "Failed to load board", http.StatusInternalServerError)
+		return
+	}
+	pick, hasRoom := database.BoardPick(b, rules, current)
+	p := pick.Prescribe()
+
+	note := &models.Note{UserID: username, Color: "yellow", Priority: "none", Impact: "n/a"}
+	if req.Color != "" {
+		note.Color = req.Color
+	}
+	if p.Color != nil { // the board's ask beats the caller's default
+		note.Color = *p.Color
+	}
+	if p.Priority != nil {
+		note.Priority = *p.Priority
+	}
+	if p.Impact != nil {
+		note.Impact = *p.Impact
+	}
+	if p.TaskType != nil {
+		note.TaskType = *p.TaskType
+	}
+	if p.Blocked != nil {
+		note.Blocked = *p.Blocked
+	}
+	if p.ManuscriptID != nil {
+		if !requireManuscriptAccess(w, r, h.DB, h.Config, *p.ManuscriptID) {
+			return
+		}
+		note.ManuscriptID = p.ManuscriptID
+	}
+	if err := h.DB.CreateFreeNote(ctx, note); err != nil {
+		log.Printf("boards: create note on %d: %v", b.BoardID, err)
+		http.Error(w, "Failed to create note", http.StatusInternalServerError)
+		return
+	}
+	for _, tag := range p.Tags {
+		if err := h.DB.AddTagToNote(ctx, note.NoteID, tag, username); err != nil {
+			log.Printf("boards: tag %q on note %d: %v", tag, note.NoteID, err)
+			http.Error(w, "Failed to tag the note", http.StatusInternalServerError)
+			return
+		}
+	}
+	// Self-check through the same vocabulary the board filters with, then
+	// the truth: is the newcomer on the board now? (A capped rule admits the
+	// NEWEST matching notes, so a newcomer can displace an older one — the
+	// pick's room estimate is advice, the re-read is the answer.)
+	if hn, err := h.DB.GetHomeNoteByID(ctx, username, note.NoteID); err == nil && hn != nil && !pick.Matches(*hn) {
+		log.Printf("boards: note %d born on board %d does not satisfy its own prescription %+v (room=%v)", note.NoteID, b.BoardID, p, hasRoom)
+	}
+	shown := false
+	if after, err := h.DB.BoardNotes(ctx, username, b); err == nil {
+		for _, n := range after {
+			if n.NoteID == note.NoteID {
+				shown = true
+				break
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(map[string]interface{}{"note_id": note.NoteID, "prescription": p, "shown": shown})
 }

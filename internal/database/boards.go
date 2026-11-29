@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -298,16 +297,13 @@ func (db *DB) BoardNotes(ctx context.Context, username string, b *Board) ([]Home
 	return out, nil
 }
 
-// MantraNotes: the candidates tagged "mantra" (tag names compared
-// case-insensitively), in their incoming order.
+// MantraNotes: the candidates the Mantras pick (MantrasCriteria,
+// criteria.go) admits, in their incoming order.
 func MantraNotes(candidates []HomeNote) []HomeNote {
 	out := []HomeNote{}
 	for _, n := range candidates {
-		for _, t := range n.Tags {
-			if strings.EqualFold(t.TagName, MantraTag) {
-				out = append(out, n)
-				break
-			}
+		if MantrasCriteria.Matches(n) {
+			out = append(out, n)
 		}
 	}
 	return out

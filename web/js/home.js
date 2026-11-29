@@ -372,7 +372,7 @@ const WriteSysHome = {
           ${sys ? '' : '<button type="button" class="board-delete" title="Delete board">Delete</button>'}
         </div>
         ${sys ? '' : '<div class="settings-section board-rules" id="board-rules"></div>'}
-        <div class="card-grid" data-note-grid></div>
+        <div class="card-grid" data-note-grid data-note-ghost="1"></div>
       </section>`;
     } else if (view === 'daily') {
       const daily = this.daily || { notes: [] };
@@ -412,16 +412,12 @@ const WriteSysHome = {
     if (noteList) {
       const grid = root.querySelector('[data-note-grid]');
       // The Notes "+" (a ghost card like the other sections', after the
-      // last card — 2026-11-25): a free note, editable right here.
+      // last card — 2026-11-25): a free note, editable right here. On a
+      // BOARD (2026-11-29) the same "+" makes a note born on the board —
+      // the server prescribes what the board asks of it (Criteria).
       if (grid && grid.dataset.noteGhost) {
-        const mountGhost = () => grid.insertAdjacentHTML('beforeend', this.ghostCard('note'));
         // After the cards (below) — queue it; the cards are appended synchronously.
-        setTimeout(mountGhost, 0);
-        const ghostsBound = () => {
-          const g = grid.querySelector('.card-ghost[data-ghost="note"]');
-          if (g && !g._bound) { g._bound = true; g.addEventListener('click', () => this.createFreeNote()); }
-        };
-        setTimeout(ghostsBound, 0);
+        setTimeout(() => this.mountNoteGhost(grid, view), 0);
       }
       // The daily board is at most 4 across (4 × 4 = its 16), narrower
       // only when the window is.
@@ -637,6 +633,31 @@ const WriteSysHome = {
     (this.board.notes || []).forEach((n) => grid.appendChild(this.noteCardEl(n)));
     if (count) count.textContent = String((this.board.notes || []).length);
     this.wireNoteCards(grid);
+    this.mountNoteGhost(grid, 'board');
+  },
+
+  // The note "+" after a grid's last card — the landing's and a board's
+  // are the same ghost; only what it makes differs (a free note, or a note
+  // born on the board).
+  mountNoteGhost(grid, view) {
+    if (!grid || grid.querySelector('.card-ghost[data-ghost="note"]')) return;
+    grid.insertAdjacentHTML('beforeend', this.ghostCard('note'));
+    const g = grid.querySelector('.card-ghost[data-ghost="note"]');
+    g.addEventListener('click', () => (view === 'board' ? this.createBoardNote() : this.createFreeNote()));
+  },
+
+  // A note born on the board (2026-11-29): POST api/boards/{id}/notes — the
+  // server makes a note that satisfies what the board asks (its first rule
+  // with quota, inside its manuscript scope; a system board's pick) and
+  // tells which prescription it applied. Then the board refreshes and the
+  // note opens in the modal, as the landing's "+" does.
+  async createBoardNote() {
+    const id = this.board && this.board.board && this.board.board.board_id;
+    if (!id) return;
+    let made;
+    try { made = await this.api(`api/boards/${id}/notes`, { method: 'POST', body: JSON.stringify({ color: 'yellow' }) }); } catch (e) { return; }
+    await this.refreshBoardNotes();
+    if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(made.note_id, { focus: true });
   },
 
   renameTab(id, name) {

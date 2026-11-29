@@ -123,37 +123,9 @@ func (db *DB) deleteRule(ctx context.Context, username string, ruleID int, board
 	return tag.RowsAffected() > 0, nil
 }
 
-// ruleMatches: every SET selector must match the task (AND semantics).
-func ruleMatches(r DailyRule, n HomeNote) bool {
-	if r.TaskType != nil && n.TaskType != *r.TaskType {
-		return false
-	}
-	if r.Priority != nil && n.Priority != *r.Priority {
-		return false
-	}
-	if r.Impact != nil && n.Impact != *r.Impact {
-		return false
-	}
-	if r.Color != nil && n.Color != *r.Color {
-		return false
-	}
-	if r.Blocked != nil && n.Blocked != *r.Blocked {
-		return false
-	}
-	for _, want := range r.Tags {
-		found := false
-		for _, t := range n.Tags {
-			if t.TagName == want {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	return true
-}
+// ruleMatches: the rule's Criteria (criteria.go — the one vocabulary the
+// filter and the board's "+" share) against the task.
+func ruleMatches(r DailyRule, n HomeNote) bool { return RuleCriteria(r).Matches(n) }
 
 // ApplyDailyRules builds the board: PINNED notes first (in the given order —
 // most recently pinned first — up to limit), then candidates IN ORDER (the

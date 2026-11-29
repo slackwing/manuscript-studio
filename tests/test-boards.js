@@ -112,6 +112,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const card = await page.evaluate((id) => { const c = document.querySelector(`#home-root .card-board[data-board-id="${id}"]`); return { title: c.querySelector('.card-title').textContent, meta: c.querySelector('.card-meta').textContent, chips: c.querySelectorAll('.tag-chip').length }; }, boardId);
   check('landing card: the user\'s title and the note count, no rule chips', card.title === 'Hone list' && /4 notes/.test(card.meta) && card.chips === 0, JSON.stringify(card));
 
+  // ---- a note BORN ON THE BOARD (2026-11-29): POST api/boards/{id}/notes ----
+  // The server prescribes what the board asks of a note (Criteria.Prescribe)
+  // and makes it that way: here a scoped board with a rich rule.
+  const born = await page.evaluate(async (mid) => {
+    const H = { 'Content-Type': 'application/json', 'X-CSRF-Token': sessionStorage.getItem('csrf_token') || localStorage.getItem('csrf_token') };
+    const j = async (r) => ({ status: r.status, body: await r.json().catch(() => null) });
+    const b = (await j(await fetch('api/boards', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Born board', manuscript_ids: [mid] }) }))).body;
+    await fetch(`api/boards/${b.board_id}/rules`, { method: 'POST', headers: H, body: JSON.stringify({ priority: 'must', color: 'green', blocked: true, tags: ['puzzle', 'Keep'], max_per_day: -1 }) });
+    const made = await j(await fetch(`api/boards/${b.board_id}/notes`, { method: 'POST', headers: H, body: JSON.stringify({ color: 'yellow' }) }));
+    const note = (await j(await fetch(`api/notes/${made.body.note_id}`))).body;
+    const board = (await j(await fetch(`api/boards/${b.board_id}`))).body;
+    // A capped board: one slot, already taken → the newcomer is made but not shown.
+    const c = (await j(await fetch('api/boards', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Capped board' }) }))).body;
+    await fetch(`api/boards/${c.board_id}/rules`, { method: 'POST', headers: H, body: JSON.stringify({ tags: ['capped'], max_per_day: 1 }) });
+    const first = await j(await fetch(`api/boards/${c.board_id}/notes`, { method: 'POST', headers: H }));
+    const second = await j(await fetch(`api/boards/${c.board_id}/notes`, { method: 'POST', headers: H }));
+    const capped = (await j(await fetch(`api/boards/${c.board_id}`))).body;
+    // Tidy: the boards go (the notes are the test user's — cleanupTestNotes takes them).
+    await fetch(`api/boards/${b.board_id}`, { method: 'DELETE', headers: H });
+    await fetch(`api/boards/${c.board_id}`, { method: 'DELETE', headers: H });
+    return { made, note, onBoard: (board.notes || []).map((n) => n.note_id), boardPrescription: board.prescription, first, second, cappedShown: (capped.notes || []).map((n) => n.note_id) };
+  }, TEST_MANUSCRIPT_ID);
+  const pr = born.made.body && born.made.body.prescription;
+  check('POST boards/{id}/notes → 201 with the prescription the board asked for (priority, colour, blocked, both tags, the scope\'s manuscript)',
+    born.made.status === 201 && pr && pr.priority === 'must' && pr.color === 'green' && pr.blocked === true && (pr.tags || []).slice().sort().join(',') === 'Keep,puzzle' && pr.manuscript_id === TEST_MANUSCRIPT_ID && born.made.body.shown === true, JSON.stringify(born.made));
+  const bornMs = psql(`SELECT manuscript_id FROM note WHERE note_id=${born.made.body.note_id}`);
+  check('the note was made exactly that way (the board\'s ask beats the caller\'s colour; stamped with the scope\'s manuscript)',
+    born.note && born.note.priority === 'must' && born.note.color === 'green' && born.note.blocked === true && bornMs === String(TEST_MANUSCRIPT_ID)
+      && (born.note.tags || []).map((t) => t.tag_name).sort().join(',') === 'Keep,puzzle', JSON.stringify({ ms: bornMs, note: born.note }));
+  check('…and the board shows it', born.onBoard.includes(born.made.body.note_id), JSON.stringify(born.onBoard));
+  check('GET boards/{id} carries the same prescription (what the board\'s new-note card previews)',
+    born.boardPrescription && born.boardPrescription.priority === 'must' && born.boardPrescription.color === 'green' && (born.boardPrescription.tags || []).slice().sort().join(',') === 'Keep,puzzle', JSON.stringify(born.boardPrescription));
+  // A capped rule admits the NEWEST matching notes: the second newcomer takes
+  // the one slot and the first drops off — `shown` reports that truth.
+  check('a capped board: each newcomer is shown on arrival; with one slot the newest displaces the older',
+    born.first.status === 201 && born.first.body.shown === true && born.second.status === 201 && born.second.body.shown === true
+      && born.cappedShown.length === 1 && born.cappedShown[0] === born.second.body.note_id, JSON.stringify({ first: born.first.body, second: born.second.body, shown: born.cappedShown }));
+
   // ---- Delete from the board page closes the tab ----
   await page.evaluate((id) => window.WriteSysTabs.openBoard(id, 'Hone list'), parseInt(boardId, 10));
   await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });

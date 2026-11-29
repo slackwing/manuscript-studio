@@ -87,3 +87,32 @@ with the feature), takes no rules (409) and picks its notes in code
 landing card has no delete and the page a plain heading, no Delete, no rules
 editor (`home.js`, `.board-system`). `EnsureSystemBoard` / `DeleteSystemBoard`
 in boards.go; `SystemBoardNames` maps kind → name.
+
+## Criteria — one vocabulary, both directions (2026-11-29)
+
+`internal/database/criteria.go`. What a board asks of a note is a
+**Criteria** (task type, priority, impact, colour, blocked, tags-all-of,
+manuscript scope; nil = any). A rule is Criteria (`RuleCriteria`), the
+board's manuscript scope is Criteria, a system board's pick is Criteria
+(`MantrasCriteria`); `And` conjoins them (the rule inside the scope). Two
+dual operations, with a tested law (`criteria_test.go`):
+
+- `Matches(note)` — the filter. `ruleMatches` (daily board, boards) and the
+  Mantras pick go through it; tag names compare case-insensitively.
+- `Prescribe()` — the smallest patch that makes a FRESH note satisfy it:
+  each set selector becomes the note's value, every tag is added, a scoped
+  board stamps its first manuscript. **A note built from `Prescribe()`
+  satisfies `Matches`.**
+
+Add a selector in criteria.go (both operations) and every board, the daily
+board and the "+" learn it together — never in a handler or on the client.
+
+**Notes born on a board.** `BoardCriteria(board, rules)` is the board's
+disjunction in board order; `BoardPick(board, rules, current)` is the member
+the "+" satisfies — the first rule with quota left (a capped rule admits the
+NEWEST matches, so a newcomer can displace an older note; the handler
+re-reads the board to report `shown` truthfully). `GET /api/boards/{id}`
+carries `prescription` (what a newcomer would wear — the new-note card
+previews it); `POST /api/boards/{id}/notes {color?}` makes the note that way
+(dims, colour, blocked, tags, manuscript stamp) → `201 {note_id,
+prescription, shown}`. The board page's "+" calls it and opens the note.

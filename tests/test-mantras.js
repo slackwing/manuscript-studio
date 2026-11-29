@@ -157,6 +157,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.up('Shift');
   check('split pane: the veil spans both panes — the entire screen', splitVeil.split && splitVeil.w === splitVeil.vw && splitVeil.h === splitVeil.vh, JSON.stringify(splitVeil));
 
+  // ---- a note born on the Mantras board carries the tag the board asks for ----
+  const bornM = await page.evaluate(async (id) => {
+    const H = { 'Content-Type': 'application/json', 'X-CSRF-Token': sessionStorage.getItem('csrf_token') || localStorage.getItem('csrf_token') };
+    const made = await (await fetch(`api/boards/${id}/notes`, { method: 'POST', headers: H })).json();
+    const note = await (await fetch(`api/notes/${made.note_id}`)).json();
+    const board = await (await fetch(`api/boards/${id}`)).json();
+    return { made, tags: (note.tags || []).map((t) => t.tag_name), onBoard: (board.notes || []).map((n) => n.note_id) };
+  }, boardId);
+  check('POST boards/{mantras}/notes: the newcomer is tagged mantra and shows on the board',
+    bornM.made.shown === true && JSON.stringify(bornM.made.prescription.tags) === '["mantra"]' && bornM.tags.includes('mantra') && bornM.onBoard.includes(bornM.made.note_id), JSON.stringify(bornM));
+
   // ---- off again: the board goes, Shift does nothing ----
   const offR = await page.evaluate(async () => (await fetch('api/features/mantras', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': sessionStorage.getItem('csrf_token') || localStorage.getItem('csrf_token') }, body: JSON.stringify({ on: false }) })).json());
   await page.evaluate(() => window.WriteSysMantras.refresh());

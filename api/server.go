@@ -370,6 +370,7 @@ func (s *Server) setupRouter() {
 			r.Get("/boards/{board_id}", s.boardHandlers.HandleGet)
 			r.Put("/boards/{board_id}", s.boardHandlers.HandleUpdate)
 			r.Delete("/boards/{board_id}", s.boardHandlers.HandleDelete)
+			r.Post("/boards/{board_id}/notes", s.boardHandlers.HandleCreateBoardNote)
 			r.Get("/boards/{board_id}/rules", s.boardHandlers.HandleListRules)
 			r.Post("/boards/{board_id}/rules", s.boardHandlers.HandleCreateRule)
 			r.Delete("/boards/{board_id}/rules/{rule_id}", s.boardHandlers.HandleDeleteRule)
