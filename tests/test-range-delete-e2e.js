@@ -274,16 +274,26 @@ const psql = (sql) => execSync(
       const placed = shortSel
         ? Math.abs((st.top + st.bottom) / 2 - (top + bottom) / 2) <= 8
         : st.top >= top - 1 && st.bottom <= bottom + 1;
+      const area = sheet.querySelector('.pagedjs_area') || sheet.querySelector('.pagedjs_page_content');
+      const ar = area ? area.getBoundingClientRect() : sr;
+      // The stack sits centred in the page's left MARGIN (2026-11-28): on
+      // the sheet, left of the text, clear of the gutter's ⚓ glyphs — and
+      // over the history bars (each button is what a click there hits).
+      const inMargin = st.left >= sr.left - 1 && st.right <= ar.left + 1;
+      const centred = Math.abs((st.left + st.right) / 2 - (sr.left + ar.left) / 2) <= 2;
+      const overBars = [...stEl.querySelectorAll('.range-trash')].every((b) => {
+        const q = b.getBoundingClientRect();
+        const t = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        return !!t && b.contains(t);
+      });
       const m = document.querySelector('.pagedjs_pages').style.transform.match(/scale\(([\d.]+)\)/);
-      return { scale: m ? parseFloat(m[1]) : 1, rightVsSheet: st.right - sr.left, placed,
-        left: st.left, gutterRoom: sr.left >= st.width + 10 };
+      return { scale: m ? parseFloat(m[1]) : 1, inMargin, centred, overBars, placed, left: st.left };
     });
     check('D6: trash rendered under scale', !!d6, d6 && `scale=${d6.scale}`);
     if (d6) {
-      // Off the sheet when the gutter has room; on a phone (no gutter) it
-      // stays on screen over the page margin (2026-11-09).
-      check('D6: button stack on screen — in the gutter if there is one (scaled space)',
-        d6.left >= 0 && (!d6.gutterRoom || d6.rightVsSheet < 0), `left=${d6.left.toFixed(1)} right-vs-sheet=${d6.rightVsSheet.toFixed(1)}px gutterRoom=${d6.gutterRoom}`);
+      // Centred in the page's left margin, in scaled space too (2026-11-28).
+      check('D6: button stack centred in the page margin, over the history bars (scaled space)',
+        d6.left >= 0 && d6.inMargin && d6.centred && d6.overBars, `left=${d6.left.toFixed(1)} inMargin=${d6.inMargin} centred=${d6.centred} overBars=${d6.overBars}`);
       check('D6: button stack sits within the selection under scale', d6.placed);
       await page.locator('.range-trash.range-del').click();
       check('D6: trash is clickable under scale (arms)',

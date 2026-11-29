@@ -69,9 +69,13 @@ const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5
     const stack = () => page.evaluate(() => {
       const st = document.querySelector('.range-stack');
       if (!st) return null;
-      const sheet = document.querySelector('.pagedjs_sheet') || document.querySelector('.pagedjs_page');
+      const sel = document.querySelector('.sentence.range-selected');
+      const sheet = (sel && (sel.closest('.pagedjs_sheet') || sel.closest('.pagedjs_page'))) || document.querySelector('.pagedjs_sheet');
+      const area = sheet.querySelector('.pagedjs_area') || sheet.querySelector('.pagedjs_page_content');
+      const r = st.getBoundingClientRect(), sr = sheet.getBoundingClientRect(), ar = (area || sheet).getBoundingClientRect();
+      // In the page's left margin (2026-11-28): on the sheet, left of the text.
       return { buttons: [...st.querySelectorAll('.range-trash')].map((b) => b.className.replace('range-trash ', '').split(' ')[0]),
-        offSheet: st.getBoundingClientRect().right <= sheet.getBoundingClientRect().left };
+        inMargin: r.left >= sr.left - 1 && r.right <= ar.left + 1 };
     });
     const modalOpen = () => page.evaluate(() => !!document.getElementById('suggestion-modal'));
     const unselect = () => page.evaluate(() => {
@@ -84,7 +88,7 @@ const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5
     await unselect();
     await S(ids[0]).click();
     let st = await stack();
-    check('a single click shows the stack: copy + trash (no sketch, no ✓)', st && st.buttons.join(',') === 'range-copy,range-del' && st.offSheet, JSON.stringify(st));
+    check('a single click shows the stack: copy + trash (no sketch, no ✓)', st && st.buttons.join(',') === 'range-copy,range-del' && st.inMargin, JSON.stringify(st));
     await S(ids[0]).click();
     await page.waitForSelector('#suggestion-modal');
     check('…a second click still opens suggest-edit, and the stack goes', !(await stack()));

@@ -72,7 +72,19 @@ const psql = (sql) => execSync(
       const placed = shortSel
         ? Math.abs((st.top + st.bottom) / 2 - (top + bottom) / 2) <= 8
         : st.top >= top - 1 && st.bottom <= bottom + 1;
-      trashGeom = { rightVsSheet: Math.round(st.right - sr.left), placed }; // right < 0: fully in the gutter
+      const area = sheet.querySelector('.pagedjs_area') || sheet.querySelector('.pagedjs_page_content');
+      const ar = area ? area.getBoundingClientRect() : sr;
+      // The stack sits centred in the page's left MARGIN (2026-11-28): on
+      // the sheet, left of the text, clear of the gutter's ⚓ glyphs — and
+      // over the history bars (each button is what a click there hits).
+      const inMargin = st.left >= sr.left - 1 && st.right <= ar.left + 1;
+      const centred = Math.abs((st.left + st.right) / 2 - (sr.left + ar.left) / 2) <= 2;
+      const overBars = [...stEl.querySelectorAll('.range-trash')].every((b) => {
+        const q = b.getBoundingClientRect();
+        const t = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        return !!t && b.contains(t);
+      });
+      trashGeom = { inMargin, centred, overBars, placed, left: Math.round(st.left), sheetLeft: Math.round(sr.left), textLeft: Math.round(ar.left) };
     }
     return {
       selected: new Set([...document.querySelectorAll('.sentence.range-selected')].map(e => e.dataset.sentenceId)).size,
@@ -88,7 +100,8 @@ const psql = (sql) => execSync(
   check('mode on + red trash shown (sketch button beside it)', mode.modeOn && mode.trash === 1 && mode.sketchBtn === 1);
   check('+ affordances hidden in mode', mode.plusHidden);
   check('NO native text selection after shift-click', mode.nativeSelection === '', mode.nativeSelection.slice(0, 40));
-  check('button stack fully off the sheet, in the gutter', mode.trashGeom && mode.trashGeom.rightVsSheet < 0, JSON.stringify(mode.trashGeom));
+  check('button stack centred in the page\'s left margin — on the sheet, left of the text, clear of the gutter', mode.trashGeom && mode.trashGeom.inMargin && mode.trashGeom.centred, JSON.stringify(mode.trashGeom));
+  check('button stack sits OVER the history bars (every button is what a click there hits)', mode.trashGeom && mode.trashGeom.overBars, JSON.stringify(mode.trashGeom));
   check('button stack sits within the selection (centered when it is short)', mode.trashGeom && mode.trashGeom.placed, JSON.stringify(mode.trashGeom));
 
   // first click arms, second applies

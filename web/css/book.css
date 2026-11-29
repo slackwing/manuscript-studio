@@ -3230,8 +3230,9 @@ body.range-delete-mode .pagedjs_pages {
 /* The persistent red trash circle in the left gutter (import-tab geometry,
    red family; house two-click confirm). */
 /* The floating stack (range-delete.js showTrash/placeStack): a fixed
-   column in the page's left gutter that holds the screen's middle and
-   pegs to the selection's top/bottom edge once you scroll past it. */
+   column centred in the page's left MARGIN (over the history bars, clear
+   of the gutter's ⚓ glyphs) that holds the screen's middle and pegs to
+   the selection's top/bottom edge once you scroll past it. */
 .range-stack {
   position: fixed;
   display: flex;

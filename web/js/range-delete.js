@@ -235,8 +235,12 @@ const WriteSysRangeDelete = {
   },
 
   // Where the stack goes, measured live (viewport coordinates, so it works
-  // at any page scale and inside a split-pane frame): x = just off the
-  // sheet's left edge (never off screen); y = the screen's middle, clamped so the stack never
+  // at any page scale and inside a split-pane frame): x = centred in the
+  // page's own LEFT MARGIN (between the sheet edge and the text), where it
+  // sits over the history bars and never collides with the ⚓ glyphs in the
+  // grey gutter (2026-11-28, Andrew: "in the middle of the white margin
+  // left of the text rather than outside in the grey — it overlaps the
+  // anchor symbol"); y = the screen's middle, clamped so the stack never
   // leaves the selection's vertical extent.
   placeStack() {
     const stack = this.stack;
@@ -256,9 +260,12 @@ const WriteSysRangeDelete = {
     if (bottom - top <= h) center = (top + bottom) / 2;
     else center = Math.min(Math.max(mid, top + h / 2), bottom - h / 2);
     const sr = sheet.getBoundingClientRect();
-    // Phones have no gutter: the stack stays on screen, over the page's
-    // own margin.
-    stack.style.left = `${Math.max(4, Math.round(sr.left - 6 - stack.offsetWidth))}px`;
+    const area = sheet.querySelector('.pagedjs_area') || sheet.querySelector('.pagedjs_page_content');
+    const areaLeft = area ? area.getBoundingClientRect().left : sr.left;
+    // Centred in the left margin; a margin too narrow to hold the stack
+    // (a tiny phone) still keeps it on screen.
+    const margin = Math.max(0, areaLeft - sr.left);
+    stack.style.left = `${Math.max(4, Math.round(sr.left + (margin - stack.offsetWidth) / 2))}px`;
     stack.style.top = `${Math.round(center - h / 2)}px`;
   },
 
