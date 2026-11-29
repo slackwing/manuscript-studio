@@ -644,8 +644,9 @@ p.has-anchor-margin {
   text-shadow: 0 0 2px #fff, 0 0 2px #fff;
   z-index: 11;
 }
-/* INLINE anchors: the ⚓ still rides the left margin but at ITS LINE's height
-   (no top → static y position). Paragraphs are positioning contexts so the
+/* INLINE anchors (an &anchor between sentences, 2026-11-28): the ⚓ rides the
+   left margin at ITS LINE's height (no top → static y position); the prose
+   closes up over the command. Paragraphs are positioning contexts so the
    absolute glyph resolves against its own paragraph. */
 .pagedjs_page_content p { position: relative; }
 .cmd-anchor-glyph.cmd-anchor-margin-inline { top: auto; }

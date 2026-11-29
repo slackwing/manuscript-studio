@@ -34,15 +34,27 @@ const { TEST_URL, loginAsTestUser,
   }, { sentences, sug });
 
   // Case 1: flush leading anchor (no preceding paragraph marker) is a
-  // MID-PARAGRAPH start (2026-08-23): the ⚓ rides IN the prose, between
-  // the spaces — no margin pull, no paragraph class.
+  // MID-PARAGRAPH start: since 2026-11-28 its ⚓ rides the LEFT MARGIN at
+  // its own line (cmd-anchor-margin-inline), not in the prose — Andrew:
+  // "like with block anchors rather than between the sentences".
   {
     const id = 'syn-flush';
     const html = await render([{ id, text: 'We probably recounted tales.' }],
       { [id]: '&anchor{The salvia night} We probably recounted tales.' });
-    check('flush: ⚓ rides inline in the prose', /cmd-anchor-inline/.test(html));
-    check('flush: no margin glyph for a marker-less anchor', !/cmd-anchor-margin/.test(html));
-    check('flush: paragraph has no has-anchor-margin class', !/<p class="[^"]*has-anchor-margin/.test(html));
+    check('flush: ⚓ is a margin glyph at its line', /cmd-anchor-margin cmd-anchor-margin-inline/.test(html) && !/cmd-anchor-inline/.test(html), html.match(/<span class="cmd-anchor-glyph[^"]*"/)?.[0]);
+    check('flush: the zero-width target stays inline', /inline-anchor/.test(html));
+    check('flush: the label rides along for hover', /title="The salvia night"/.test(html));
+  }
+
+  // Case 1b: the OUTLINE lists a slugless, labelled inline anchor like a block one.
+  {
+    const o = await page.evaluate(() => {
+      const O = window.WriteSysOutline;
+      const sentences = [{ id: 'o-ch', text: '&chapter#oc{1.}{One}' }, { id: 'o-s', text: 'First sentence. &anchor{The salvia night} Second sentence.' }];
+      const out = O.buildOutline(sentences, {}, window.WriteSysCommand);
+      return out.top_chapters[0] && out.top_chapters[0].anchors.map((a) => [a.description, a.sentence_id]);
+    });
+    check('outline: a labelled inline anchor without a slug lists under its chapter', JSON.stringify(o) === JSON.stringify([['The salvia night', 'o-s']]), JSON.stringify(o));
   }
 
   // Case 2: paragraph after a placeholder (\n\t marker) → indented AND margin.

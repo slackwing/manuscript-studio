@@ -1364,17 +1364,23 @@ const WriteSysRenderer = {
       const slug = c.slug ? ` data-slug="${escapeHTML(c.slug)}"` : '';
       const label = (c.args && c.args[0]) || c.slug || '';
       const titleAttr = label ? ` title="${escapeHTML(label)}"` : '';
-      // The zero-width target stays inline (scroll anchor); the VISIBLE
-      // marker rides IN the prose — a mid-paragraph command leaves a space
-      // on each side, and the icon sits between the two (2026-08-22: how
-      // inline starts to anchored sections work). A placed sketch region
-      // wears the SKETCH icon (click → its widget); plain anchors keep ⚓.
+      // The zero-width target stays inline (scroll anchor). The VISIBLE
+      // marker of an inline ANCHOR rides the LEFT MARGIN at its own line
+      // (cmd-anchor-margin + cmd-anchor-margin-inline: absolute, top auto —
+      // the static y of where it sits in the prose; layoutMarginGlyphs pins
+      // it into the gutter like a block anchor's), so the prose closes up
+      // — Andrew, 2026-11-28: "like with block anchors rather than between
+      // the sentences". A placed SKETCH region keeps its in-prose icon
+      // (click → its widget) — 2026-08-22's inline start to an anchored
+      // section.
       const isSketch = c.kind === 'sketch';
       const icon = isSketch && window.WriteSysIcons && window.WriteSysIcons.goto
         ? window.WriteSysIcons.goto(11) : (isSketch ? '↗' : '⚓');
-      const extraCls = isSketch ? ' cmd-sketch-glyph' : '';
+      const cls = isSketch
+        ? 'cmd-anchor-glyph cmd-anchor-inline cmd-sketch-glyph'
+        : 'cmd-anchor-glyph cmd-anchor-margin cmd-anchor-margin-inline';
       return `<span class="inline-anchor"${slug} aria-hidden="true"></span>`
-        + `<span class="cmd-anchor-glyph cmd-anchor-inline${extraCls}"${slug}${titleAttr} aria-label="${isSketch ? 'sketch' : 'anchor'}">${icon}</span>`;
+        + `<span class="${cls}"${slug}${titleAttr} aria-label="${isSketch ? 'sketch' : 'anchor'}">${icon}</span>`;
     }
     // reference
     const slugMap = (window.WriteSysOutline && window.WriteSysOutline.slugMap) || {};

@@ -65,8 +65,11 @@ const WriteSysOutline = {
           if (f.kind === 'prose' && cmd.findInline) {
             for (const ic of cmd.findInline(f.text)) {
               const inlineLabel = (ic.args && ic.args[0]) || '';
-              // No label = not outline-worthy (same rule as the block twins).
-              if ((ic.kind === 'anchor' || ic.kind === 'sketch') && ic.slug && inlineLabel.trim()) {
+              // No label = not outline-worthy (same rule as the block twins);
+              // a slug is NOT required — "&anchor{The salvia night}" between
+              // two sentences lists like its block twin (2026-11-28; the slug
+              // requirement here kept Andrew's inline anchors out).
+              if ((ic.kind === 'anchor' || ic.kind === 'sketch') && inlineLabel.trim()) {
                 pushAnchor({ description: inlineLabel, slug: ic.slug, sentence_id: s.id });
               }
             }
