@@ -317,6 +317,15 @@ const { suggestEditor } = require('./test-utils');
       && out.astral.includes('inline-ref broken'), out.astral);
     check('R12: inline anchor renders target + margin glyph',
       out.anchor.includes('inline-anchor') && out.anchor.includes('cmd-anchor-margin-inline'), out.anchor);
+    // The suggest-edit panes (renderCommandsHTML → renderInlineCommandsInHtml
+    // with inline:true) have no margin: the ⚓ rides in the prose there.
+    const paneAnchor = await page.evaluate(() => ({
+      pane: window.WriteSysRenderer.renderInlineCommandsInHtml('a &amp;anchor{Probe} b', { inline: true }),
+      page: window.WriteSysRenderer.renderInlineCommandsInHtml('a &amp;anchor{Probe} b'),
+    }));
+    check('R12: in a pane (inline option) the anchor shows an in-prose ⚓ with its label; on the page the margin glyph',
+      paneAnchor.pane.includes('cmd-anchor-inline') && !paneAnchor.pane.includes('cmd-anchor-margin') && paneAnchor.pane.includes('title="Probe"') && paneAnchor.pane.includes('⚓')
+      && paneAnchor.page.includes('cmd-anchor-margin-inline'), JSON.stringify(paneAnchor));
   }
 
   // ---- R21: bold (**x** / __x__) everywhere the Markdown subset renders ---

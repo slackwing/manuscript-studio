@@ -7,7 +7,7 @@
 // command as prose. The history dialog's panes had the same gap, and its
 // diff pane never rendered commands at all.
 const { chromium } = require('playwright');
-const { TEST_URL, loginAsTestUser, waitForPagination } = require('./test-utils');
+const { TEST_URL, loginAsTestUser, waitForPagination, suggestEditor } = require('./test-utils');
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -128,6 +128,54 @@ const check = (name, ok, detail = '') => {
   right = await paneUntil(RIGHT, symbol);
   check('right pane blur → symbol back', !!right && symbol(right), JSON.stringify(right));
   await closeModal();
+
+  // The local-suggestion idiom of this file: set the suggestion maps directly
+  // (no server round trip — these sentences are synthetic), re-render, open.
+  const suggestLocally = (id, txt) => page.evaluate(async ({ id, txt }) => {
+    const R = window.WriteSysRenderer, S = window.WriteSysSuggestions;
+    S.bySentenceId = Object.assign({}, S.bySentenceId || {}, { [id]: txt });
+    S.renderBySentenceId = Object.assign({}, S.renderBySentenceId || {}, { [id]: txt });
+    const before = document.body.dataset.paginated;
+    await R.renderManuscript();
+    await new Promise((res) => { const tick = () => (document.body.dataset.paginated !== before ? res() : setTimeout(tick, 50)); tick(); });
+  }, { id, txt });
+  const readAnchorPane = (sel) => page.evaluate((sel) => {
+    const h = document.querySelector(sel); const r = h && (h.shadowRoot || h);
+    const g = r && r.querySelector('.cmd-anchor-inline:not(.cmd-sketch-glyph)');
+    return r ? { nl: !!r.querySelector('.sd-nl'), tab: !!r.querySelector('.sd-tab'), anchor: !!g, title: g && g.title, literal: (r.textContent || '').includes('&anchor') } : null;
+  }, sel);
+
+  // ---- an &anchor in the text (2026-11-28): the formatted pane shows its ⚓ ----
+  {
+    await suggestLocally('mkf-2', TEXT + '&anchor{Pane probe} ');
+    await openModal();
+    await page.waitForTimeout(700);
+    const anchored = await readAnchorPane(LEFT);
+    check('left pane: a suggested &anchor shows its ⚓ (label on hover), never the literal', !!anchored && anchored.anchor && anchored.title === 'Pane probe' && !anchored.literal, JSON.stringify(anchored));
+    await closeModal();
+  }
+
+  // ---- a paragraph-leading sentence: adding an anchor keeps the ↵ → (2026-11-28) ----
+  {
+    const HOST3 = '.pagedjs_pages .sentence[data-sentence-id="mkf-3"]';
+    await page.evaluate(() => {
+      const R = window.WriteSysRenderer;
+      const s3 = R.currentSentences.find((s) => s.id === 'mkf-3');
+      s3.text = '\n\t' + s3.text.replace(/^\n\t/, '');
+      R.sentenceMap['mkf-3'] = s3.text;
+    });
+    const base = await page.evaluate(() => window.WriteSysRenderer.sentenceMap['mkf-3'].replace(/^\n\t/, ''));
+    await suggestLocally('mkf-3', '\n\t&anchor{Lead probe} ' + base);
+    await page.click(HOST3);
+    const opened = await page.waitForSelector(LEFT, { timeout: 1500 }).catch(() => null);
+    if (!opened) await page.click(HOST3);
+    await page.waitForSelector(LEFT, { timeout: 10000 });
+    await page.waitForTimeout(700);
+    const panes = { left: await readAnchorPane(LEFT), right: await readAnchorPane(RIGHT) };
+    check('left pane keeps the paragraph\'s ↵ → (as the right pane shows them) and wears the ⚓, no literal',
+      !!panes.left && panes.left.nl && panes.left.tab && panes.left.anchor && !panes.left.literal && !!panes.right && panes.right.nl && panes.right.tab, JSON.stringify(panes));
+    await closeModal();
+  }
 
   // ---- display off: the pane hides the marker like the page does ---------
   await build(false);

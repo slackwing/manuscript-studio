@@ -16,6 +16,8 @@
  * are ACCEPTED on the spot (2026-11-09): the trash's two clicks are the
  * confirmation — the old select-them-again-and-✓ step is gone.
  * Escape or a plain (unshifted) click anywhere exits the mode.
+ * On touch (2026-11-28) a LONG-PRESS on the second sentence is the
+ * shift-click; the stack sits over the page's own left margin.
  */
 const WriteSysRangeDelete = {
   anchorId: null,   // last plain-clicked sentence (range start candidate)
@@ -39,6 +41,9 @@ const WriteSysRangeDelete = {
       if (sel && !sel.isCollapsed) sel.removeAllRanges();
     }, true);
     document.addEventListener('click', (e) => {
+      if (this._swallowClick) { // the lift after a long-press range (touch)
+        e.preventDefault(); e.stopPropagation(); this._swallowClick = false; return;
+      }
       const span = e.target.closest && e.target.closest('.sentence[data-sentence-id]');
       if (!span) {
         // Plain click somewhere else exits the mode (but not clicks on our
@@ -73,6 +78,35 @@ const WriteSysRangeDelete = {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.range.length) this.exit();
     });
+    // TOUCH (2026-11-28): no shift key on a phone. A LONG-PRESS on a second
+    // sentence (≈450 ms, no movement) is the shift-click — it ranges from
+    // the anchor to that sentence; the click the lift fires is swallowed so
+    // the range does not collapse to a new anchor. A nudge of the finger
+    // cancels (scrolling must stay scrolling).
+    let press = null;
+    const cancelPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
+    document.addEventListener('touchstart', (e) => {
+      const span = e.target.closest && e.target.closest('.sentence[data-sentence-id]');
+      if (!span || e.touches.length !== 1) return;
+      const id = span.dataset.sentenceId;
+      const anchor = this.anchorId || (this.range.length ? this.range[0] : null);
+      if (!anchor || anchor === id) return;
+      const t = e.touches[0];
+      press = { id, x: t.clientX, y: t.clientY, timer: setTimeout(() => {
+        press = null;
+        this._swallowClick = true;
+        if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) { /* no haptics */ } }
+        this.select(anchor, id);
+        setTimeout(() => { this._swallowClick = false; }, 700);
+      }, 450) };
+    }, { passive: true, capture: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!press) return;
+      const t = e.touches[0];
+      if (Math.abs(t.clientX - press.x) > 8 || Math.abs(t.clientY - press.y) > 8) cancelPress();
+    }, { passive: true, capture: true });
+    document.addEventListener('touchend', cancelPress, { passive: true, capture: true });
+    document.addEventListener('touchcancel', cancelPress, { passive: true, capture: true });
   },
 
   orderedIds() {

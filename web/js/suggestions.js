@@ -767,10 +767,20 @@ const WriteSysSuggestions = {
         }
         const html = renderCommandsHTML(renderDiffHTML(src, txt, dmpInst));
         // Same renderer as the plain view — one typography truth. (No
-        // glyphize here: the diff pipeline renders structure via its own
-        // ¶/§ markers — renderStructuralMarkers — the on-page diff idiom.)
-        if (window.WriteSysScratchRender) window.WriteSysScratchRender.renderHTML(leftFmt, html);
-        else leftFmt.innerHTML = html;
+        // glyphize of the body: the diff pipeline renders structure via
+        // its own ¶/§ markers — renderStructuralMarkers — the on-page diff
+        // idiom.) One exception (2026-11-28): a LEADING marker both sides
+        // share — the diff emits nothing for it because on the page the
+        // surrounding <p> shows the break; a pane has no <p>, so paint it
+        // the way the raw view and the right pane do (↵ →), or the left
+        // pane loses its paragraph indent the moment the text differs
+        // (e.g. an anchor added).
+        const R = window.WriteSysRenderer;
+        const leadTxt = (R && R.leadingMarker) ? R.leadingMarker(txt) : '';
+        const leadSrc = (R && R.leadingMarker) ? R.leadingMarker(src) : '';
+        const lead = (leadTxt && leadTxt === leadSrc) ? glyphizeWS(escapeHTML(leadTxt)) : '';
+        if (window.WriteSysScratchRender) window.WriteSysScratchRender.renderHTML(leftFmt, lead + html);
+        else leftFmt.innerHTML = lead + html;
       },
       showMono: () => {
         const entry = leftEntry();
@@ -1095,7 +1105,9 @@ const WriteSysSuggestions = {
 // edited copy) escaped the raw text and printed "&marker#picture" as prose.
 function renderCommandsHTML(html) {
   const R = window.WriteSysRenderer;
-  return (R && R.renderInlineCommandsInHtml) ? R.renderInlineCommandsInHtml(html) : html;
+  // inline: a pane has no margin, so an anchor's ⚓ rides in the prose here
+  // (the page puts it in the gutter — 2026-11-28).
+  return (R && R.renderInlineCommandsInHtml) ? R.renderInlineCommandsInHtml(html, { inline: true }) : html;
 }
 
 // Render a word-level diff as <del>removed</del><strong>added</strong>.

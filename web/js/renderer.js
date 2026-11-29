@@ -1078,6 +1078,13 @@ const WriteSysRenderer = {
     document.querySelectorAll('.pagedjs_page').forEach((pageEl) => {
       const sheet = pageEl.querySelector('.pagedjs_sheet') || pageEl;
       const sheetX = sheet.getBoundingClientRect().left;
+      // A phone has no grey gutter — the sheet fills the width, so a glyph
+      // pinned outside it would sit off screen (and that is where the
+      // anchors went, 2026-11-28). With no room outside, pin INSIDE the
+      // page's own left margin instead: right edge a gap short of the
+      // content area, where the history bars already live.
+      const area = pageEl.querySelector('.pagedjs_area') || pageEl.querySelector('.pagedjs_page_content');
+      const areaX = area ? area.getBoundingClientRect().left : sheetX;
       const byLine = new Map();
       pageEl.querySelectorAll('.cmd-anchor-margin').forEach((el) => {
         el.style.left = '0px'; // known baseline in the paragraph's own space
@@ -1089,7 +1096,9 @@ const WriteSysRenderer = {
         const key = Math.round(r.top / 8);
         const n = byLine.get(key) || 0;
         byLine.set(key, n + 1);
-        const targetRight = sheetX - (GAP + n * STACK) * scale;
+        const inside = sheetX < r.width + (GAP + 4) * scale;
+        const edge = inside ? areaX : sheetX;
+        const targetRight = edge - (GAP + n * STACK) * scale;
         el.style.left = `${(targetRight - r.right) / scale}px`;
       });
     });
@@ -1303,7 +1312,10 @@ const WriteSysRenderer = {
       && window.WriteSysActions.has(window.WriteSysActions.currentManuscriptId(), 'manage-suggestions'));
   },
 
-  renderInlineCommand(c) {
+  // opts.inline (2026-11-28): a surface with NO margin — the suggest-edit
+  // modal's formatted panes, the history dialog — gets an anchor's ⚓ IN the
+  // prose (cmd-anchor-inline); the page's default is the margin glyph.
+  renderInlineCommand(c, opts = {}) {
     if (c.kind === 'marker' || c.kind === 'mark') {
       // &marker#slug / &mark#slug are DISPLAY commands: a committed marker
       // stays visible as its shape (settings "Markers") — but only for
@@ -1378,7 +1390,7 @@ const WriteSysRenderer = {
         ? window.WriteSysIcons.goto(11) : (isSketch ? '↗' : '⚓');
       const cls = isSketch
         ? 'cmd-anchor-glyph cmd-anchor-inline cmd-sketch-glyph'
-        : 'cmd-anchor-glyph cmd-anchor-margin cmd-anchor-margin-inline';
+        : (opts.inline ? 'cmd-anchor-glyph cmd-anchor-inline' : 'cmd-anchor-glyph cmd-anchor-margin cmd-anchor-margin-inline');
       return `<span class="inline-anchor"${slug} aria-hidden="true"></span>`
         + `<span class="${cls}"${slug}${titleAttr} aria-label="${isSketch ? 'sketch' : 'anchor'}">${icon}</span>`;
     }
@@ -1414,7 +1426,7 @@ const WriteSysRenderer = {
   // into links/markers. Used on a suggested prose fragment's diff output so a
   // reference in edited prose still renders as a link. Tokens that straddle a
   // <del>/<strong> boundary are left as-is (rare; they read as diff text).
-  renderInlineCommandsInHtml(html) {
+  renderInlineCommandsInHtml(html, opts = {}) {
     // The diff stream wraps removals in <del> and additions in <strong>.
     // Split on those wrappers and process each piece EXACTLY once with its
     // diff context — an invisible command that was ADDED or REMOVED shows a
@@ -1427,12 +1439,12 @@ const WriteSysRenderer = {
     let pos = 0;
     let m;
     while ((m = wrap.exec(html)) !== null) {
-      out += this.renderCmdTokensInHtml(html.slice(pos, m.index), '');
-      if (m[1]) out += m[1] + this.renderCmdTokensInHtml(m[2], 'removed') + m[3];
-      else out += m[4] + this.renderCmdTokensInHtml(m[5], 'added') + m[6];
+      out += this.renderCmdTokensInHtml(html.slice(pos, m.index), '', opts);
+      if (m[1]) out += m[1] + this.renderCmdTokensInHtml(m[2], 'removed', opts) + m[3];
+      else out += m[4] + this.renderCmdTokensInHtml(m[5], 'added', opts) + m[6];
       pos = m.index + m[0].length;
     }
-    out += this.renderCmdTokensInHtml(html.slice(pos), '');
+    out += this.renderCmdTokensInHtml(html.slice(pos), '', opts);
     return out;
   },
 
@@ -1449,7 +1461,7 @@ const WriteSysRenderer = {
   // Known kinds keep their live rendering even while pending (glyphs,
   // links, hatches — 2026-09-09: considered diamonding these too, decided
   // against; the pending affordances are part of the product).
-  renderCmdTokensInHtml(html, diffState) {
+  renderCmdTokensInHtml(html, diffState, opts = {}) {
     const re = /&amp;[a-z]+(?:#[a-z0-9-]+)*(?:\{[^{}]*\})*/g;
     const unescape = (s) => String(s)
       .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -1493,7 +1505,7 @@ const WriteSysRenderer = {
       return this.renderInlineCommand({
         kind: cmd.kind, slug: cmd.slug, slugs: cmd.slugs, notes: cmd.args[0] || '',
         args: cmd.args, raw: cmd.raw, unknown: !!cmd.unknown,
-      });
+      }, opts);
     });
   },
 

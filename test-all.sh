@@ -71,6 +71,7 @@ FAST_TESTS=(
   test-home-free-note
   test-boards
   test-note-modal
+  test-mobile-range
   test-responsive-layout
   test-mobile-notes-stack
   test-tag-autocomplete
