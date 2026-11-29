@@ -272,8 +272,6 @@ const WriteSysNotes = {
     const addNewNote = this.createAddNewNoteElement(isFirstNote);
     container.appendChild(addNewNote);
 
-
-
     container.classList.add('visible');
 
     // scrollHeight is 0 on detached elements — re-run after DOM-attach so
@@ -509,155 +507,31 @@ const WriteSysNotes = {
     return palette;
   },
 
+  // The grey create card is the SHARED uncreated note (note-widget.js
+  // buildUncreatedNote, 2026-11-29) — the same component a board uses, with
+  // the margin's own hooks: typing / a colour / a type creates the note on
+  // the current sentence (handleAddNewNote), the ↗ chip places an existing
+  // one. Typing arms never-mind (backspace to empty deletes the new note);
+  // a colour or a type does not (owner's spec, 2026-10-18).
   createAddNewNoteElement(isFirstNote) {
-    const el = isFirstNote
-      ? this.createFirstUncreatedNote()
-      : this.createSubsequentUncreatedNote();
-    // The create card previews what a blank note here will show (052).
+    const W = window.WriteSysNoteWidget;
     const def = this.currentSentenceId && this.liveNoteDefault(this.currentSentenceId);
-    const ta = el.querySelector('.note-input');
-    if (ta && def) ta.placeholder = def;
-    return el;
-  },
-
-  setupUncreatedNoteHandlers(note, textarea, colorCircle, requiresHover) {
-    let noteCreated = false;
-    let isCreating = false;
-
-    textarea.addEventListener('focus', () => {
-      if (requiresHover) {
-        note.classList.add('hovered');
-      }
-      colorCircle.style.opacity = '1';
-      colorCircle.style.transform = 'scale(1)';
-    });
-
-    if (requiresHover) {
-      textarea.addEventListener('blur', () => {
-        if (!noteCreated) {
-          note.classList.remove('hovered');
-          colorCircle.style.opacity = '0';
-          colorCircle.style.transform = 'scale(0.8)';
-        }
-      });
-    }
-
-    textarea.addEventListener('input', async (e) => {
-      if (!noteCreated && !isCreating && e.target.value.trim().length > 0) {
-        isCreating = true;
-        noteCreated = true;
-        const initialText = e.target.value;
-        // Pass the stale textarea so handleAddNewNote can recover characters
-        // typed during the POST round-trip into the new real-note textarea.
-        const newNote = await this.handleAddNewNote(this.DEFAULT_COLOR, initialText, textarea);
-
-        if (newNote && newNote.note_id) {
-          this.neverMindState.noteId = newNote.note_id;
+    return W.buildUncreatedNote({
+      variant: isFirstNote ? 'first' : 'subsequent',
+      placeholder: def || '',
+      onCreate: async (text, dims, textarea) => {
+        const typed = text && text.trim().length ? text : null;
+        const color = dims.color || (dims.task_type ? (W.typeColor(dims.task_type) || this.DEFAULT_COLOR) : this.DEFAULT_COLOR);
+        const made = await this.handleAddNewNote(color, typed, textarea,
+          dims.task_type ? { task_type: dims.task_type, priority: dims.priority, impact: dims.impact } : null);
+        if (made && made.note_id && !dims.task_type && !dims.color) {
+          this.neverMindState.noteId = made.note_id;
           this.neverMindState.isCommitted = false;
         }
-        isCreating = false;
-      }
-    });
-
-    textarea.addEventListener('input', () => {
-      this.autoResizeTextarea(textarea);
-    });
-  },
-
-  createFirstUncreatedNote() {
-    const note = document.createElement('div');
-    note.className = 'sticky-note uncreated-note first-uncreated';
-
-    note.innerHTML = `
-      <div class="note-container">
-        <textarea class="note-input" placeholder="Write a note..." rows="3"></textarea>
-      </div>
-      <div class="sticky-bottom-controls">
-        <div class="tags-container">
-          <div class="tags-list">
-            <div class="tag-chip new-tag">+ tag</div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const colorCircle = this.createColorCircleForUncreated();
-    note.appendChild(colorCircle);
-
-    const textarea = note.querySelector('.note-input');
-    this.setupUncreatedNoteHandlers(note, textarea, colorCircle, false);
-    this.addUncreatedTypeChip(note, textarea);
-    this.addUncreatedAttachChip(note);
-
-    return note;
-  },
-
-  createSubsequentUncreatedNote() {
-    const note = document.createElement('div');
-    note.className = 'sticky-note uncreated-note subsequent-uncreated';
-
-    note.innerHTML = `
-      <div class="uncreated-plus">+</div>
-      <div class="note-container">
-        <textarea class="note-input" placeholder="Write a note..." rows="3"></textarea>
-      </div>
-      <div class="sticky-bottom-controls">
-        <div class="tags-container">
-          <div class="tags-list">
-            <div class="tag-chip new-tag">+ tag</div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const colorCircle = this.createColorCircleForUncreated();
-    note.appendChild(colorCircle);
-
-    const textarea = note.querySelector('.note-input');
-    this.setupUncreatedNoteHandlers(note, textarea, colorCircle, true);
-    this.addUncreatedTypeChip(note, textarea);
-    this.addUncreatedAttachChip(note);
-
-    note.addEventListener('mouseenter', () => {
-      note.classList.add('hovered');
-      colorCircle.style.opacity = '1';
-      colorCircle.style.transform = 'scale(1)';
-    });
-
-    note.addEventListener('mouseleave', () => {
-      if (document.activeElement !== textarea) {
-        note.classList.remove('hovered');
-        colorCircle.style.opacity = '0';
-        colorCircle.style.transform = 'scale(0.8)';
-      }
-    });
-
-    return note;
-  },
-
-  // The grey create card carries the SAME type chip as a real note (the
-  // widget's buildTypeChip), "n/a" until picked. Picking a type CREATES the
-  // note — in the type's color (the default for gray types), like typing
-  // does — with the type set. No never-mind: switching back to n/a later
-  // keeps the note (owner's spec, 2026-10-18).
-  addUncreatedTypeChip(noteEl, textarea) {
-    const W = window.WriteSysNoteWidget;
-    const list = noteEl.querySelector('.tags-list');
-    if (!W || !W.buildTypeChip || !list) return;
-    let creating = false;
-    const chip = W.buildTypeChip({
-      value: '',
-      onPick: async (v) => {
-        if (!v || creating) return; // n/a on a card that isn't a note yet: nothing
-        creating = true;
-        const color = W.typeColor(v) || this.DEFAULT_COLOR;
-        const typed = textarea && textarea.value ? textarea.value : null;
-        await this.handleAddNewNote(color, typed, textarea, {
-          task_type: v, priority: W.typeIsTask(v) ? 'can' : 'none', impact: 'n/a',
-        });
+        return made;
       },
+      onTagsList: (list, noteEl) => this.addUncreatedAttachChip(noteEl),
     });
-    list.insertBefore(chip, list.firstChild);
   },
 
   // The grey card's ↗ chip (NOTE_UI_PLAN.md phase 3), right-aligned after
@@ -737,64 +611,6 @@ const WriteSysNotes = {
       console.error('Failed to remove note from sentence:', error);
       alert('Failed to remove note from this sentence');
     }
-  },
-
-  createColorCircleForUncreated() {
-    const colorCircle = document.createElement('div');
-    colorCircle.className = 'sticky-note-color-circle rainbow';
-
-    const palette = this.createAddNotePaletteElement();
-    colorCircle.appendChild(palette);
-
-    colorCircle.addEventListener('mouseenter', () => {
-      palette.classList.add('visible');
-    });
-
-    // Delay hide so the cursor can reach the palette.
-    let hideTimeout;
-    colorCircle.addEventListener('mouseleave', () => {
-      hideTimeout = setTimeout(() => {
-        palette.classList.remove('visible');
-      }, 200);
-    });
-
-    palette.addEventListener('mouseenter', () => {
-      clearTimeout(hideTimeout);
-    });
-
-    palette.addEventListener('mouseleave', () => {
-      hideTimeout = setTimeout(() => {
-        palette.classList.remove('visible');
-      }, 200);
-    });
-
-    return colorCircle;
-  },
-
-  createAddNotePaletteElement() {
-    const palette = document.createElement('div');
-    palette.className = 'sticky-note-palette';
-
-    this.COLORS.forEach(color => {
-      const wrapper = document.createElement('div');
-
-      const colorCircle = document.createElement('div');
-      colorCircle.className = 'color-circle';
-      colorCircle.dataset.color = color;
-
-      const colorVar = `var(--highlight-${color})`;
-      colorCircle.style.backgroundColor = colorVar;
-
-      colorCircle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.handleAddNewNote(color);
-      });
-
-      wrapper.appendChild(colorCircle);
-      palette.appendChild(wrapper);
-    });
-
-    return palette;
   },
 
   autoResizeTextarea(textarea) {
@@ -1091,7 +907,6 @@ const WriteSysNotes = {
     }
     this.updatePriorityFlagUIForNote(noteEl, note);
   },
-
 
   // Delegates to the shared widget's updater — one place decides chip
   // active states AND whether the complete checkmark shows (tasks only,

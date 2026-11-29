@@ -72,6 +72,7 @@ FAST_TESTS=(
   test-boards
   test-note-modal
   test-mantras
+  test-uncreated-defaults
   test-mobile-range
   test-responsive-layout
   test-mobile-notes-stack

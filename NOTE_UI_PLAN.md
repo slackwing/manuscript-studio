@@ -164,3 +164,19 @@ a shadow), as if snipped from the page; clicking goes to that sentence
 backdrop close it and the page behind re-renders (`note-modal-closed`).
 The Notes "+" births a free note and opens it here. The inline-editable
 free-note card (§6) is gone — one editor, the modal.
+
+## §8 The uncreated note is one component (2026-11-29)
+
+`WriteSysNoteWidget.buildUncreatedNote({ variant, defaults, placeholder,
+onCreate, onTagsList })` — the grey create card, built once for every host:
+the manuscript margin and its mobile stack (notes.js `createAddNewNoteElement`
+is a thin caller: typing arms never-mind, a colour / a type does not, the ↗
+attach chip rides in through `onTagsList`), and a board. `defaults` is what
+the host asks of a new note — a board's `prescription` (BOARDS_PLAN.md,
+Criteria.Prescribe) — and the card shows it ahead of time: the colour tints
+the card and its circle, the tags sit as quiet `.default-tag` chips, a fixed
+type / priority / impact / blocked are static chips (the live type chip
+appears only when the type is free). Typing, a palette colour or a type
+calls `onCreate(text, dims, textarea)` exactly once; the host makes the note
+(and may re-read the textarea for characters typed during the round trip).
+Test: `tests/test-uncreated-defaults.js`.

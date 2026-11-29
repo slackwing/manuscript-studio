@@ -2176,6 +2176,11 @@ p.section-break {
 .first-uncreated {
   background: var(--sticky-default);
 }
+/* A defaulted ghost (buildUncreatedNote with defaults.color — a board's
+   prescription) wears the colour it will be born in: its colour class
+   (.sticky-note.color-*, two classes) outranks the grey above. Default
+   tags are quiet chips: they will be on the note, nothing to remove yet. */
+.uncreated-note .tag-chip.default-tag { opacity: 0.75; cursor: default; }
 
 /* Subsequent uncreated notes - gradient transparency (fades entire note) */
 .subsequent-uncreated {

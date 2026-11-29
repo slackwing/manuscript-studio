@@ -1060,10 +1060,130 @@
     return true;
   }
 
+  // ---- The UNCREATED note (2026-11-29): the grey new-note card, one
+  // component for every place a note can be born — the manuscript margin
+  // and its mobile stack (notes.js), a board (home.js). It LOOKS like the
+  // note it will become: `defaults` (what the host asks of a new note —
+  // a board's prescription, Criteria.Prescribe on the server) paint it
+  // ahead of time: the colour tints the card, the tags sit as chips, a
+  // fixed type / priority / impact show as static chips, all before the
+  // note exists. Typing, picking a colour or picking a type CREATES it:
+  // onCreate(text, dims, textarea) → the host makes the note (and may read
+  // the textarea again to recover characters typed during the round trip).
+  //
+  //   buildUncreatedNote({
+  //     variant: 'first' | 'subsequent',   // full grey UI, or the fading + card
+  //     defaults: { color, tags, task_type, priority, impact, blocked },
+  //     placeholder,                        // textarea placeholder
+  //     onCreate(text, dims, textarea),     // dims: {color?, task_type?, priority?, impact?}
+  //     onTagsList(list, noteEl),           // host extras after "+ tag" (the ↗ attach chip)
+  //   })
+  function buildUncreatedNote(opts) {
+    opts = opts || {};
+    const d = opts.defaults || {};
+    const variant = opts.variant === 'subsequent' ? 'subsequent' : 'first';
+    const noteEl = document.createElement('div');
+    noteEl.className = `sticky-note uncreated-note ${variant}-uncreated`;
+    if (d.color) noteEl.classList.add(`color-${d.color}`, 'has-defaults');
+    noteEl.innerHTML = (variant === 'subsequent' ? '<div class="uncreated-plus">+</div>' : '') + `
+      <div class="note-container">
+        <textarea class="note-input" placeholder="Write a note..." rows="3"></textarea>
+      </div>
+      <div class="sticky-bottom-controls">
+        <div class="tags-container">
+          <div class="tags-list"></div>
+        </div>
+      </div>`;
+    const textarea = noteEl.querySelector('.note-input');
+    if (opts.placeholder) textarea.placeholder = opts.placeholder;
+    const list = noteEl.querySelector('.tags-list');
+
+    let created = false;
+    const create = async (dims) => {
+      if (created || !opts.onCreate) return;
+      created = true;
+      try { await opts.onCreate(textarea.value, dims || {}, textarea); }
+      catch (e) { created = false; }
+    };
+
+    // The dimension chips: a fixed default is a static chip (the host
+    // decided); otherwise the live type chip — picking a type creates the
+    // note in that type's colour, as typing does.
+    const staticChip = (cls, text) => { const c = document.createElement('div'); c.className = `tag-chip dim-chip ${cls}`; c.textContent = text; return c; };
+    if (d.task_type) {
+      list.appendChild(staticChip('dim-type', d.task_type));
+    } else {
+      list.appendChild(buildTypeChip({
+        value: '',
+        onPick: (v) => { if (!v) return; create({ task_type: v, color: typeColor(v) || d.color || null, priority: typeIsTask(v) ? 'can' : 'none', impact: 'n/a' }); },
+      }));
+    }
+    if (d.priority && d.priority !== 'none') list.appendChild(staticChip('dim-priority', d.priority));
+    if (d.impact && d.impact !== 'n/a') list.appendChild(staticChip('dim-impact', d.impact));
+    if (d.blocked) list.appendChild(staticChip('dim-blocked-ro', 'blocked'));
+    (d.tags || []).forEach((name) => {
+      const chip = document.createElement('div');
+      chip.className = 'tag-chip default-tag';
+      chip.dataset.tagName = name;
+      const span = document.createElement('span');
+      span.textContent = name;
+      chip.appendChild(span);
+      list.appendChild(chip);
+    });
+    const add = document.createElement('div');
+    add.className = 'tag-chip new-tag';
+    add.textContent = '+ tag';
+    list.appendChild(add);
+    if (opts.onTagsList) opts.onTagsList(list, noteEl);
+
+    // The colour circle + palette: a colour picks the note's colour AND
+    // creates it. With a default colour the circle wears it; else rainbow.
+    const circle = document.createElement('div');
+    circle.className = 'sticky-note-color-circle ' + (d.color ? `color-${d.color}` : 'rainbow');
+    const palette = document.createElement('div');
+    palette.className = 'sticky-note-palette';
+    COLORS.filter((c) => c !== d.color).forEach((color) => {
+      const wrap = document.createElement('div');
+      const dot = document.createElement('div');
+      dot.className = 'color-circle';
+      dot.dataset.color = color;
+      dot.style.backgroundColor = `var(--highlight-${color})`;
+      dot.addEventListener('click', (e) => { e.stopPropagation(); create({ color }); });
+      wrap.appendChild(dot);
+      palette.appendChild(wrap);
+    });
+    circle.appendChild(palette);
+    let hideTimer;
+    circle.addEventListener('mouseenter', () => palette.classList.add('visible'));
+    circle.addEventListener('mouseleave', () => { hideTimer = setTimeout(() => palette.classList.remove('visible'), 200); });
+    palette.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+    palette.addEventListener('mouseleave', () => { hideTimer = setTimeout(() => palette.classList.remove('visible'), 200); });
+    noteEl.appendChild(circle);
+
+    // Reveal: the first card is always full; the + card shows its UI on
+    // hover / focus and hides again when neither holds and nothing was made.
+    const subsequent = variant === 'subsequent';
+    const show = () => { circle.style.opacity = '1'; circle.style.transform = 'scale(1)'; if (subsequent) noteEl.classList.add('hovered'); };
+    const hide = () => { if (created) return; circle.style.opacity = '0'; circle.style.transform = 'scale(0.8)'; if (subsequent) noteEl.classList.remove('hovered'); };
+    textarea.addEventListener('focus', show);
+    if (subsequent) {
+      textarea.addEventListener('blur', hide);
+      noteEl.addEventListener('mouseenter', show);
+      noteEl.addEventListener('mouseleave', () => { if (document.activeElement !== textarea) hide(); });
+    }
+    // Typing creates — once, on the first non-blank character.
+    textarea.addEventListener('input', (e) => {
+      if (e.target.value.trim().length > 0) create({});
+      textarea.style.height = 'auto';
+      textarea.style.height = textarea.scrollHeight + 'px';
+    });
+    return noteEl;
+  }
+
   // squareCols: the forming-square tiling's column count for n items —
   // ⌈√n⌉: 1 → 1, 2 → 1×2, 3 → 2+1, 4 → 2×2, 5 → 3+2, 6 → 3×2, 7 → 3×2+1 …
   // Shared by the note modal's placement tiles and the mantras veil.
   const squareCols = (n) => Math.max(1, Math.ceil(Math.sqrt(n)));
-  const WriteSysNoteWidget = { squareCols, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
+  const WriteSysNoteWidget = { squareCols, buildUncreatedNote, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
   if (typeof window !== 'undefined') window.WriteSysNoteWidget = WriteSysNoteWidget;
 })();
