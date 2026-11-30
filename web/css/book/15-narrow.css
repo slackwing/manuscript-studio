@@ -165,8 +165,8 @@
   #app-container { padding-top: calc(252px + var(--tabs-h, 0px)); }   /* 52 top bar + 200 second bar */
   .pagedjs_pages {
     /* margin-top: the base rule's (60px + tabs) on phones too — a grey band
-       above the first page, by design (Andrew, 2026-11-30: "the gap seems
-       fine"). It began as an accident (this override set 0; Paged.js's old
+       above the first page, by design (Andrew, 2026-11-30: "the gap i see
+       seems fine?" — asked whether it was meant). It began as an accident (this override set 0; Paged.js's old
        copy of book.css put the margin back), and stays on purpose. */
     /* small top/bottom breathing room; the horizontal fit is handled by the
        scale + left-hug, so no big side padding. */

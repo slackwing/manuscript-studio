@@ -29,6 +29,7 @@ FAST_TESTS=(
   test-emdash-glue-units
   test-note-events-units
   test-no-new-sleeps
+  test-release-notes
   test-outline-units
   test-history-colours-units
   test-suggestion-store-units

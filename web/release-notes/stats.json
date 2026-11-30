@@ -1,0 +1,116 @@
+{
+ "_about": "Computed by scripts/release-stats.js — do not edit by hand.",
+ "generated": "2026-11-30",
+ "eras": {
+  "0.x": {
+   "to": "fe017ea",
+   "history": {
+    "commits": 644,
+    "first": "2026-04-09",
+    "last": "2026-11-29",
+    "active_days": 76,
+    "busiest_day": {
+     "date": "2026-07-25",
+     "commits": 38
+    },
+    "by_month": {
+     "2026-11": 59,
+     "2026-10": 56,
+     "2026-09": 104,
+     "2026-08": 178,
+     "2026-07": 150,
+     "2026-06": 2,
+     "2026-05": 7,
+     "2026-04": 88
+    }
+   },
+   "lines": {
+    "added": 141803,
+    "deleted": 39213,
+    "files_touched": 570
+   },
+   "code": {
+    "go": 21439,
+    "go-test": 13713,
+    "schema": 2899,
+    "js": 19140,
+    "js-test": 27958,
+    "html": 775,
+    "css": 6030
+   },
+   "counts": {
+    "changesets": 61,
+    "e2e_and_unit_test_files": 147,
+    "go_tests": 327
+   },
+   "usage": {
+    "manuscripts": 3,
+    "pushes": 119,
+    "sentences_stored": 138401,
+    "words_now": 30046,
+    "suggested_edits": 3184,
+    "suggestions_accepted": 3165,
+    "notes": 369,
+    "notes_completed": 85,
+    "note_edits": 3699,
+    "points": 1260,
+    "scoring_days": 64,
+    "scratchpads": 35,
+    "pad_autosaves": 4110,
+    "sketches": 93,
+    "variations": 132,
+    "variation_edits": 10065,
+    "boards": 5,
+    "tags": 53
+   }
+  }
+ },
+ "reviews": {
+  "1.0": {
+   "findings": 360,
+   "p0": 42,
+   "p1": 90,
+   "p2": 174,
+   "p3": 54,
+   "words": 116684
+  }
+ },
+ "releases": {
+  "1.0": {
+   "from": "fe017ea",
+   "to": "b7a323e",
+   "history": {
+    "commits": 118,
+    "first": "2026-11-29",
+    "last": "2026-11-30",
+    "active_days": 2,
+    "busiest_day": {
+     "date": "2026-11-30",
+     "commits": 95
+    },
+    "by_month": {
+     "2026-11": 118
+    }
+   },
+   "lines": {
+    "added": 23323,
+    "deleted": 20165,
+    "files_touched": 470
+   },
+   "code": {
+    "go-test": 15766,
+    "go": 21828,
+    "schema": 3116,
+    "js": 19174,
+    "js-test": 29384,
+    "html": 769,
+    "css": 5548
+   },
+   "counts": {
+    "changesets": 70,
+    "e2e_and_unit_test_files": 179,
+    "go_tests": 382
+   }
+  }
+ }
+}

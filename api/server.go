@@ -324,6 +324,9 @@ func (s *Server) setupRouter() {
 		if path == "/" {
 			path = "/index.html"
 		}
+		if page, ok := prettyPages[strings.TrimSuffix(path, "/")]; ok {
+			path = page
+		}
 		filePath := filepath.Join("web", filepath.Clean("/"+path))
 
 		// Cache policy (field lesson: 'no-cache' HTML without validators let
@@ -365,6 +368,13 @@ func (s *Server) setupRouter() {
 	})
 
 	s.router = r
+}
+
+// prettyPages: public pages with a plain address, served as the page itself
+// (so <base href> and the stamped asset URLs apply) — /release-notes →
+// release-notes.html.
+var prettyPages = map[string]string{
+	"/release-notes": "/release-notes.html",
 }
 
 // contentTypes for the files webassets rewrites (served from memory, so

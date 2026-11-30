@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release Notes — Manuscript Studio</title>
+<meta name="description" content="Manuscript Studio 1.0, the first edition — and the galley years before it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<!-- A living page: one chapter per release, appended at the end; the hero
+     shows the newest. Every number is filled from release-notes/stats.json
+     (scripts/release-stats.js — computed, never typed in). -->
+<style>
+:root {
+  --paper: #f5efe2;
+  --paper-deep: #ebe2cf;
+  --ink: #1e1913;
+  --ink-soft: #5a5045;
+  --ink-faint: #8f8474;
+  --rule: #cdbfa6;
+  --gold: #e0b021;
+  --gold-deep: #b48812;
+  --accent: #2a6fb0;
+  --del: #b04038;
+  --ins: #2f7d4a;
+  --note-yellow: #fbe9a0;
+  --note-green: #cfe8c4;
+  --note-blue: #cddff0;
+  --note-pink: #f4d0cf;
+  --note-purple: #e2d4ea;
+  --note-orange: #f7dcb9;
+  --display: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
+  --text: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --hand: 'Caveat', 'Bradley Hand', cursive;
+  --measure: 34rem;
+  --gutter: clamp(16px, 4vw, 56px);
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  font-family: var(--text);
+  font-size: clamp(17px, 1.05rem + 0.15vw, 20px);
+  line-height: 1.55;
+  font-optical-sizing: auto;
+  overflow-x: hidden;
+}
+/* Paper: a faint grain and a warm vignette, never over the text's contrast. */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(120% 80% at 50% 0%, transparent 55%, rgba(120, 90, 40, 0.08) 100%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.16  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.35'/></svg>");
+  mix-blend-mode: multiply;
+}
+main, header, footer { position: relative; z-index: 1; }
+a { color: inherit; }
+.sc { font-variant-caps: all-small-caps; letter-spacing: 0.08em; }
+.num { font-variant-numeric: lining-nums tabular-nums; }
+/* Big Bodoni numerals at a TEXT optical size: at display size the hairlines
+   (a 4's diagonal, the comma) all but vanish and 30,046 reads 30.046. */
+.stat-big .value, .delta .big, .ledger .value, .marginalia b, .lede::first-letter { font-optical-sizing: none; font-variation-settings: 'opsz' 12; }
+
+/* ---------- running head ---------- */
+.running-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  padding: 18px var(--gutter) 10px;
+  font-size: 0.78rem; color: var(--ink-soft);
+  border-bottom: 1px solid var(--rule);
+  font-variant-caps: all-small-caps; letter-spacing: 0.14em;
+}
+.running-head a { text-decoration: none; }
+.running-head a:hover { color: var(--accent); }
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative;
+  min-height: min(92svh, 940px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  padding: clamp(28px, 6vw, 80px) var(--gutter) clamp(40px, 7vw, 96px);
+  overflow: hidden;
+}
+.hero-edition {
+  font-family: var(--text); font-style: italic;
+  font-size: clamp(1.05rem, 0.9rem + 0.8vw, 1.6rem);
+  color: var(--ink-soft);
+  margin: 0 0 0.4rem;
+}
+.hero-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(2.2rem, 1rem + 5.2vw, 5.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.01em;
+  max-width: 11ch;
+}
+.hero-title em { font-style: italic; font-weight: 400; }
+.hero > *:not(.hero-version) { position: relative; z-index: 1; }
+.hero-version {
+  position: absolute;
+  z-index: 0;
+  top: 0; bottom: 0; right: var(--gutter);
+  display: flex; align-items: center;
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(9rem, 38vw, 34rem);
+  line-height: 0.78;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--ink);
+  opacity: 0.92;
+  user-select: none;
+  pointer-events: none;
+}
+.hero-version .dot { color: var(--gold); -webkit-text-stroke: 0; }
+@media (max-width: 700px) {
+  .hero { min-height: 0; padding-top: calc(36vw + 72px); }
+  .hero-version { bottom: auto; top: 28px; align-items: flex-start; font-size: 46vw; }
+}
+.hero-lede {
+  max-width: var(--measure);
+  margin: clamp(1.2rem, 3vw, 2.2rem) 0 0;
+  font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.35rem);
+  line-height: 1.5;
+}
+.hero-lede strong { font-weight: 600; }
+.hero-mark {
+  display: inline-block;
+  margin-top: 1.6rem;
+  font-family: var(--hand);
+  font-size: 1.55rem;
+  color: var(--gold-deep);
+  transform: rotate(-3deg);
+}
+
+/* ---------- the banner of big numbers ---------- */
+.banner {
+  position: relative;
+  background: var(--ink);
+  color: var(--paper);
+  padding: clamp(28px, 5vw, 56px) var(--gutter);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: clamp(20px, 3vw, 40px) clamp(16px, 3vw, 48px);
+}
+.banner::after { /* a gold rule like a book's head band */
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 14px, var(--gold-deep) 14px 18px);
+}
+.stat-big { display: grid; gap: 4px; align-content: start; }
+.stat-big .value {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(2.5rem, 1.6rem + 2.6vw, 4rem);
+  line-height: 0.95;
+  color: var(--gold);
+  font-variant-numeric: lining-nums;
+}
+.stat-big .label { font-size: 0.92rem; color: #d9cfbd; line-height: 1.35; }
+.stat-big .label em { color: var(--paper); font-style: italic; }
+
+/* ---------- contents ---------- */
+.contents {
+  max-width: 44rem;
+  margin: clamp(48px, 8vw, 110px) auto;
+  padding: 0 var(--gutter);
+}
+.contents h2 {
+  margin: 0 0 1.4rem; text-align: center;
+  font-family: var(--display); font-weight: 500; font-style: italic;
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.4rem);
+}
+.toc { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.55rem 0; }
+.toc a {
+  display: flex; align-items: baseline; gap: 0.5rem;
+  text-decoration: none;
+}
+.toc .part { font-variant-caps: all-small-caps; letter-spacing: 0.1em; color: var(--ink-soft); min-width: 6.5rem; }
+.toc .title { font-style: italic; }
+.toc .leader { flex: 1; border-bottom: 2px dotted var(--rule); transform: translateY(-0.3em); min-width: 1.5rem; }
+.toc .folio { font-variant-numeric: lining-nums; color: var(--ink-soft); }
+.toc a:hover .title { color: var(--accent); }
+
+/* ---------- a part (an era or a release) ---------- */
+.part-section { padding: clamp(40px, 7vw, 100px) var(--gutter); border-top: 1px solid var(--rule); }
+.part-head { max-width: 72rem; margin: 0 auto clamp(28px, 5vw, 64px); display: grid; gap: 0.3rem; }
+.part-kicker { font-variant-caps: all-small-caps; letter-spacing: 0.22em; color: var(--ink-soft); font-size: 0.95rem; }
+.part-head h2 {
+  margin: 0;
+  font-family: var(--display); font-weight: 600;
+  font-size: clamp(2.6rem, 1.4rem + 5vw, 6.2rem);
+  line-height: 0.95; letter-spacing: -0.015em;
+}
+.part-head h2 em { font-weight: 400; }
+.part-head h2 { padding-bottom: 0.14em; } /* room for the descenders above the dates */
+.part-dates { font-style: italic; color: var(--ink-soft); font-size: 1.05rem; }
+.inner { max-width: 72rem; margin: 0 auto; }
+.lede {
+  max-width: var(--measure);
+  font-size: clamp(1.1rem, 1rem + 0.45vw, 1.35rem);
+  margin: 0 0 clamp(28px, 5vw, 56px);
+}
+.lede::first-letter {
+  float: left;
+  font-family: var(--display); font-weight: 700;
+  font-size: 4.1em; line-height: 0.82;
+  padding: 0.06em 0.08em 0 0;
+  color: var(--gold-deep);
+}
+h3 {
+  font-family: var(--display); font-weight: 600; font-style: italic;
+  font-size: clamp(1.5rem, 1.1rem + 1.3vw, 2.2rem);
+  margin: clamp(40px, 6vw, 80px) 0 1rem;
+  line-height: 1.1;
+}
+h3 .dash-text { font-family: var(--text); font-style: normal; font-weight: 400; } /* Bodoni italic's dash is a hairline */
+h3 .sc { font-style: normal; font-size: 0.55em; color: var(--ink-soft); display: block; letter-spacing: 0.2em; margin-bottom: 0.3rem; }
+
+/* the two-column spread: figures on the left page, prose on the right */
+.spread { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: start; }
+@media (max-width: 860px) { .spread { grid-template-columns: minmax(0, 1fr); } }
+
+/* commits by month: one square per five commits, the points grid's language */
+.months { display: grid; gap: 9px; }
+.month { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3rem; align-items: center; gap: 10px; }
+.month .m { font-variant-caps: all-small-caps; letter-spacing: 0.1em; color: var(--ink-soft); }
+.month .n { text-align: right; color: var(--ink-soft); font-variant-numeric: lining-nums tabular-nums; font-size: 0.9rem; }
+.squares { display: flex; flex-wrap: wrap; gap: 3px; }
+.sq {
+  width: var(--sq, 11px); height: var(--sq, 11px); border-radius: 2px;
+  background: var(--sq-color, #3f8f55);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.15);
+  transform: scale(0); transition: transform 0.35s cubic-bezier(.2, .9, .3, 1.4);
+}
+.lit .sq { transform: scale(1); }
+.month.peak .sq { --sq-color: var(--gold); }
+.sq.ed { --sq-color: var(--accent); }
+@media (max-width: 520px) { .sq { --sq: 5px; } .squares { gap: 2px; } .month { grid-template-columns: 2.6rem minmax(0, 1fr) 2.4rem; } }
+.figure-caption { font-size: 0.88rem; color: var(--ink-soft); font-style: italic; margin-top: 1rem; }
+.figure-caption .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: 0; margin: 0 3px 0 8px; }
+
+/* the ledger: dot-leader rows, like a book's table of contents */
+.ledger { list-style: none; margin: 0; padding: 0; }
+.ledger li { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.42rem 0; }
+.ledger .what { white-space: nowrap; }
+.ledger .what small { color: var(--ink-faint); font-style: italic; white-space: normal; }
+.ledger .leader { flex: 1; border-bottom: 2px dotted var(--rule); transform: translateY(-0.3em); min-width: 1rem; }
+.ledger .value { font-family: var(--display); font-weight: 600; font-size: 1.35rem; font-variant-numeric: lining-nums tabular-nums; }
+@media (max-width: 520px) { .ledger .what { white-space: normal; } .ledger .what small { display: block; } }
+
+/* a pull quote set in the margin */
+.marginalia {
+  border-left: 3px solid var(--gold);
+  padding: 0.2rem 0 0.2rem 1rem;
+  margin: 1.6rem 0;
+  font-style: italic; color: var(--ink-soft);
+}
+.marginalia b { font-style: normal; font-family: var(--display); color: var(--ink); font-size: 1.6rem; display: block; line-height: 1.1; }
+
+/* ---------- the edition's numbers: before → after ---------- */
+.deltas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
+@media (max-width: 900px) { .deltas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .deltas { grid-template-columns: minmax(0, 1fr); } }
+.delta { background: var(--paper); padding: 1.3rem 1.2rem 1.2rem; display: grid; gap: 0.35rem; }
+.delta .big { font-family: var(--display); font-weight: 700; font-size: clamp(2.2rem, 1.6rem + 2vw, 3.2rem); line-height: 1; font-variant-numeric: lining-nums; }
+.delta .big small { font-size: 0.42em; font-weight: 500; color: var(--ink-soft); margin-left: 0.2em; }
+.delta .what { font-size: 0.95rem; color: var(--ink-soft); line-height: 1.35; }
+.delta .was { font-size: 0.85rem; color: var(--ink-faint); font-variant-numeric: lining-nums; }
+.delta .was s { text-decoration-color: var(--del); }
+
+/* ---------- concepts refactored, as suggested edits ---------- */
+.edits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; max-width: 52rem; }
+.edits li { line-height: 1.45; padding-left: 1.4rem; position: relative; }
+.edits li::before { /* the margin's rainbow bar */
+  content: ''; position: absolute; left: 0; top: 0.25em; bottom: 0.25em; width: 4px; border-radius: 2px;
+  background: var(--bar, var(--accent));
+}
+.edits del { color: var(--del); text-decoration-thickness: 1.5px; }
+.edits ins { color: var(--ins); text-decoration: none; background: linear-gradient(transparent 62%, rgba(47, 125, 74, 0.16) 62%); }
+.edits .dash { color: var(--ink-faint); margin: 0 0.25em; }
+
+/* ---------- big wins, as sticky notes ---------- */
+/* The studio's note is 232px wide and at least square, everywhere. */
+.notes { display: grid; grid-template-columns: repeat(auto-fill, 232px); justify-content: space-between; gap: clamp(22px, 3vw, 36px) 24px; align-items: start; }
+@media (max-width: 1060px) { .notes { justify-content: center; } }
+.note {
+  width: 232px;
+  background: var(--note-yellow);
+  padding: 1.1rem 1.1rem 1.25rem;
+  min-height: 232px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06), 0 12px 24px -10px rgba(60, 40, 10, 0.35);
+  transform: rotate(var(--tilt, -1deg));
+  transition: transform 0.25s ease;
+  position: relative;
+}
+.note:hover { transform: rotate(0deg) translateY(-3px); }
+.note::before { /* the tape */
+  content: ''; position: absolute; top: -9px; left: 50%; width: 74px; height: 20px; margin-left: -37px;
+  background: rgba(255, 255, 255, 0.55); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); transform: rotate(-2deg);
+}
+.note h4 { margin: 0 0 0.45rem; font-family: var(--hand); font-weight: 700; font-size: 1.75rem; line-height: 1.02; }
+.note p { margin: 0; font-size: 0.95rem; line-height: 1.45; }
+.note .tag { display: inline-block; margin-top: 0.7rem; font-size: 0.72rem; font-variant-caps: all-small-caps; letter-spacing: 0.12em; color: rgba(30, 25, 19, 0.6); }
+.note.green { background: var(--note-green); --tilt: 1.2deg; }
+.note.blue { background: var(--note-blue); --tilt: -0.6deg; }
+.note.pink { background: var(--note-pink); --tilt: 0.8deg; }
+.note.purple { background: var(--note-purple); --tilt: -1.4deg; }
+.note.orange { background: var(--note-orange); --tilt: 1deg; }
+.note.done::after { /* the daily board's gold check */
+  content: ''; position: absolute; right: 12px; bottom: 10px; width: 38px; height: 38px;
+  background: no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4.5 13l5 5L20 6.5' fill='none' stroke='%23fff' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M4.5 13l5 5L20 6.5' fill='none' stroke='%23f0c419' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+/* ---------- acknowledgments ---------- */
+.ack { text-align: center; max-width: 38rem; margin: 0 auto; }
+.ack h2 { font-family: var(--display); font-weight: 500; font-style: italic; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.4rem); margin: 0 0 1.6rem; }
+.ack p { margin: 0 0 1.2rem; }
+.ack .quote { font-family: var(--hand); font-size: 1.6rem; color: var(--gold-deep); white-space: nowrap; }
+.ack .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.4rem; margin: 2rem 0; font-variant-caps: all-small-caps; letter-spacing: 0.14em; font-size: 1.05rem; }
+.ack .tools span { white-space: nowrap; }
+.ack .tools i { font-variant-caps: normal; letter-spacing: 0; color: var(--ink-faint); font-size: 0.85em; }
+.fleuron { font-family: var(--display); font-size: 2rem; color: var(--gold-deep); margin: 2.4rem 0; }
+
+/* ---------- colophon ---------- */
+.colophon {
+  border-top: 1px solid var(--rule);
+  padding: clamp(36px, 6vw, 72px) var(--gutter) 48px;
+  font-size: 0.85rem; color: var(--ink-soft); text-align: center;
+}
+.colophon p { max-width: 36rem; margin: 0 auto 0.6rem; }
+.colophon code { font-size: 0.92em; }
+
+/* ---------- motion ---------- */
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes ink-in { from { opacity: 0; transform: translateY(40px) scale(0.96); } to { opacity: 0.92; transform: none; } }
+.hero > * { animation: rise 0.9s cubic-bezier(.2, .7, .2, 1) both; }
+.hero .hero-edition { animation-delay: 0.05s; }
+.hero .hero-title { animation-delay: 0.15s; }
+.hero .hero-lede { animation-delay: 0.35s; }
+.hero .hero-mark { animation-delay: 0.6s; }
+.hero .hero-version { animation: ink-in 1.4s cubic-bezier(.2, .7, .2, 1) 0.1s both; }
+.reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.8s ease, transform 0.8s ease; }
+.reveal.seen { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .reveal { opacity: 1; transform: none; }
+  .sq { transform: none; }
+}
+@media print { body::before { display: none; } .reveal { opacity: 1; transform: none; } .sq { transform: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="running-head">
+    <span>Manuscript Studio</span>
+    <span><a href="home.html">the studio →</a></span>
+  </div>
+  <div class="hero">
+    <p class="hero-edition">Release notes</p>
+    <h1 class="hero-title">Manuscript Studio, <em>first edition</em></h1>
+    <p class="hero-lede">Everything before today was the galley years — <strong data-n="era.commits">—</strong> commits of proofs, all of it 0.x. This is <strong>1.0</strong>: the same studio, read cover to cover, every seam checked and the loose pages bound.</p>
+    <span class="hero-mark">November 30, 2026</span>
+    <p class="hero-version" aria-hidden="true">1<span class="dot">.</span>0</p>
+  </div>
+</header>
+
+<section class="banner" aria-label="The galley years in numbers">
+  <div class="stat-big"><span class="value num" data-n="usage.words_now" data-count>—</span><span class="label">words in the studio’s books today</span></div>
+  <div class="stat-big"><span class="value num" data-n="usage.suggested_edits" data-count>—</span><span class="label">suggested edits reviewed — <em data-n="derived.accepted_pct">—</em> accepted</span></div>
+  <div class="stat-big"><span class="value num" data-n="derived.autosaves" data-count>—</span><span class="label">autosaves of pads and sketch drafts</span></div>
+  <div class="stat-big"><span class="value num" data-n="usage.points" data-count>—</span><span class="label">points scored, over <em data-n="usage.scoring_days">—</em> days</span></div>
+  <div class="stat-big"><span class="value num" data-n="era.active_days" data-count>—</span><span class="label">days of building, <em data-n="era.span">—</em></span></div>
+</section>
+
+<main>
+  <nav class="contents reveal" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol class="toc">
+      <li><a href="#galleys"><span class="part">Prologue</span><span class="title">The galley years <span class="num">(0.x)</span></span><span class="leader"></span><span class="folio">i</span></a></li>
+      <li><a href="#v1-0"><span class="part">Chapter one</span><span class="title">First edition <span class="num">(1.0)</span></span><span class="leader"></span><span class="folio num">1</span></a></li>
+      <li><a href="#acknowledgments"><span class="part">&nbsp;</span><span class="title">Acknowledgments</span><span class="leader"></span><span class="folio">❦</span></a></li>
+    </ol>
+  </nav>
+
+  <!-- ===================== Prologue: the 0.x era ===================== -->
+  <section class="part-section" id="galleys">
+    <div class="part-head reveal">
+      <span class="part-kicker">Prologue · 0.x</span>
+      <h2>The galley <em>years</em></h2>
+      <span class="part-dates" data-n="era.span_long">—</span>
+    </div>
+    <div class="inner">
+      <p class="lede reveal">A novel kept in git, talked about one sentence at a time: a note pinned to the line it’s about, a suggested edit in red and green, the whole book paginated like the printed thing. Around it grew sketches with lettered variations, scratchpads, boards, a daily board of tasks, points for the work — and a margin full of rainbow bars.</p>
+
+      <div class="spread">
+        <figure class="reveal" style="margin:0">
+          <h3 style="margin-top:0"><span class="sc">The making of it</span>Commits, month by month</h3>
+          <div class="months" id="months" aria-label="Commits per month"></div>
+          <figcaption class="figure-caption">One square, <span id="per-square">five</span> commits.<span class="key" style="background:var(--gold)"></span>busiest month<span class="key" style="background:var(--accent)"></span>the first edition</figcaption>
+          <div class="marginalia"><b class="num" data-n="era.busiest">—</b>the busiest single day — <span data-n="era.busiest_commits">—</span> commits.</div>
+        </figure>
+        <div class="reveal">
+          <h3 style="margin-top:0"><span class="sc">The ledger</span>What the galleys held</h3>
+          <ul class="ledger">
+            <li><span class="what">Manuscript pushes</span><span class="leader"></span><span class="value num" data-n="usage.pushes">—</span></li>
+            <li><span class="what">Sentences stored, every version</span><span class="leader"></span><span class="value num" data-n="usage.sentences_stored">—</span></li>
+            <li><span class="what">Suggestions accepted</span><span class="leader"></span><span class="value num" data-n="usage.suggestions_accepted">—</span></li>
+            <li><span class="what">Notes written <small>(<span data-n="usage.notes_completed">—</span> done)</small></span><span class="leader"></span><span class="value num" data-n="usage.notes">—</span></li>
+            <li><span class="what">Note revisions</span><span class="leader"></span><span class="value num" data-n="usage.note_edits">—</span></li>
+            <li><span class="what">Sketches <small>(<span data-n="usage.variations">—</span> variations)</small></span><span class="leader"></span><span class="value num" data-n="usage.sketches">—</span></li>
+            <li><span class="what">Scratchpads</span><span class="leader"></span><span class="value num" data-n="usage.scratchpads">—</span></li>
+            <li><span class="what">Boards · tags</span><span class="leader"></span><span class="value num"><span data-n="usage.boards">—</span> · <span data-n="usage.tags">—</span></span></li>
+            <li><span class="what">Lines of code written <small>(<span data-n="era.deleted">—</span> rewritten)</small></span><span class="leader"></span><span class="value num" data-n="era.added">—</span></li>
+            <li><span class="what">Schema changes</span><span class="leader"></span><span class="value num" data-n="era.changesets">—</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Chapter one: 1.0 ===================== -->
+  <section class="part-section" id="v1-0">
+    <div class="part-head reveal">
+      <span class="part-kicker">Chapter one · 1.0</span>
+      <h2>First <em>edition</em></h2>
+      <span class="part-dates">November 30, 2026</span>
+    </div>
+    <div class="inner">
+      <p class="lede reveal">Before a book goes to press someone reads every page against the proofs. 1.0 is that read: ten reviews of every part of the studio, <span class="num" data-n="r.findings">—</span> findings written down, and one rule for every fix — show the bug with a test first, then make the test pass. Nothing you rely on was redesigned. Much of it was quietly repaired.</p>
+
+      <div class="deltas reveal">
+        <div class="delta"><span class="big num" data-n="r.findings" data-count>—</span><span class="what">findings across ten reviews — <span data-n="r.p0">—</span> of them critical, every one closed</span></div>
+        <div class="delta"><span class="big num" data-n="r.commits" data-count>—</span><span class="what">commits, shipped in small deploys, each behind a green suite</span></div>
+        <div class="delta"><span class="big num"><span data-n="r.go_tests">—</span><small>Go tests</small></span><span class="what">and <span data-n="r.test_files">—</span> browser and unit test files</span><span class="was">from <s data-n="e.go_tests">—</s> and <s data-n="e.test_files">—</s>; ten that could never fail, deleted</span></div>
+        <div class="delta"><span class="big num" data-n="r.changesets_new" data-count>—</span><span class="what">schema changes — missing keys added, dead columns dropped, a snapshot before each</span></div>
+        <div class="delta"><span class="big num" data-n="r.css_saved">—</span><span class="what">fewer lines of CSS — every computed style, on every screen tested, proven unchanged</span><span class="was"><s data-n="e.css">—</s> → <span data-n="r.css">—</span></span></div>
+        <div class="delta"><span class="big num">44<small>KB</small></span><span class="what">lighter, every fifteen seconds, while a book is open</span></div>
+      </div>
+
+      <h3 class="reveal"><span class="sc">Big wins</span>What you’ll notice <span class="dash-text">—</span> and what you won’t</h3>
+      <div class="notes reveal">
+        <div class="note"><h4>Your words don’t slip away</h4><p>A note whose save fails turns red and tries again — it never just forgets. A pad whose save fails keeps a draft and offers it back.</p><span class="tag">reliability</span></div>
+        <div class="note pink"><h4>The book stopped eating lines</h4><p>Widow and orphan control pushed a page’s last lines into a hidden column, where they vanished. Found, reproduced, gone.</p><span class="tag">the book</span></div>
+        <div class="note green done"><h4>The gold check, at once</h4><p>Score a task on the daily board and its check appears immediately. The points grid grows as you score; the note behind the modal follows your typing.</p><span class="tag">notes</span></div>
+        <div class="note blue"><h4>Preview, copy and push agree</h4><p>Four rules the browser and server each kept their own copy of — the push button, a note’s default text, the command grammar, the em-dash join — now share one table of test cases, and both sides must pass it.</p><span class="tag">one source of truth</span></div>
+        <div class="note purple"><h4>Safer every way in</h4><p>Passwords and invite codes are out of the request log. One table lists every route and who may call it; another test proves it. Points stay yours.</p><span class="tag">security</span></div>
+        <div class="note orange"><h4>Deploys with a parachute</h4><p>Every schema change is preceded by a whole-database snapshot, and the old server keeps running until the new one says it’s healthy.</p><span class="tag">operations</span></div>
+        <div class="note blue"><h4>Two tabs, one pad</h4><p>A pad saved from a stale tab is refused instead of overwriting the newer one — and the refused edits wait as a draft.</p><span class="tag">pads</span></div>
+        <div class="note"><h4>History rewritten? Followed.</h4><p>A force-pushed branch used to leave the studio on the old commit, migrating it again. Now it follows the branch where it went.</p><span class="tag">git</span></div>
+      </div>
+
+      <h3 class="reveal"><span class="sc">Concepts refactored</span>Suggested edits, accepted</h3>
+      <ul class="edits reveal">
+        <li style="--bar:#e5c35a"><del>119 routes, each checking its own permissions</del><span class="dash">→</span><ins>one route table, every guard tested for every role</ins></li>
+        <li style="--bar:#7bbf8a"><del>287 hand-written error replies</del><span class="dash">→</span><ins>one error shape</ins></li>
+        <li style="--bar:#6bb9db"><del>nine loose start-up jobs, never stopped</del><span class="dash">→</span><ins>one ordered boot that shuts down cleanly</ins></li>
+        <li style="--bar:#b57bb8"><del>a 1,394-line note widget</del><span class="dash">→</span><ins>nine small modules, one controller for every surface</ins></li>
+        <li style="--bar:#e69999"><del>the paginator reading the whole book stylesheet</del><span class="dash">→</span><ins>one stylesheet for the printed page</ins></li>
+        <li style="--bar:#e6a85c"><del>a 3,816-line book stylesheet</del><span class="dash">→</span><ins>nineteen ordered parts, 700 dead lines gone</ins></li>
+        <li style="--bar:#e5c35a"><del>156 hand-pinned asset versions</del><span class="dash">→</span><ins>content hashes stamped by the server</ins></li>
+        <li style="--bar:#7bbf8a"><del>a note’s change seen after a reload</del><span class="dash">→</span><ins>seen at once, on every tile of the page</ins></li>
+        <li style="--bar:#6bb9db"><del>thirty-two magic stacking numbers</del><span class="dash">→</span><ins>one named order of layers</ins></li>
+        <li style="--bar:#b57bb8"><del>norms scattered through old notes</del><span class="dash">→</span><ins>fifteen principles, written down — and tests that hold the ones a machine can check</ins></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Future releases: a new <section class="part-section" id="v1-1"> here,
+       "Chapter two", its numbers under releases["1.1"] in stats.json; a
+       line in Contents; the hero's number follows the newest. -->
+
+  <section class="part-section" id="acknowledgments">
+    <div class="ack reveal">
+      <h2>Acknowledgments</h2>
+      <p>To <strong>Andrew</strong>, who writes the books this studio exists for, and answered twelve questions in a single message — number nine, in full:</p>
+      <p><span class="quote">“delete zombies”</span></p>
+      <p>To the tools the studio stands on:</p>
+      <div class="tools">
+        <span>Go</span><span>PostgreSQL</span><span>Liquibase</span><span>ProseMirror</span><span>Paged.js</span><span>Playwright</span><span>segman <i>— cuts every sentence</i></span><span>tuft <i>— draws the squares</i></span>
+      </div>
+      <p>And to every one of the <span class="num" data-n="usage.suggestions_accepted">—</span> suggestions someone said yes to.</p>
+      <div class="fleuron" aria-hidden="true">❦</div>
+    </div>
+  </section>
+</main>
+
+<footer class="colophon">
+  <p><span class="sc">Colophon.</span> Set in Bodoni Moda, Newsreader and Caveat. The numbers are computed from the repository and the studio’s own records by <code>scripts/release-stats.js</code> — counts only, never a word of anyone’s manuscript.</p>
+  <p data-n="generated">—</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('en-US') : n);
+  const day = (iso, opts) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, opts));
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // Flatten stats.json into the names the page uses (data-n).
+  function values(s) {
+    const e = s.eras['0.x'], r = s.releases['1.0'], u = e.usage || {};
+    const v = {
+      'era.commits': e.history.commits,
+      'era.active_days': e.history.active_days,
+      'era.span': `${day(e.history.first, { month: 'short', year: 'numeric' })} – ${day(e.history.last, { month: 'short', year: 'numeric' })}`,
+      'era.span_long': `${day(e.history.first, { day: 'numeric', month: 'long', year: 'numeric' })} – ${day(e.history.last, { day: 'numeric', month: 'long', year: 'numeric' })}`,
+      'era.busiest': day(e.history.busiest_day.date, { day: 'numeric', month: 'long' }),
+      'era.busiest_commits': e.history.busiest_day.commits,
+      'era.added': e.lines.added,
+      'era.deleted': e.lines.deleted,
+      'era.changesets': e.counts.changesets,
+      'r.commits': r.history.commits,
+      'r.go_tests': r.counts.go_tests,
+      'r.test_files': r.counts.e2e_and_unit_test_files,
+      'e.go_tests': e.counts.go_tests,
+      'e.test_files': e.counts.e2e_and_unit_test_files,
+      'r.changesets_new': r.counts.changesets - e.counts.changesets,
+      'r.css': r.code.css,
+      'e.css': e.code.css,
+      'r.css_saved': e.code.css - r.code.css,
+      'r.findings': (s.reviews && s.reviews['1.0'] && s.reviews['1.0'].findings) || null,
+      'r.p0': (s.reviews && s.reviews['1.0'] && s.reviews['1.0'].p0) || null,
+      'derived.autosaves': (u.pad_autosaves || 0) + (u.variation_edits || 0),
+      'derived.accepted_pct': u.suggested_edits ? `${(100 * u.suggestions_accepted / u.suggested_edits).toFixed(1)}%` : null,
+      generated: `Figures as of ${day(s.generated, { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+    };
+    for (const k of Object.keys(u)) v['usage.' + k] = u[k];
+    return v;
+  }
+
+  function countUp(el, to) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(to); return; }
+    const t0 = performance.now(), dur = 1400;
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / dur), eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(Math.round(to * eased));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function months(s) {
+    const host = document.getElementById('months');
+    const per = Object.assign({}, s.eras['0.x'].history.by_month);
+    const edition = s.releases['1.0'].history.by_month || {};
+    const keys = [...new Set([...Object.keys(per), ...Object.keys(edition)])].sort();
+    const first = keys[0], last = keys[keys.length - 1];
+    const all = [];
+    for (let y = +first.slice(0, 4), m = +first.slice(5); `${y}-${String(m).padStart(2, '0')}` <= last; m === 12 ? (y++, m = 1) : m++) {
+      all.push(`${y}-${String(m).padStart(2, '0')}`);
+    }
+    const peak = all.reduce((a, k) => ((per[k] || 0) > (per[a] || 0) ? k : a), all[0]);
+    const most = Math.max(...all.map((k) => (per[k] || 0) + (edition[k] || 0)));
+    const unit = Math.max(1, Math.ceil(most / 30)); // the longest row stays one row
+    const words = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+    document.getElementById('per-square').textContent = words[unit - 1] || String(unit);
+    host.innerHTML = all.map((k) => {
+      const galley = per[k] || 0, ed = edition[k] || 0;
+      const sq = (n, cls) => Array.from({ length: Math.round(n / unit) || (n > 0 ? 1 : 0) }, () => `<i class="sq${cls}"></i>`).join('');
+      return `<div class="month${k === peak ? ' peak' : ''}"><span class="m">${MONTHS[+k.slice(5) - 1]}</span>`
+        + `<span class="squares">${sq(galley, '')}${sq(ed, ' ed')}</span>`
+        + `<span class="n">${fmt(galley + ed)}</span></div>`;
+    }).join('');
+    host.querySelectorAll('.sq').forEach((q, i) => { q.style.transitionDelay = `${Math.min(i * 6, 900)}ms`; });
+  }
+
+  function fill(v) {
+    document.querySelectorAll('[data-n]').forEach((el) => {
+      const val = v[el.dataset.n];
+      if (val === undefined || val === null) return;
+      if (el.hasAttribute('data-count') && typeof val === 'number') { el.dataset.to = val; el.textContent = '0'; }
+      else el.textContent = fmt(val);
+    });
+  }
+
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      const el = en.target;
+      el.classList.add('seen');
+      if (el.dataset.to) countUp(el, +el.dataset.to);
+      el.querySelectorAll('[data-to]').forEach((c) => countUp(c, +c.dataset.to));
+      const grid = el.querySelector('#months');
+      if (grid) grid.classList.add('lit');
+      io.unobserve(el);
+    });
+  }, { threshold: 0.18 }) : null;
+
+  fetch('release-notes/stats.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+    .then((s) => {
+      fill(values(s));
+      months(s);
+      const watched = [...document.querySelectorAll('.reveal, .banner .stat-big')];
+      if (io) watched.forEach((el) => io.observe(el));
+      else watched.forEach((el) => { el.classList.add('seen'); el.querySelectorAll('[data-to]').forEach((c) => { c.textContent = fmt(+c.dataset.to); }); });
+      if (!io) document.getElementById('months').classList.add('lit');
+    })
+    .catch(() => document.querySelectorAll('.reveal').forEach((el) => el.classList.add('seen')));
+})();
+</script>
+</body>
+</html>

@@ -156,6 +156,30 @@ func TestStatic_CachePolicyMatrix(t *testing.T) {
 	}
 }
 
+// The release notes live at a plain address (andrewcheong.com/manuscripts/
+// release-notes): the page itself, with its base href, not a directory.
+func TestStatic_PrettyPageAddress(t *testing.T) {
+	chdirTempWeb(t, map[string]string{
+		"release-notes.html": "<html><head><title>Release notes</title></head><body>1.0</body></html>",
+	})
+	cfg := testConfig()
+	cfg.Server.BasePath = "/studio"
+	s := newTestServer(t, cfg, nil)
+	for _, p := range []string{"/studio/release-notes", "/studio/release-notes/"} {
+		rec := serve(s, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s → %d", p, rec.Code)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "<title>Release notes</title>") || !strings.Contains(body, `<base href="/studio/">`) {
+			t.Errorf("%s served %q, want the page with its base href", p, body)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("%s Cache-Control = %q, want no-store (an HTML page)", p, got)
+		}
+	}
+}
+
 // ---------------------------------------------------------------- #138
 
 func TestStatic_BaseHrefInjection(t *testing.T) {
