@@ -22,8 +22,7 @@ const {
   SYSTEM_TOKEN,
   cleanupTestAnnotations,
   loginAsTestUser,
-  waitForPagination,
-} = require('./test-utils');
+  waitForPagination, ensureWorkerUniquified } = require('./test-utils');
 const { suggestEditor } = require('./test-utils');
 
 const REPO_PARENT = process.env.MANUSCRIPT_STUDIO_DEV_CONFIG_DIR
@@ -66,7 +65,7 @@ async function syncToHead() {
   console.log('=== Suggest-edit shared pane e2e ===\n');
   await cleanupTestAnnotations();
   const initialCommit = git('rev-list', '--max-parents=0', 'HEAD').trim();
-  git('reset', '--hard', initialCommit);
+  git('reset', '--hard', initialCommit); ensureWorkerUniquified(REPO_DIR);
   const originalContent = fs.readFileSync(MANUSCRIPT_FILE, 'utf-8');
 
   let failed = false;
@@ -189,7 +188,7 @@ async function syncToHead() {
     // Restore the repo to the initial commit + resync so later tests see the
     // canonical fixture.
     try {
-      git('reset', '--hard', initialCommit);
+      git('reset', '--hard', initialCommit); ensureWorkerUniquified(REPO_DIR);
       await syncToHead();
     } catch (e) { console.error('fixture restore failed:', e.message); }
     if (browser) await browser.close();

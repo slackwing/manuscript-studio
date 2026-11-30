@@ -21,8 +21,7 @@ const {
   SYSTEM_TOKEN,
   cleanupTestAnnotations,
   resetTestManuscript,
-  loginAsTestUser,
-} = require('./test-utils');
+  loginAsTestUser, ensureWorkerUniquified } = require('./test-utils');
 
 const REPO_PARENT = process.env.MANUSCRIPT_STUDIO_DEV_CONFIG_DIR
   || `${process.env.HOME}/.config/manuscript-studio-dev`;
@@ -71,7 +70,7 @@ async function syncToHead() {
   // from a prior failed run cause duplicate-hash conflicts on sync.
   // cleanupTestAnnotations already re-bootstrapped the initial commit.
   const initialCommit = git('rev-list', '--max-parents=0', 'HEAD').trim();
-  git('reset', '--hard', initialCommit);
+  git('reset', '--hard', initialCommit); ensureWorkerUniquified(REPO_DIR);
 
   // Capture original content so we can restore at end.
   const originalContent = fs.readFileSync(MANUSCRIPT_FILE, 'utf-8');
@@ -212,7 +211,7 @@ async function syncToHead() {
     // the next test on this worker inherited it (test-suggestion-modal-e2e
     // S10 needs an unedited first sentence — 2026-10-18).
     try {
-      git('reset', '--hard', initialCommit);
+      git('reset', '--hard', initialCommit); ensureWorkerUniquified(REPO_DIR);
     } catch (e) {
       console.warn('restore failed (continuing):', e.message);
     }
