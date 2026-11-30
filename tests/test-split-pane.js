@@ -72,7 +72,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
     await page.evaluate(() => !document.getElementById('ms-split-btn').disabled));
 
   // ---- split: focused tab moves right, next most recent stays left ----
-  const frameB = page.frames().find((f) => f.url().includes('scratchpad_id=' + pads.b));
+  const frameB = await tabFrame(page, `#ms-tab-panels iframe[src*="scratchpad_id=${pads.b}"]`);
   await frameB.waitForSelector('.spm-editor .ProseMirror', { timeout: 20000 });
   await frameB.evaluate(() => { window.__sentinelB = 'alive'; });
   await page.click('#ms-split-btn');
@@ -101,7 +101,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
 
   // ---- per-pane mobile mode: 800px pane < 1239px breakpoint ----
   await page.evaluate((k) => document.querySelector(`.ms-tab[data-key="${k}"]`).click(), mKey);
-  const mFrame = page.frames().find((f) => f.url().includes('manuscript_id'));
+  const mFrame = await tabFrame(page, '#ms-tab-panels iframe[src*="manuscript_id"]');
   await mFrame.waitForSelector('.pagedjs_page', { timeout: 60000 });
   check('manuscript pane at ~800px sees ITSELF as mobile (iframe = viewport)',
     await mFrame.evaluate(() =>
@@ -121,7 +121,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   // a second manuscript panel.
   await page.evaluate((k) => document.querySelector(`.ms-tab[data-key="${k}"]`).click(), mKey);
   await page.evaluate((k) => document.querySelector(`.ms-tab[data-key="${k}"]`).click(), keyB);
-  const padB = page.frames().find((f) => f.url().includes('scratchpad_id=' + pads.b));
+  const padB = await tabFrame(page, `#ms-tab-panels iframe[src*="scratchpad_id=${pads.b}"]`);
   await padB.waitForSelector('.spm-editor .ProseMirror', { timeout: 20000 });
   await padB.evaluate(() => { window.__sentinelLink = 'alive'; });
   const mId = +mKey.slice(1);
@@ -190,7 +190,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   // pad B's frame + sentinel from before the reload are gone, re-arm both.)
   await page.evaluate((k) => document.querySelector(`.ms-tab[data-key="${k}"]`).click(), keyA);
   const frameA = await tabFrame(page, `#ms-tab-panels iframe[src*="scratchpad_id=${pads.a}"].active`, 15000);
-  const frameB2 = page.frames().find((f) => f.url().includes('scratchpad_id=' + pads.b));
+  const frameB2 = await tabFrame(page, `#ms-tab-panels iframe[src*="scratchpad_id=${pads.b}"]`);
   await frameB2.waitForSelector('.spm-editor .ProseMirror', { timeout: 20000 });
   await frameB2.evaluate(() => { window.__sentinelB = 'alive'; });
   await frameA.waitForSelector('.spm-editor .ProseMirror', { timeout: 20000 });
@@ -282,7 +282,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   // Clicking the pane's content (already the focused pane) scrolls the strip back to its tab.
   // (The pad page lays out with fixed boxes — its <html> has no height for
   // Playwright to click — so fire the pointerdown the shell listens for.)
-  await page.frames().find((f) => f.url().includes('scratchpad_id=' + stripPads[stripPads.length - 1]))
+  await (await tabFrame(page, `#ms-tab-panels iframe[src*="scratchpad_id=${stripPads[stripPads.length - 1]}"]`))
     .evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
   await page.waitForTimeout(250);
   g = await barGeom();

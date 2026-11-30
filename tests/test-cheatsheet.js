@@ -1,7 +1,7 @@
 // The syntax cheatsheet is a TAB (2026-11-25): the ⓘ between the gear and
 // Logout opens it in the shell; the page is a terse list of command shapes.
 const { chromium } = require('playwright');
-const { TEST_URL, loginAsTestUser } = require('./test-utils');
+const { TEST_URL, loginAsTestUser, tabFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 
 (async () => {
@@ -26,7 +26,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   await page.waitForSelector('#ms-tab-panels iframe[src*="cheatsheet.html"].active', { timeout: 10000 });
   check('clicking ⓘ opens the cheatsheet as an active icon tab with its own panel',
     await page.evaluate(() => !!document.querySelector('#ms-tabs .ms-tab-cheatsheet.active svg') && location.hash === '#tab=c1'));
-  const frame = page.frames().find((f) => f.url().includes('cheatsheet.html'));
+  const frame = await tabFrame(page, '#ms-tab-panels iframe[src*="cheatsheet.html"]');
   await frame.waitForSelector('.cheatsheet-code', { timeout: 10000 });
   const content = await frame.evaluate(() => ({
     rows: [...document.querySelectorAll('.cheatsheet-code')].map((c) => c.textContent),

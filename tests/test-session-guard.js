@@ -18,7 +18,7 @@
 //      (tab bar included), not one inside the tab, and the login it takes
 //      fires ms:session-restored inside the tab too.
 const { chromium } = require('playwright');
-const { TEST_URL, loginAsTestUser, waitForPagination, psql, suggestEditor } = require('./test-utils');
+const { TEST_URL, loginAsTestUser, waitForPagination, psql, suggestEditor, tabFrame: frameOfTab } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 
 const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1'
@@ -274,7 +274,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   await page.reload();
   await page.click('a.card-manuscript');
   await page.waitForSelector('#ms-tab-panels .ms-panel.active', { timeout: 15000 });
-  const tabFrame = page.frames().find((f) => f.url().includes('manuscript_id'));
+  const tabFrame = await frameOfTab(page, '#ms-tab-panels iframe[src*="manuscript_id"]');
   await tabFrame.waitForSelector('.pagedjs_page', { timeout: 60000 });
   await tabFrame.evaluate(() => {
     window.__restored = 0;

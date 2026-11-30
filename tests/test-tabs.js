@@ -5,7 +5,7 @@
 // (after a pad save flush); the bar itself is permanent with an
 // uncloseable Home. Plus the ghost-card restyle checks.
 const { chromium } = require('playwright');
-const { TEST_URL, loginAsTestUser, cleanupTestNotes, seedNote } = require('./test-utils');
+const { TEST_URL, loginAsTestUser, cleanupTestNotes, seedNote, tabFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 
 (async () => {
@@ -68,7 +68,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
     return tabs.length === 2 && tabs[1].classList.contains('ms-tab-manuscript')
       && tabs[1].classList.contains('active');
   }));
-  const mFrame = page.frames().find((f) => f.url().includes('manuscript_id'));
+  const mFrame = await tabFrame(page, '#ms-tab-panels iframe[src*="manuscript_id"]');
   check('panel iframe exists', !!mFrame);
   await mFrame.waitForSelector('.pagedjs_page', { timeout: 60000 });
   const emb = await mFrame.evaluate(() => ({
@@ -178,7 +178,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   check('refresh rides only the ACTIVE tab (pad active → manuscript tab has none)',
     await page.evaluate(() => !!document.querySelector('#ms-tabs .ms-tab-scratchpad.active .ms-tab-refresh')
       && !document.querySelector('#ms-tabs .ms-tab-manuscript .ms-tab-refresh')));
-  const padFrame = page.frames().find((f) => f.url().includes('pad.html'));
+  const padFrame = await tabFrame(page, '#ms-tab-panels iframe[src*="pad.html"]');
   await padFrame.waitForSelector('.spm-editor .ProseMirror', { timeout: 20000 });
   check('panel carries the pad content (typed text survived the pin flush)',
     (await padFrame.evaluate(() => document.querySelector('.spm-editor .ProseMirror').textContent)).includes('remember me'));
