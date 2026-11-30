@@ -17,6 +17,9 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
   const page = await context.newPage();
 
   let failed = 0;
+  // Waits are for states, never timers (principle 12).
+  const settled = () => page.evaluate(() => window.WriteSysNoteWidget.settled());
+  const createdNote = () => page.waitForResponse((r) => /\/api\/notes$/.test(r.url()) && r.request().method() === 'POST', { timeout: 8000 });
 
   try {
     console.log('=== Verifying Fixes ===\n');
@@ -35,17 +38,19 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
 
     const sentence = page.locator(`.sentence[data-sentence-id="${sentenceId}"]`).first();
     await sentence.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
 
     console.log('3. Clicking sentence to show sticky notes...');
     await sentence.click();
-    await page.waitForTimeout(800);
+    await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
 
     console.log('4. Creating initial yellow annotation via the palette...');
     await page.locator('.sticky-note.uncreated-note .sticky-note-color-circle').first().hover();
-    await page.waitForTimeout(300);
+    await page.locator('.sticky-note.uncreated-note .sticky-note-palette.visible').waitFor({ timeout: 3000 });
+    const first = createdNote();
     await page.locator('.sticky-note.uncreated-note .color-circle[data-color="yellow"]').first().click();
-    await page.waitForTimeout(500);
+    await first;
+    await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 5000 });
+    await settled();
 
     const realNote = page.locator('.sticky-note:not(.uncreated-note)').first();
     const realNoteExists = await realNote.count();
@@ -55,7 +60,6 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     }
 
     await realNote.hover();
-    await page.waitForTimeout(300);
 
     const colorCircle = realNote.locator('.sticky-note-color-circle').first();
     const circleClasses = await colorCircle.getAttribute('class');
@@ -78,9 +82,9 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     // Deselect first via grey app background so the next click is a fresh
     // selection — re-clicking a selected sentence opens the suggested-edit modal.
     await page.locator('#app-container').click({ position: { x: 5, y: 5 } });
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => !document.querySelector('.sentence.selected'), null, { timeout: 3000, polling: 100 });
     await sentence.click();
-    await page.waitForTimeout(500);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 5000 });
 
     const barsBefore = await page.locator('.rainbow-bar').count();
     console.log(`7. Rainbow bars before adding a second annotation: ${barsBefore}`);
@@ -88,11 +92,12 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     console.log('8. Adding a second (green) annotation...');
     const uncreated = page.locator('.sticky-note.uncreated-note').first();
     await uncreated.hover();
-    await page.waitForTimeout(300);
     await uncreated.locator('.sticky-note-color-circle').first().hover();
-    await page.waitForTimeout(300);
+    await uncreated.locator('.sticky-note-palette.visible').waitFor({ timeout: 3000 });
+    const second = createdNote();
     await uncreated.locator('.color-circle[data-color="green"]').first().click();
-    await page.waitForTimeout(500);
+    await second;
+    await page.waitForFunction((n) => document.querySelectorAll('.rainbow-bar').length > n, barsBefore, { timeout: 5000, polling: 100 }).catch(() => {});
 
     const barsAfter = await page.locator('.rainbow-bar').count();
     console.log(`9. Rainbow bars after adding: ${barsAfter}`);

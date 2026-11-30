@@ -78,7 +78,6 @@
   "test-typing-race-on-create.js": 1,
   "test-uncreated-type.js": 2,
   "test-xss-annotation.js": 3,
-  "ui-integration.js": 8,
-  "verify-fixes.js": 10
+  "ui-integration.js": 8
  }
 }
