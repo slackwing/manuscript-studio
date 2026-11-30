@@ -88,8 +88,7 @@ func (h *RoleHandlers) HandleGetPeople(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"members":          members,
 		"order":            order,
 		"manageable_roles": manageable,
@@ -142,9 +141,7 @@ func (h *RoleHandlers) HandleGrantRole(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "Failed to grant role", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(req)
+	writeJSON(w, r, http.StatusCreated, req)
 }
 
 // HandleRevokeRole revokes a role; the last admin is protected (409).

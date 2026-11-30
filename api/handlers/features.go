@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -61,8 +60,7 @@ func (h *FeatureHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(FeaturesOf(r, h.DB, username))
+	writeJSON(w, r, 0, FeaturesOf(r, h.DB, username))
 }
 
 // HandleSet: PUT /api/features/{name} {"on": bool}
@@ -79,8 +77,7 @@ func (h *FeatureHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		On bool `json:"on"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	value := ""
@@ -103,6 +100,5 @@ func (h *FeatureHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(FeaturesOf(r, h.DB, username))
+	writeJSON(w, r, 0, FeaturesOf(r, h.DB, username))
 }

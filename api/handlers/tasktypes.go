@@ -63,8 +63,7 @@ func (h *TaskTypeHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "Failed to list task types", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"task_types": types})
+	writeJSON(w, r, 0, map[string]interface{}{"task_types": types})
 }
 
 // HandleCreate: POST /api/task-types {"names": ["write","muse",…],

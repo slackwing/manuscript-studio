@@ -6,7 +6,6 @@ package handlers
 // plus a manuscript picker (none picked = all).
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
@@ -135,8 +134,7 @@ func (h *BoardHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	for i := range boards {
 		out = append(out, h.boardSummary(r, username, &boards[i]))
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"boards": out})
+	writeJSON(w, r, 0, map[string]interface{}{"boards": out})
 }
 
 type boardPatch struct {
@@ -153,8 +151,7 @@ func (h *BoardHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	var req boardPatch
 	if r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "Invalid body", http.StatusBadRequest)
+		if !decodeJSON(w, r, &req) {
 			return
 		}
 	}
@@ -171,9 +168,7 @@ func (h *BoardHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "Failed to create board", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(b)
+	writeJSON(w, r, http.StatusCreated, b)
 }
 
 // manuscriptsAllowed: every picked manuscript is one the viewer can access.
@@ -224,8 +219,7 @@ func (h *BoardHandlers) HandleGet(w http.ResponseWriter, r *http.Request) {
 	// (Criteria.Prescribe of BoardPick) — the client previews it on the
 	// board's new-note card; POST …/notes applies the same.
 	pick, _ := database.BoardPick(b, rules, rows)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"board": b, "rules": rules, "notes": notes, "manuscripts": manuscripts,
 		"prescription": pick.Prescribe(),
 	})
@@ -242,8 +236,7 @@ func (h *BoardHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req boardPatch
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	// A system board (061) keeps its name and scope; only its sort is the user's.
@@ -268,8 +261,7 @@ func (h *BoardHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "Failed to update board", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(updated)
+	writeJSON(w, r, 0, updated)
 }
 
 // HandleDelete: DELETE /api/boards/{board_id} (soft)
@@ -308,8 +300,7 @@ func (h *BoardHandlers) HandleListRules(w http.ResponseWriter, r *http.Request) 
 		serverError(w, r, "Failed to list rules", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"rules": rules})
+	writeJSON(w, r, 0, map[string]interface{}{"rules": rules})
 }
 
 // HandleCreateRule: POST /api/boards/{board_id}/rules {task_type?, priority?,
@@ -329,8 +320,7 @@ func (h *BoardHandlers) HandleCreateRule(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var rule database.DailyRule
-	if err := json.NewDecoder(r.Body).Decode(&rule); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &rule) {
 		return
 	}
 	if rule.MaxPerDay < -1 || rule.MaxPerDay > 999 {
@@ -419,8 +409,7 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 		Impact   string  `json:"impact"`
 	}
 	if r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "Invalid body", http.StatusBadRequest)
+		if !decodeJSON(w, r, &req) {
 			return
 		}
 	}
@@ -503,7 +492,5 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{"note_id": note.NoteID, "prescription": p, "shown": shown})
+	writeJSON(w, r, http.StatusCreated, map[string]interface{}{"note_id": note.NoteID, "prescription": p, "shown": shown})
 }

@@ -237,8 +237,7 @@ func (h *NoteHandlers) HandleGetNotesBySentence(w http.ResponseWriter, r *http.R
 	}
 	h.fillManuscriptNames(ctx, notes)
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"notes": notes,
 	})
 }
@@ -266,8 +265,7 @@ func (h *NoteHandlers) HandleGetNoteByID(w http.ResponseWriter, r *http.Request)
 		note.Tags = tags
 	}
 	h.fillManuscriptName(ctx, note)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(note)
+	writeJSON(w, r, 0, note)
 }
 
 // fillManuscriptName resolves a linked note's manuscript label from config (the
@@ -299,8 +297,7 @@ func (h *NoteHandlers) HandleLinkNoteManuscript(w http.ResponseWriter, r *http.R
 	var req struct {
 		ManuscriptID int `json:"manuscript_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -326,8 +323,7 @@ func (h *NoteHandlers) HandleLinkNoteManuscript(w http.ResponseWriter, r *http.R
 
 	note.ManuscriptID = manuscriptID
 	h.fillManuscriptName(ctx, note)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"manuscript_id":   req.ManuscriptID,
 		"manuscript_name": note.ManuscriptName,
 	})
@@ -337,8 +333,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 
 	var req CreateNoteRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	if req.Color == "" {
@@ -398,9 +393,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 			resp["manuscript_id"] = *note.ManuscriptID
 			resp["manuscript_name"] = manuscriptDisplayName(ctx, h.DB, h.Config, *note.ManuscriptID)
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		json.NewEncoder(w).Encode(resp)
+		writeJSON(w, r, http.StatusCreated, resp)
 		return
 	}
 
@@ -430,9 +423,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 			resp["manuscript_id"] = *note.ManuscriptID
 			resp["manuscript_name"] = manuscriptDisplayName(ctx, h.DB, h.Config, *note.ManuscriptID)
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		json.NewEncoder(w).Encode(resp)
+		writeJSON(w, r, http.StatusCreated, resp)
 		return
 	}
 
@@ -470,9 +461,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, http.StatusCreated, map[string]interface{}{
 		"note_id": note.NoteID,
 		"version": version.Version,
 	})
@@ -500,8 +489,7 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var req UpdateNoteRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -566,8 +554,7 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(existing)
+	writeJSON(w, r, 0, existing)
 }
 
 func (h *NoteHandlers) HandleReorderNote(w http.ResponseWriter, r *http.Request) {
@@ -590,8 +577,7 @@ func (h *NoteHandlers) HandleReorderNote(w http.ResponseWriter, r *http.Request)
 	}
 
 	var req ReorderNoteRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -600,8 +586,7 @@ func (h *NoteHandlers) HandleReorderNote(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"message": "Note reordered successfully"})
+	writeJSON(w, r, 0, map[string]string{"message": "Note reordered successfully"})
 }
 
 func (h *NoteHandlers) HandleDeleteNote(w http.ResponseWriter, r *http.Request) {
@@ -816,8 +801,7 @@ func (h *NoteHandlers) HandleGetNotePlacements(w http.ResponseWriter, r *http.Re
 		}
 		p.Sentences[i].ManuscriptName = names[id]
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(p)
+	writeJSON(w, r, 0, p)
 }
 
 // HandleAttachSentence: PUT /api/notes/{note_id}/sentences/{sentence_id} —
@@ -854,8 +838,7 @@ func (h *NoteHandlers) HandleAttachSentence(w http.ResponseWriter, r *http.Reque
 		serverError(w, r, "Failed to load placements", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(p)
+	writeJSON(w, r, 0, p)
 }
 
 // HandleDetachSentence: DELETE /api/notes/{note_id}/sentences/{sentence_id}
@@ -891,8 +874,7 @@ func (h *NoteHandlers) HandleDetachSentence(w http.ResponseWriter, r *http.Reque
 		serverError(w, r, "Failed to load placements", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(p)
+	writeJSON(w, r, 0, p)
 }
 
 // HandleTagCounts: GET /api/tag-counts — the user's tags ranked by how many
@@ -908,8 +890,7 @@ func (h *NoteHandlers) HandleTagCounts(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "Failed to list tag counts", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"tags": counts})
+	writeJSON(w, r, 0, map[string]interface{}{"tags": counts})
 }
 
 func (h *NoteHandlers) HandleGetTagsForNote(w http.ResponseWriter, r *http.Request) {
@@ -936,8 +917,7 @@ func (h *NoteHandlers) HandleGetTagsForNote(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"tags": tags})
+	writeJSON(w, r, 0, map[string]interface{}{"tags": tags})
 }
 
 type AddTagRequest struct {
@@ -961,8 +941,7 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 	}
 
 	var req AddTagRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	if req.TagName == "" {
@@ -990,9 +969,7 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 		serverError(w, r, "Failed to load tags after add", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{"tags": tags})
+	writeJSON(w, r, http.StatusCreated, map[string]interface{}{"tags": tags})
 }
 
 func (h *NoteHandlers) HandleRemoveTagFromNote(w http.ResponseWriter, r *http.Request) {

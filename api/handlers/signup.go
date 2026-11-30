@@ -39,8 +39,7 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 		Email      string `json:"email"`
 		InviteCode string `json:"invite_code"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	// Invite codes are guessable only by trying: a client address gets a few
@@ -109,9 +108,7 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 		Secure:   h.IsProduction,
 		SameSite: http.SameSiteStrictMode,
 	})
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{
+	writeJSON(w, r, http.StatusCreated, map[string]string{
 		"username":   req.Username,
 		"csrf_token": session.CSRFToken,
 	})
@@ -133,9 +130,7 @@ func (h *SignupHandlers) HandleMintInvite(w http.ResponseWriter, r *http.Request
 		serverError(w, r, "Failed to mint invite", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{
+	writeJSON(w, r, http.StatusCreated, map[string]string{
 		"code":       code,
 		"expires_at": expires.Format(time.RFC3339),
 	})
@@ -162,6 +157,5 @@ func (h *SignupHandlers) HandleSearchUsers(w http.ResponseWriter, r *http.Reques
 	if users == nil {
 		users = []string{}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string][]string{"users": users})
+	writeJSON(w, r, 0, map[string][]string{"users": users})
 }

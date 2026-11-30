@@ -82,8 +82,7 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 		ManuscriptID      int    `json:"manuscript_id"`
 		ScratchpadID      int    `json:"scratchpad_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	// A sketch is homed only in the caller's own pad; another user's pad
@@ -140,9 +139,7 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 	if req.Mode == "new" || req.Mode == "" {
 		h.inheritScratchpadManuscript(r, session.Username, req.ScratchpadID, ctxOut)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(ctxOut)
+	writeJSON(w, r, http.StatusCreated, ctxOut)
 }
 
 // inheritScratchpadManuscript links a just-created sketch to its scratchpad's
@@ -183,8 +180,7 @@ func (h *VariationHandlers) HandleListVariations(w http.ResponseWriter, r *http.
 			rows[i].LinkedManuscriptName = h.manuscriptDisplayName(r, rows[i].LinkedManuscriptID)
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"variations": rows})
+	writeJSON(w, r, 0, map[string]interface{}{"variations": rows})
 }
 
 // HandleListDeletedVariations: GET /api/variations/deleted?q= — soft-deleted
@@ -199,8 +195,7 @@ func (h *VariationHandlers) HandleListDeletedVariations(w http.ResponseWriter, r
 		serverError(w, r, "Failed to list deleted variations", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"variations": rows})
+	writeJSON(w, r, 0, map[string]interface{}{"variations": rows})
 }
 
 // HandleDeleteVariation: DELETE /api/variations/{id} — soft-delete (sets deleted_at).
@@ -259,8 +254,7 @@ func (h *VariationHandlers) writeVariationContext(w http.ResponseWriter, r *http
 	if out.Sketch.LinkedManuscriptID != 0 {
 		out.Sketch.LinkedManuscriptName = h.manuscriptDisplayName(r, out.Sketch.LinkedManuscriptID)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	writeJSON(w, r, 0, out)
 }
 
 // HandleGetVariation: GET /api/variations/{id} — the widget payload (variation + group
@@ -293,8 +287,7 @@ func (h *VariationHandlers) HandleGetVariationHome(w http.ResponseWriter, r *htt
 		writeVariationError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]int{"scratchpad_id": spID})
+	writeJSON(w, r, 0, map[string]int{"scratchpad_id": spID})
 }
 
 // HandleUpdateVariation: PUT /api/variations/{id} {text} — autosave. 409 while frozen.
@@ -310,8 +303,7 @@ func (h *VariationHandlers) HandleUpdateVariation(w http.ResponseWriter, r *http
 	var req struct {
 		Text string `json:"text"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	if err := h.DB.UpdateVariationText(r.Context(), session.Username, id, req.Text); err != nil {
@@ -336,8 +328,7 @@ func (h *VariationHandlers) HandleSetVariationState(w http.ResponseWriter, r *ht
 	var req struct {
 		State string `json:"state"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	if req.State != "draft" && req.State != "frozen" && req.State != "superseded" {
@@ -376,8 +367,7 @@ func (h *VariationHandlers) HandleLinkSketch(w http.ResponseWriter, r *http.Requ
 	var req struct {
 		ManuscriptID int `json:"manuscript_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	name := ""
@@ -391,8 +381,7 @@ func (h *VariationHandlers) HandleLinkSketch(w http.ResponseWriter, r *http.Requ
 		writeVariationError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"manuscript_id": req.ManuscriptID, "manuscript_name": name})
+	writeJSON(w, r, 0, map[string]interface{}{"manuscript_id": req.ManuscriptID, "manuscript_name": name})
 }
 
 // HandlePlacePlan: POST /api/sketches/{sketch_id}/place-plan
@@ -527,8 +516,7 @@ func (h *VariationHandlers) HandlePlacePlan(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	respond := func(status string, plan []sentence.PlaceEdit) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{"status": status, "plan": plan})
+		writeJSON(w, r, 0, map[string]interface{}{"status": status, "plan": plan})
 	}
 	if openIdx < 0 || endIdx < 0 {
 		respond("unsupported-layout", nil)
@@ -577,8 +565,7 @@ func (h *VariationHandlers) HandleSketchHome(w http.ResponseWriter, r *http.Requ
 		writeVariationError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]int{"scratchpad_id": spid, "ordinal": ordinal})
+	writeJSON(w, r, 0, map[string]int{"scratchpad_id": spid, "ordinal": ordinal})
 }
 
 // HandleCanonizeVariation: POST /api/variations/{id}/canonize {manuscript_id}.
@@ -607,8 +594,7 @@ func (h *VariationHandlers) HandleCanonizeVariation(w http.ResponseWriter, r *ht
 		writeVariationError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	writeJSON(w, r, 0, out)
 }
 
 func (h *VariationHandlers) manuscriptDisplayName(r *http.Request, manuscriptID int) string {

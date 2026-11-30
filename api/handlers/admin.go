@@ -145,9 +145,7 @@ func (h *AdminHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"status":"ignored","reason":"no tracked manuscript modified on tracked branch"}`))
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusAccepted)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, http.StatusAccepted, map[string]interface{}{
 		"status":     "accepted",
 		"started_at": time.Now().UTC(),
 		"migrations": started,
@@ -161,8 +159,7 @@ func (h *AdminHandlers) HandleSync(w http.ResponseWriter, r *http.Request) {
 		ManuscriptName string `json:"manuscript_name"`
 		CommitHash     string `json:"commit_hash,omitempty"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -204,8 +201,7 @@ func (h *AdminHandlers) HandleStatus(w http.ResponseWriter, r *http.Request) {
 		overall = "in_progress"
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"status":                 overall,
 		"migrations_in_progress": len(active),
 		"active":                 active,
@@ -220,8 +216,7 @@ func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request)
 		Password string `json:"password"`
 		Role     string `json:"role,omitempty"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	if req.Username == "" || req.Password == "" {
@@ -253,9 +248,7 @@ func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{
+	writeJSON(w, r, http.StatusCreated, map[string]string{
 		"username": req.Username,
 		"role":     req.Role,
 	})
@@ -273,8 +266,7 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 		ManuscriptName string   `json:"manuscript_name"`
 		Roles          []string `json:"roles"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	if req.Username == "" || req.ManuscriptName == "" {
@@ -307,9 +299,7 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, http.StatusCreated, map[string]interface{}{
 		"username":        req.Username,
 		"manuscript_name": req.ManuscriptName,
 		"roles":           req.Roles,
@@ -380,9 +370,7 @@ func (h *AdminHandlers) startMigration(ctx context.Context, w http.ResponseWrite
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusAccepted)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSONCtx(ctx, w, http.StatusAccepted, map[string]interface{}{
 		"status":       "accepted",
 		"migration_id": migrationID,
 		"started_at":   time.Now().UTC(),
@@ -547,8 +535,7 @@ func (h *AdminHandlers) HandleWordcountCompute(w http.ResponseWriter, r *http.Re
 		serverError(w, r, "Wordcount compute failed: "+err.Error(), err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(struct {
+	writeJSON(w, r, 0, struct {
 		Rows []database.WordcountRow `json:"rows"`
 	}{rows})
 }

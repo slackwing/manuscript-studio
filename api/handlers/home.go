@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 	"sort"
@@ -226,8 +225,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"manuscripts": manuscripts,
 		"scratchpads": scratchpads,
 		"boards":      boards,
@@ -311,8 +309,7 @@ func (h *HomeHandlers) HandleDailyTasks(w http.ResponseWriter, r *http.Request) 
 		}
 		notes = append(notes, hn)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"date":            seed,
 		"manuscript_name": name,
 		"notes":           notes,
@@ -383,8 +380,7 @@ func (h *HomeHandlers) HandleRecentNotes(w http.ResponseWriter, r *http.Request)
 		}
 		notes = append(notes, hn)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"notes": notes})
+	writeJSON(w, r, 0, map[string]interface{}{"notes": notes})
 }
 
 // HandleDailyPoints: GET /api/points-daily (session) and GET
@@ -414,8 +410,7 @@ func (h *HomeHandlers) HandleDailyPoints(w http.ResponseWriter, r *http.Request)
 		serverError(w, r, "Failed to list daily points", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"today": time.Now().In(loc).Format("2006-01-02"),
 		"days":  days,
 	})

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
@@ -62,8 +61,7 @@ func (h *MigrationHandlers) HandleGetLatestMigration(w http.ResponseWriter, r *h
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(struct {
+	writeJSON(w, r, 0, struct {
 		*models.Migration
 		WordCount int `json:"word_count"`
 	}{migration, wordCount})
@@ -140,8 +138,7 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 	}
 	settings := sentence.ExtractSettings(ids, textByID)
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"commit_hash": migration.CommitHash,
 		"sentences":   sentenceInfos,
 		"notes":       notes,
@@ -235,8 +232,7 @@ func (h *MigrationHandlers) HandleGetSentenceHistory(w http.ResponseWriter, r *h
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"sentences": out,
 	})
 }
@@ -269,8 +265,7 @@ func (h *MigrationHandlers) HandleGetOutline(w http.ResponseWriter, r *http.Requ
 
 	outline := sentence.BuildOutline(ids, textByID)
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(outline)
+	writeJSON(w, r, 0, outline)
 }
 
 // HandleGetWordcountHistory returns a manuscript's daily wordcount rows —
@@ -303,8 +298,7 @@ func (h *MigrationHandlers) HandleGetWordcountHistory(w http.ResponseWriter, r *
 	if err != nil {
 		log.Printf("wordcount-history: accepted new words for %d: %v", manuscriptID, err) // a stat, not fatal
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(struct {
+	writeJSON(w, r, 0, struct {
 		Enabled  bool                    `json:"enabled"`
 		Rows     []database.WordcountRow `json:"rows"`
 		Birthday *string                 `json:"birthday"`
@@ -345,8 +339,7 @@ func (h *MigrationHandlers) HandleGetManuscriptMeta(w http.ResponseWriter, r *ht
 		http.Error(w, "Not found", http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(m)
+	writeJSON(w, r, 0, m)
 }
 
 // HandleUpdateManuscriptMeta partially updates stats-pane metadata:
@@ -363,8 +356,7 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 		WordGoal    *int    `json:"word_goal"`
 		DisplayName *string `json:"display_name"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "Invalid JSON body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	if body.Birthday == nil && body.WordGoal == nil && body.DisplayName == nil {
@@ -401,8 +393,7 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 		http.Error(w, "Not found", http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(struct {
+	writeJSON(w, r, 0, struct {
 		Birthday *string `json:"birthday"`
 		WordGoal int     `json:"word_goal"`
 	}{dateString(m.Birthday), m.WordGoal})

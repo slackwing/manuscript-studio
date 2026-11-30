@@ -67,8 +67,7 @@ func (h *NoteActionHandlers) HandleList(w http.ResponseWriter, r *http.Request) 
 		serverError(w, r, "Failed to list note actions", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"actions": actions})
+	writeJSON(w, r, 0, map[string]interface{}{"actions": actions})
 }
 
 // HandleGetNote: GET /api/notes/{note_id} — one note in the home-card
@@ -104,8 +103,7 @@ func (h *NoteActionHandlers) HandleGetNote(w http.ResponseWriter, r *http.Reques
 	} else {
 		context = joinContext(n.Context, n.ScratchpadTitle)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"note_id": n.NoteID, "color": n.Color, "body": body, "default_body": n.DefaultBody,
 		"priority": n.Priority, "task_type": n.TaskType, "impact": n.Impact,
 		"blocked": n.Blocked, "updated_at": n.UpdatedAt, "tags": n.Tags,

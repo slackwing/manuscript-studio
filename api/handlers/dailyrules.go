@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
@@ -54,8 +53,7 @@ func (h *DailyRuleHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "Failed to list rules", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"rules": rules})
+	writeJSON(w, r, 0, map[string]interface{}{"rules": rules})
 }
 
 // HandleCreate: POST /api/daily-rules {task_type?, priority?, impact?,
@@ -67,8 +65,7 @@ func (h *DailyRuleHandlers) HandleCreate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var rule database.DailyRule
-	if err := json.NewDecoder(r.Body).Decode(&rule); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &rule) {
 		return
 	}
 	if rule.MaxPerDay < -1 || rule.MaxPerDay > 16 {

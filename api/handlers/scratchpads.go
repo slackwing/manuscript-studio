@@ -79,8 +79,7 @@ func (h *ScratchpadHandlers) HandleList(w http.ResponseWriter, r *http.Request) 
 	if pads == nil {
 		pads = []models.Scratchpad{}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"scratchpads": pads})
+	writeJSON(w, r, 0, map[string]interface{}{"scratchpads": pads})
 }
 
 func (h *ScratchpadHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
@@ -97,9 +96,7 @@ func (h *ScratchpadHandlers) HandleCreate(w http.ResponseWriter, r *http.Request
 		serverError(w, r, "Failed to create scratchpad", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(s)
+	writeJSON(w, r, http.StatusCreated, s)
 }
 
 func (h *ScratchpadHandlers) HandleGet(w http.ResponseWriter, r *http.Request) {
@@ -112,8 +109,7 @@ func (h *ScratchpadHandlers) HandleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.fillLinkedManuscriptName(r, s)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"scratchpad": s})
+	writeJSON(w, r, 0, map[string]interface{}{"scratchpad": s})
 }
 
 // fillLinkedManuscriptName resolves the pad's linked-manuscript label from
@@ -141,8 +137,7 @@ func (h *ScratchpadHandlers) HandleLinkScratchpad(w http.ResponseWriter, r *http
 	var req struct {
 		ManuscriptID int `json:"manuscript_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -164,8 +159,7 @@ func (h *ScratchpadHandlers) HandleLinkScratchpad(w http.ResponseWriter, r *http
 	if manuscriptID != nil {
 		name = manuscriptDisplayName(r.Context(), h.DB, h.Config, *manuscriptID)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"linked_manuscript_id":   req.ManuscriptID,
 		"linked_manuscript_name": name,
 	})
@@ -291,9 +285,7 @@ func (h *ScratchpadHandlers) HandleUploadImage(w http.ResponseWriter, r *http.Re
 		serverError(w, r, "Failed to store image", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{"image_id": imageID})
+	writeJSON(w, r, http.StatusCreated, map[string]string{"image_id": imageID})
 }
 
 // HandleGetImage serves image bytes to their owner. Immutable content →

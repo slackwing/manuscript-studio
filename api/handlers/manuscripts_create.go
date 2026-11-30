@@ -5,7 +5,6 @@ package handlers
 // mode arrives with Phase 4 (repo picker + git_repo_access grants).
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -64,8 +63,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		Birthday    *string `json:"birthday"`
 		WordGoal    *int    `json:"word_goal"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	body.DisplayName = strings.TrimSpace(body.DisplayName)
@@ -159,9 +157,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		log.Printf("create manuscript %q: bootstrap enqueue: %v", name, err)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, http.StatusCreated, map[string]interface{}{
 		"manuscript":   row,
 		"migration_id": migrationID,
 		"commit_sha":   seedSHA,

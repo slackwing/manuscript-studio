@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 	"regexp"
@@ -51,8 +50,7 @@ func (h *MarkerHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("markers: display pref: %v", err)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"markers": markers, "display": display == "on",
 	})
 }
@@ -67,8 +65,7 @@ func (h *MarkerHandlers) HandleSetDisplay(w http.ResponseWriter, r *http.Request
 	var body struct {
 		On bool `json:"on"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "Bad body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	val := "" // unset = off (the default)
@@ -101,8 +98,7 @@ func (h *MarkerHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 		Symbol    *string `json:"symbol"`
 		Attention *int    `json:"attention"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "Bad body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	if body.Symbol != nil && !markerSymbols[*body.Symbol] {

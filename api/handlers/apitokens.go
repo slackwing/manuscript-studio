@@ -8,7 +8,6 @@ package handlers
 //	DELETE /api/admin/api-tokens/{token_id} (revoke)
 
 import (
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -35,8 +34,7 @@ func (h *AdminHandlers) HandleCreateAPIToken(w http.ResponseWriter, r *http.Requ
 		Scopes    []string   `json:"scopes"`
 		ExpiresAt *time.Time `json:"expires_at"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -73,9 +71,7 @@ func (h *AdminHandlers) HandleCreateAPIToken(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	log.Printf("api-tokens: minted %s (%q, %v) for %s", t.Prefix, t.Name, t.Scopes, t.Username)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(mintedAPIToken{APIToken: *t, Token: token})
+	writeJSON(w, r, http.StatusCreated, mintedAPIToken{APIToken: *t, Token: token})
 }
 
 // HandleListAPITokens lists tokens (a user's, with ?username=), without
@@ -86,8 +82,7 @@ func (h *AdminHandlers) HandleListAPITokens(w http.ResponseWriter, r *http.Reque
 		serverError(w, r, "Failed to list tokens", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"tokens": tokens})
+	writeJSON(w, r, 0, map[string]interface{}{"tokens": tokens})
 }
 
 // HandleRevokeAPIToken stops a token working (the row stays, for the audit).

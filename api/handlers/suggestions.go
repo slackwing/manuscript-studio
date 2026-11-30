@@ -96,8 +96,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"suggestions": suggestions,
 		"viewer":      session.Username,
 		"can_review":  canReview,
@@ -208,8 +207,7 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 		serverError(w, r, "Failed to accept", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]int{"accepted": n})
+	writeJSON(w, r, 0, map[string]int{"accepted": n})
 }
 
 // HandlePutSuggestion upserts a suggestion. Text identical to the original
@@ -236,8 +234,7 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 	}
 
 	var req upsertSuggestionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -282,8 +279,7 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 	}
 	h.refreshNoteDefaults(ctx, target)
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(saved)
+	writeJSON(w, r, 0, saved)
 }
 
 // HandleDeleteSuggestion is idempotent: missing rows return 204 just the same.
@@ -387,9 +383,7 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 		return "", false, false
 	}
 	if to == "" {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusConflict)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		writeJSONCtx(ctx, w, http.StatusConflict, map[string]interface{}{
 			"error":       "stale",
 			"latest_id":   latest.MigrationID,
 			"sentence_id": sentenceID,
@@ -440,8 +434,7 @@ func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *htt
 		http.Error(w, "No current counterpart", http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"sentence_id": to})
+	writeJSON(w, r, 0, map[string]string{"sentence_id": to})
 }
 
 type pushSuggestionsResponse struct {
@@ -516,8 +509,7 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 
 	// Local mode has no PR branches: the button is always plain "Commit".
 	if manuscript.Storage == models.StorageLocal {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		writeJSON(w, r, 0, map[string]interface{}{
 			"storage":       models.StorageLocal,
 			"branch":        manuscript.Branch(),
 			"branch_exists": true,
@@ -532,8 +524,7 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 	// rather than a 500: push-state is advisory.
 	if err := gitRepo.Clone(ctx); err != nil {
 		log.Printf("suggestions: push-state clone %s: %v", manuscript.Name, err)
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		writeJSON(w, r, 0, map[string]interface{}{
 			"storage":       models.StorageGitHub,
 			"branch":        branch,
 			"branch_exists": false,
@@ -547,8 +538,7 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, r, 0, map[string]interface{}{
 		"storage":       models.StorageGitHub,
 		"branch":        branch,
 		"branch_exists": exists,
@@ -624,9 +614,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		return
 	}
 	if latest.MigrationID != migrationID {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusConflict)
-		json.NewEncoder(w).Encode(map[string]string{
+		writeJSON(w, r, http.StatusConflict, map[string]string{
 			"error":        "stale",
 			"latest_id":    strconv.Itoa(latest.MigrationID),
 			"requested_id": strconv.Itoa(migrationID),
@@ -796,8 +784,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 
 	stampPushedSuggestions(ctx, h.DB, results, session.Username, commitSHA)
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(pushSuggestionsResponse{
+	writeJSON(w, r, 0, pushSuggestionsResponse{
 		Branch:     branch,
 		CompareURL: h.compareURLFor(manuscript, branch),
 		CommitSHA:  commitSHA,
@@ -829,9 +816,7 @@ func (h *SuggestionHandlers) commitLocalSuggestions(
 	// branch head so a second commit can't base on a superseded state.
 	if head != latest.CommitHash {
 		unlock()
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusConflict)
-		json.NewEncoder(w).Encode(map[string]string{
+		writeJSONCtx(ctx, w, http.StatusConflict, map[string]string{
 			"error": "stale",
 			"hint":  "a commit is still migrating — please refresh",
 		})
@@ -858,8 +843,7 @@ func (h *SuggestionHandlers) commitLocalSuggestions(
 		log.Printf("suggestions: local commit %s migrated=false: %v", manuscript.Name, err)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(pushSuggestionsResponse{
+	writeJSONCtx(ctx, w, 0, pushSuggestionsResponse{
 		Branch:      manuscript.Branch(),
 		CommitSHA:   commitSHA,
 		Applied:     applied,
@@ -944,6 +928,5 @@ func (h *SuggestionHandlers) HandleSuggestionHistory(w http.ResponseWriter, r *h
 	for i := range events {
 		events[i].ManuscriptName = names[events[i].ManuscriptID]
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"events": events})
+	writeJSON(w, r, 0, map[string]interface{}{"events": events})
 }
