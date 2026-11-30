@@ -321,7 +321,7 @@ const WriteSysManuscriptModal = {
 
 if (typeof window !== 'undefined') {
   window.WriteSysManuscriptModal = WriteSysManuscriptModal;
-  // Book page: the ⚙ beside the title ("The Rainfall ⚙") opens settings
+  // Book page: the ⚙ beside the title ("The Argument ⚙") opens settings
   // for the loaded manuscript (MANUSCRIPT_LIFECYCLE_PLAN §4).
   const wireGear = () => {
     const gear = document.getElementById('mc-settings');

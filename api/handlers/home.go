@@ -47,7 +47,7 @@ type homeScratchpad struct {
 }
 
 // A note card for the landing grid (NOTES_PLAN.md Phase 3): the note itself plus
-// a short human context ("The Rainfall", a scratchpad title, or "").
+// a short human context ("The Argument", a scratchpad title, or "").
 type homeNote struct {
 	NoteID       int       `json:"note_id"`
 	Color        string    `json:"color"`
@@ -78,7 +78,7 @@ type homeNote struct {
 }
 
 // joinContext renders a note's context label from its manuscript and scratchpad,
-// showing both when present ("The Rainfall · Journals: 202607"), or whichever
+// showing both when present ("The Argument · Journals: 202607"), or whichever
 // one exists, or "".
 func joinContext(manuscript, scratchpad string) string {
 	switch {
@@ -195,7 +195,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 				hn.Body = *n.Body
 			}
 			// Context can carry BOTH a manuscript and a scratchpad — e.g. a note
-			// on a manuscript-linked scratchpad shows "The Rainfall · Journals".
+			// on a manuscript-linked scratchpad shows "The Argument · Journals".
 			// Prefer the manuscript's config name (single source of truth); fall
 			// back to the DB-derived label the query produced.
 			manuscript := n.Context

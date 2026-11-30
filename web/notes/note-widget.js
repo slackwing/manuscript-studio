@@ -312,7 +312,7 @@
   }
 
   // The manuscript-link chip — always the LAST chip, marked with the link glyph.
-  //   linked   → [🔗 The Rainfall ×]   (× unlinks)
+  //   linked   → [🔗 The Argument ×]   (× unlinks)
   //   unlinked → [🔗]                  (click opens the manuscript picker)
   // Present in every view (it's built here), so linking a note to a manuscript
   // works identically everywhere. Omitted only if the location doesn't wire the

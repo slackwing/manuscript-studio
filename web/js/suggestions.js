@@ -9,13 +9,13 @@
  * lone-prose edit is word-diffed against the committed prose via
  * renderDiffHTML (defined in this file, called from the renderer). The diff
  * runs on RAW straight-quote text; smartquotes runs on the assembled HTML
- * afterwards (AGENTS.md N9 — don't reorder).
+ * afterwards (CLAUDE.md N9 — don't reorder).
  *
  * Loaded in parallel with the manuscript; endpoint failure is non-fatal.
  */
 
 // Desktop↔mobile breakpoint — must match book.css:3056
-// `@media (max-width: 1239px)`. DERIVED, not arbitrary (AGENTS.md N13):
+// `@media (max-width: 1239px)`. DERIVED, not arbitrary (CLAUDE.md N13):
 // 2×(band 300 + gap 32) + page 576 = 1240 is the narrowest viewport where
 // the page and both gutter bands fit side by side.
 const SUGGESTIONS_MOBILE_MEDIA = '(max-width: 1239px)';

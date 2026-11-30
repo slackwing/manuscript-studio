@@ -9,7 +9,7 @@
          owned by the user that can optionally be placed in a context. This
          changeset is a PURE RENAME of the annotation tables/columns/indexes/
          constraints in place — every live row survives (prod has real notes on
-         The Rainfall). No column is dropped and no data is transformed here;
+         The Argument). No column is dropped and no data is transformed here;
          phase 1b (019) adds the nullable manuscript_id/scratchpad_id context
          columns and relaxes sentence_id.
 

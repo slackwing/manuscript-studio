@@ -10,4 +10,4 @@ smartquotes.min.js
   sha256: 424aab646b64fd6c6615403762beb804009b4a9a5dfd530d68952a1230a5cc20
   vendored: 2026-11-30
 
-DO NOT EDIT — bump the version in scripts/vendor-cdn.sh and re-run (AGENTS.md N8).
+DO NOT EDIT — bump the version in scripts/vendor-cdn.sh and re-run (CLAUDE.md H4).

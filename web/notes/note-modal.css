@@ -1,7 +1,7 @@
 /* The note modal (notes/note-modal.js, 2026-11-25): grey page, the note
    centred, its placements tiled under it in a forming square.
 
-   RULE (AGENTS.md N15): nothing here restyles a component. The sticky note
+   RULE (CLAUDE.md N15): nothing here restyles a component. The sticky note
    is the shared widget in its own slot (.sticky-note-grid → the standard
    fixed width, from note-widget.css), growing vertically with its text;
    the placement tiles are the landing's own

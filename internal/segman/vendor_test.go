@@ -12,7 +12,7 @@ import (
 // These tests guard against segman-vendor drift — the misstep where segman
 // gets a new tag but the vendored copy here is never refreshed, so the app
 // silently keeps shipping an old segmenter. See TEX_COMMANDS_PLAN.md / the
-// vendor discipline in AGENTS.md N8.
+// vendor discipline in CLAUDE.md H4 (docs/CONTRIBUTING.md "Vendored code").
 //
 // Two distinct checks:
 //

@@ -27,6 +27,6 @@ declare -A FILES=(
     echo "  vendored: $(date +%F)"
     echo
   done
-  echo "DO NOT EDIT — bump the version in scripts/vendor-cdn.sh and re-run (AGENTS.md N8)."
+  echo "DO NOT EDIT — bump the version in scripts/vendor-cdn.sh and re-run (CLAUDE.md H4)."
 } > "$DEST/CDN_UPSTREAM"
 echo "vendored into $DEST (see $DEST/CDN_UPSTREAM)"

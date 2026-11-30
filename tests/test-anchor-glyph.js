@@ -28,8 +28,8 @@ const anon = cmd.structuralForm('&anchor{Waypoint}');
 check('slugless anchor is glyph', anon && anon.glyph === true && anon.label === 'Waypoint');
 
 // Non-anchor block commands are NOT glyphs (title/part/chapter show text).
-const title = cmd.structuralForm('&title{The Rainfall}');
-check('title is not glyph', title && !title.glyph && title.visible === 'The Rainfall');
+const title = cmd.structuralForm('&title{The Argument}');
+check('title is not glyph', title && !title.glyph && title.visible === 'The Argument');
 const chapter = cmd.structuralForm('&chapter#c1{1.}{Smoke}');
 check('chapter is not glyph', chapter && !chapter.glyph && chapter.visible === '1.');
 

@@ -376,7 +376,7 @@ const WriteSysHome = {
     } else if (view === 'daily') {
       const daily = this.daily || { notes: [] };
       noteList = daily.notes || [];
-      // "Daily tasks for August 8, 2026 — The Rainfall"
+      // "Daily tasks for August 8, 2026 — The Argument"
       const dateStr = daily.date
         ? new Date(daily.date + 'T00:00:00Z').toLocaleDateString('en-US',
             { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })

@@ -14,7 +14,7 @@ func TestParseCommand(t *testing.T) {
 		slug string
 		args []string
 	}{
-		{"&title{The Rainfall}", true, CmdTitle, "", []string{"The Rainfall"}},
+		{"&title{The Argument}", true, CmdTitle, "", []string{"The Argument"}},
 		{"&part#p1{I.}{The Gathering}", true, CmdPart, "p1", []string{"I.", "The Gathering"}},
 		{"&chapter#p1c1{1.}{Smoke on the ridge}", true, CmdChapter, "p1c1", []string{"1.", "Smoke on the ridge"}},
 		{"&chapter{1.}{Smoke}", true, CmdChapter, "", []string{"1.", "Smoke"}}, // no slug
@@ -60,7 +60,7 @@ func TestParseCommand(t *testing.T) {
 
 func TestIsBlockCommandText(t *testing.T) {
 	block := []string{
-		"&title{The Rainfall}",
+		"&title{The Argument}",
 		"&part#p1{I.}{The Gathering}",
 		"&chapter#p1c1{1.}{Smoke}",
 		"&anchor#origin{here}",
@@ -102,7 +102,7 @@ func TestValidSlug(t *testing.T) {
 
 func TestValidateSentenceText_Commands(t *testing.T) {
 	valid := []string{
-		"&title{The Rainfall}",
+		"&title{The Argument}",
 		"&part#p1{I.}{The Gathering}",
 		"&chapter#p1c1{1.}{Smoke on the ridge}",
 		"&chapter{1.}{Smoke}", // no slug ok
@@ -142,7 +142,7 @@ func TestValidateSentenceText_Commands(t *testing.T) {
 // a legacy Markdown header must tokenize, validate, reconstruct byte-exactly,
 // and re-tokenize identically.
 func TestCommandRoundTrip(t *testing.T) {
-	src := "&title{The Rainfall}\n\n" +
+	src := "&title{The Argument}\n\n" +
 		"&part#p1{I.}{The Gathering}\n\n" +
 		"&chapter#p1c1{1.}{Smoke on the ridge}\n\n" +
 		"The fire began at dawn. It spread across the ridge.\n\n" +
@@ -172,7 +172,7 @@ func TestCommandRoundTrip(t *testing.T) {
 func TestExtractStaticSlugs(t *testing.T) {
 	ids := []string{"s0", "s1", "s2", "s3", "s4", "s5"}
 	textByID := map[string]string{
-		"s0": "&title{The Rainfall}",                // no slug -> skipped
+		"s0": "&title{The Argument}",                // no slug -> skipped
 		"s1": "&part#p1{I.}{The Gathering}",         // static slug p1
 		"s2": "&chapter#p1c1{1.}{Smoke}",            // static slug p1c1
 		"s3": "The fire began. &anchor#x{} spread.", // inline -> not a block sentence -> skipped
@@ -372,7 +372,7 @@ func TestParseCommand_Unknown(t *testing.T) {
 	if !ok || !cmd.Unknown {
 		t.Fatalf("ParseCommand(&marker{...}) = %+v, %v; want ok with Unknown=true", cmd, ok)
 	}
-	known, ok := ParseCommand("&title{The Rainfall}")
+	known, ok := ParseCommand("&title{The Argument}")
 	if !ok || known.Unknown {
 		t.Fatalf("ParseCommand(&title{...}) = %+v, %v; want ok with Unknown=false", known, ok)
 	}

@@ -247,9 +247,9 @@ console.log('=== C13 findInline-kinds-and-offsets ===');
 // ---- C14: structuralForm all kinds ------------------------------------
 console.log('=== C14 structuralForm-all-kinds ===');
 {
-  const title = cmd.structuralForm('&title{The Rainfall}');
+  const title = cmd.structuralForm('&title{The Argument}');
   check('title → h1 cmd-title, visible name', !!title && title.tag === 'h1'
-    && title.cls === 'cmd-title' && title.visible === 'The Rainfall' && title.description === '');
+    && title.cls === 'cmd-title' && title.visible === 'The Argument' && title.description === '');
   const part = cmd.structuralForm('&part#p1{I.}{The Gathering}');
   check('part → h2 + description', !!part && part.tag === 'h2'
     && part.cls === 'cmd-part' && part.visible === 'I.' && part.description === 'The Gathering');

@@ -11,7 +11,7 @@ func TestCountProseWords(t *testing.T) {
 		{"plain prose", "The fire began at dawn.", 5},
 		{"leading section marker not a word", "\n\nThe fire began.", 3},
 		{"leading paragraph marker not a word", "\n\tThe fire began.", 3},
-		{"block title → 0", "&title{The Rainfall}", 0},
+		{"block title → 0", "&title{The Argument}", 0},
 		{"block part → 0", "&part#p1{I.}{The Gathering}", 0},
 		{"block chapter → 0", "&chapter#p1c1{1.}{Smoke on the ridge}", 0},
 		{"block anchor → 0", "&anchor{The cobalt night.}", 0},
@@ -43,7 +43,7 @@ func TestCountProseWords(t *testing.T) {
 
 func TestCountMigrationProseWords(t *testing.T) {
 	texts := []string{
-		"&title{The Rainfall}",            // 0
+		"&title{The Argument}",            // 0
 		"\n\nThe fire began at dawn.",     // 5: The fire began at dawn
 		"It spread across the ridge.",     // 5: It spread across the ridge
 		"&chapter#c1{1.}{Smoke}",          // 0

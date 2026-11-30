@@ -5,7 +5,7 @@ import "testing"
 func TestBuildOutline(t *testing.T) {
 	ids := []string{"t", "p1", "c1", "a1", "prose", "c2", "p2", "c3", "atop"}
 	textByID := map[string]string{
-		"t":     "&title{The Rainfall}",
+		"t":     "&title{The Argument}",
 		"p1":    "&part#p1{I.}{The Gathering}",
 		"c1":    "&chapter#p1c1{1.}{Smoke}",
 		"a1":    "&anchor#origin{where it begins}", // under c1
@@ -17,7 +17,7 @@ func TestBuildOutline(t *testing.T) {
 	}
 	o := BuildOutline(ids, textByID)
 
-	if o.Title == nil || o.Title.Name != "The Rainfall" || o.Title.SentenceID != "t" {
+	if o.Title == nil || o.Title.Name != "The Argument" || o.Title.SentenceID != "t" {
 		t.Fatalf("title wrong: %+v", o.Title)
 	}
 	if len(o.Parts) != 2 {

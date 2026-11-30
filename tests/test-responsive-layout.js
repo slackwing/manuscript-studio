@@ -1,5 +1,5 @@
 /**
- * Responsive layout regression test (AGENTS N12).
+ * Responsive layout regression test (CLAUDE.md N12).
  *
  * Guards the top bar + manuscript-chrome (info) + outline layout at three
  * viewport widths. These regressed once when the mobile @media block sat above

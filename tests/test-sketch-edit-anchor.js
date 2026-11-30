@@ -44,7 +44,7 @@ const JOINER = process.argv[2] === 'nn' ? '\n\n' : '\n\t';
     for (let i = 0; i < 24; i++) lines.push(i === 20
       ? sent.repeat(3) + 'and here sits the ZEBRAMARK word the reader clicked on, ' + sent.repeat(2)
       : sent.repeat(5) + `(paragraph ${i}).`);
-    // BOTH paragraph styles must anchor: the-rainfall's indented \n\t (which
+    // BOTH paragraph styles must anchor: a real manuscript's indented \n\t (which
     // broke a paragraph-index mapping) and plain \n\n. The joiner comes from
     // the test harness via window.__joiner.
     await ed.variationApi.saveText(c.variation.variation_id, lines.join(window.__joiner || '\n\t'));

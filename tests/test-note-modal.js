@@ -55,7 +55,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('clicking a note card greys the page and shows the full note, editable and focused', opened.greyed && opened.value === 'Modal note' && opened.focused && opened.noTabChange, JSON.stringify(opened));
   check('one card per placement — 2 manuscript + 1 pad — in a 2-column forming square', opened.cards.length === 3 && opened.cards.filter((c) => c.startsWith('nm-card-manuscript')).length === 2 && opened.cards.some((c) => c === 'nm-card-pad:Modal pad') && opened.cols === '2', JSON.stringify(opened.cards) + ' cols=' + opened.cols);
   const msNames = opened.cards.filter((c) => c.startsWith('nm-card-manuscript')).map((c) => c.split(':')[1]);
-  // AGENTS.md N15: the components are used AS THEY ARE — the sticky note at
+  // CLAUDE.md N15: the components are used AS THEY ARE — the sticky note at
   // its fixed width, the tiles the landing's square cards (a sticky note's width).
   const shapes = await page.evaluate(() => {
     const note = document.querySelector('.nm-overlay .nm-note .sticky-note').getBoundingClientRect();
@@ -150,7 +150,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.waitForSelector('.nm-overlay', { state: 'detached', timeout: 5000 });
   }
 
-  // ---- the modal covers ITS PANE, never the screen (AGENTS.md N16, 2026-11-29) ----
+  // ---- the modal covers ITS PANE, never the screen (CLAUDE.md N16) ----
   {
     // Unsplit: the overlay fills Home's pane — below the chrome, full width, to the bottom.
     await page.click(`#home-root .note-tile[data-note-id=\"${seeded.noteId}\"] .note-tile-ctx`);

@@ -280,7 +280,7 @@ func (h *NoteHandlers) fillManuscriptName(ctx context.Context, note *models.Note
 }
 
 // HandleLinkNoteManuscript links (manuscript_id != 0) or unlinks (0) a note to a
-// manuscript. This is what puts a note into "all my Rainfall notes" — the note
+// manuscript. This is what puts a note into "all my notes on The Argument" — the note
 // chip in every view calls it. Mirrors the sketch linker: user must own the
 // note and have access to the target manuscript.
 func (h *NoteHandlers) HandleLinkNoteManuscript(w http.ResponseWriter, r *http.Request) {

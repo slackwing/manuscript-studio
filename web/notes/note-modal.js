@@ -7,7 +7,7 @@
  * tiling of one card per placement under it — the landing's own square
  * .card of the manuscript kind per sentence it sits on, of the scratchpad
  * kind per pad — arranged in a forming square (cols = ⌈√n⌉: 4 → 2×2,
- * 5 → 3 + 2). Components are used AS THEY ARE (AGENTS.md N15); this file
+ * 5 → 3 + 2). Components are used AS THEY ARE (CLAUDE.md N15); this file
  * adds only the column count. Hovering a manuscript
  * card shows the sentence as the book sets it (scratch-render: the real
  * pipeline in a shadow root), as if snipped from the page; clicking goes

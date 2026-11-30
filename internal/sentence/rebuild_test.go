@@ -5,7 +5,7 @@ import "testing"
 func TestRebuildManuscript_Basic(t *testing.T) {
 	ids := []string{"s0", "s1", "s2", "s3"}
 	committed := map[string]string{
-		"s0": "&title{The Rainfall}",
+		"s0": "&title{The Argument}",
 		"s1": "\n\nThe fire began at dawn.",
 		"s2": "It spread across the ridge.",
 		"s3": "\n\tA new paragraph continues.",
@@ -13,7 +13,7 @@ func TestRebuildManuscript_Basic(t *testing.T) {
 	got := RebuildManuscript(ids, committed, nil)
 
 	// Title on its own line, blank-line gaps, prose joined with a space.
-	want := "&title{The Rainfall}\n\nThe fire began at dawn. It spread across the ridge.\n\tA new paragraph continues.\n"
+	want := "&title{The Argument}\n\nThe fire began at dawn. It spread across the ridge.\n\tA new paragraph continues.\n"
 	if got != want {
 		t.Errorf("RebuildManuscript =\n%q\nwant\n%q", got, want)
 	}

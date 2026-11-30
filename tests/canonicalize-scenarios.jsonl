@@ -7,8 +7,8 @@
 {"name": "paragraph marker preserved", "in": "\n\tIndented paragraph.", "out": "\n\tIndented paragraph."}
 {"name": "section marker + trailing space", "in": "\n\nNew section.  ", "out": "\n\nNew section."}
 {"name": "paragraph marker + leading spaces on body", "in": "\n\t   Indented.", "out": "\n\tIndented."}
-{"name": "whole-block title", "in": "&title{The Rainfall}", "out": "&title{The Rainfall}"}
-{"name": "whole-block title with surrounding spaces", "in": "  &title{The Rainfall}  ", "out": "&title{The Rainfall}"}
+{"name": "whole-block title", "in": "&title{The Argument}", "out": "&title{The Argument}"}
+{"name": "whole-block title with surrounding spaces", "in": "  &title{The Argument}  ", "out": "&title{The Argument}"}
 {"name": "whole-block part", "in": "&part#p1{I.}{The Gathering}", "out": "&part#p1{I.}{The Gathering}"}
 {"name": "whole-block chapter", "in": "&chapter#p1c1{1.}{Smoke}", "out": "&chapter#p1c1{1.}{Smoke}"}
 {"name": "whole-block meta", "in": "&meta{chapter-align}{center}", "out": "&meta{chapter-align}{center}"}

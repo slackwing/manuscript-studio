@@ -9,8 +9,8 @@ func TestJoinContext(t *testing.T) {
 	cases := []struct {
 		manuscript, scratchpad, want string
 	}{
-		{"The Rainfall", "Journals: 202607", "The Rainfall · Journals: 202607"},
-		{"The Rainfall", "", "The Rainfall"},
+		{"The Argument", "Journals: 202607", "The Argument · Journals: 202607"},
+		{"The Argument", "", "The Argument"},
 		{"", "Journals: 202607", "Journals: 202607"},
 		{"", "", ""},
 		// The separator only appears when BOTH parts exist.

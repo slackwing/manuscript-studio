@@ -7,7 +7,7 @@
  * square (cols = ⌈√n⌉: 1, 1×2, 2+1, 2×2, 3+2, 3×2, 3×2+1 …). Releasing
  * Shift fades it away.
  *
- * Containment, deliberately the opposite of AGENTS.md N16: this is a
+ * Containment, deliberately the opposite of CLAUDE.md N16: this is a
  * screen-wide glance, not a pane's dialog. So the veil lives in the SHELL
  * document (window.top) alone; every panel iframe only reports its Shift
  * to the shell. The shell reads the feature flag once (api/features) and
