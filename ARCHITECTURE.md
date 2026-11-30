@@ -161,7 +161,10 @@ pinned by scripts with provenance stamps (H4).
 (`js/tabs.js`) — a manuscript, a pad, a board, settings, the cheatsheet —
 each a panel iframe, with split panes. Same-origin links are tab moves
 (`route()`). A page-covering overlay mounts at `WriteSysTabs.paneRoot()` so it
-covers its pane, never the whole window (N16).
+covers its pane, never the whole window (N16). A panel reaches the shell only
+through `WriteSysShell` (`js/shell.js`, loaded first on every page): route,
+rename, close, openPad, rememberAt, the shell's globals — each with a
+standalone fallback.
 
 ### The kernel
 

@@ -59,7 +59,8 @@ disagree, fix one of them in the same change.
 
 3. **A view never reaches outside its root.** Overlays mount at the pane
    root (`WriteSysTabs.paneRoot()`); components query inside their own
-   element; panels talk to the shell through one bridge, not `window.top.*`.
+   element; panels talk to the shell through one bridge — `WriteSysShell`
+   (`web/js/shell.js`; `tests/test-one-shell-bridge.js`) — not `window.top.*`.
    *Why:* a modal covering both panes of a split.
 
 4. **Declare guards once, enforce by construction.** Every `/api` route and
