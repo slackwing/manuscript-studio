@@ -25,7 +25,7 @@ type ManuscriptCreateHandlers struct {
 	DB           *database.DB
 	SessionStore *auth.SessionStore
 	Config       *config.Config
-	Admin        *AdminHandlers // migration queue for the bootstrap
+	Jobs         MigrationQueue // the bootstrap migration
 }
 
 // The seeded file: `&title{<Title>}` — the house heading command (markdown
@@ -153,7 +153,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		return
 	}
 
-	migrationID, err := h.Admin.enqueueMigration(ctx, row, seedSHA)
+	migrationID, err := h.Jobs.Enqueue(ctx, row, seedSHA)
 	if err != nil && !errors.Is(err, database.ErrMigrationInProgress) {
 		// Repo + row + grant all exist — don't roll back a working
 		// manuscript over a bootstrap that can be retried via sync.

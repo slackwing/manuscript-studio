@@ -41,9 +41,9 @@ type SuggestionHandlers struct {
 	DB           *database.DB
 	SessionStore *auth.SessionStore
 	Config       *config.Config
-	// Admin provides enqueueMigration for the local-mode commit path
-	// (commit + migrate in one request — no webhook exists locally).
-	Admin *AdminHandlers
+	// Jobs migrates after a local-mode commit (commit + migrate in one
+	// request — no webhook exists locally).
+	Jobs MigrationQueue
 }
 
 type upsertSuggestionRequest struct {
@@ -884,7 +884,7 @@ func (h *SuggestionHandlers) commitLocalSuggestions(
 	// provenance must be on the rows when settle reads them.
 	stampPushedSuggestions(ctx, h.DB, results, username, commitSHA)
 
-	migrationID, err := h.Admin.enqueueMigration(ctx, manuscript, commitSHA)
+	migrationID, err := h.Jobs.Enqueue(ctx, manuscript, commitSHA)
 	if err != nil && !errors.Is(err, database.ErrMigrationInProgress) {
 		// The commit landed; the migration can be retried via sync. Surface
 		// the partial state honestly.

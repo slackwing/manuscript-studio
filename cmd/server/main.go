@@ -125,7 +125,12 @@ func main() {
 	defer cancel()
 
 	if err := httpServer.Shutdown(ctx); err != nil {
-		log.Fatalf("Server forced to shutdown: %v", err)
+		log.Printf("warning: HTTP shutdown: %v", err)
+	}
+	// Migrations in flight finish (or are cancelled at the deadline and
+	// marked 'error') before the process exits — they used to die mid-run.
+	if err := server.Shutdown(ctx); err != nil {
+		log.Printf("warning: migrations cancelled at shutdown: %v", err)
 	}
 
 	log.Println("Server shutdown complete")

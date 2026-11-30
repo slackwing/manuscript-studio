@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -20,17 +19,18 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
-	"github.com/slackwing/manuscript-studio/internal/repos"
 )
 
-// migrationTimeout caps a single migration goroutine before it's aborted
-// and the row marked 'error'.
-const migrationTimeout = 5 * time.Minute
+// MigrationQueue starts a migration in the background (jobs.Migrations):
+// database.ErrMigrationInProgress when the same one is already queued.
+type MigrationQueue interface {
+	Enqueue(ctx context.Context, m *models.Manuscript, commitHash string) (int, error)
+}
 
 type AdminHandlers struct {
 	DB        *database.DB
 	Config    *config.Config
-	Processor *migrations.Processor
+	Jobs      MigrationQueue
 	APITokens *auth.APITokenStore
 }
 
@@ -127,7 +127,7 @@ func (h *AdminHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	for _, m := range webhookTargets(rows, payload.Ref, payload.modifiedPaths()) {
 		// Webhook carries a real SHA, so dedupe on (manuscript_id,
 		// commit_hash, segmenter) is safe here.
-		migrationID, err := h.enqueueMigration(r.Context(), m, payload.HeadCommit.ID)
+		migrationID, err := h.Jobs.Enqueue(r.Context(), m, payload.HeadCommit.ID)
 		if errors.Is(err, database.ErrMigrationInProgress) {
 			started = append(started, map[string]interface{}{"manuscript": m.Name, "status": "duplicate"})
 			continue
@@ -366,7 +366,7 @@ func (h *AdminHandlers) validateGitHubSignature(payload []byte, signature string
 // (second gets 409). That's intentional — it prevents accidental double-enqueue.
 // For dedupe by resolved SHA, callers must pass an explicit hash.
 func (h *AdminHandlers) startMigration(ctx context.Context, w http.ResponseWriter, m *models.Manuscript, commitHash string) {
-	migrationID, err := h.enqueueMigration(ctx, m, commitHash)
+	migrationID, err := h.Jobs.Enqueue(ctx, m, commitHash)
 	if err != nil {
 		if errors.Is(err, database.ErrMigrationInProgress) {
 			http.Error(w, "migration for this commit is already pending or completed", http.StatusConflict)
@@ -381,139 +381,6 @@ func (h *AdminHandlers) startMigration(ctx context.Context, w http.ResponseWrite
 		"migration_id": migrationID,
 		"started_at":   time.Now().UTC(),
 	})
-}
-
-// enqueueMigration reserves a pending migration keyed by (manuscript_id,
-// commit_hash, segmenter) and launches the worker goroutine. Returns
-// database.ErrMigrationInProgress when an identical migration already exists.
-func (h *AdminHandlers) enqueueMigration(ctx context.Context, m *models.Manuscript, commitHash string) (int, error) {
-	// Resolve now so a broken registry reference fails the request, not the
-	// goroutine.
-	if _, err := repos.For(h.Config, m); err != nil {
-		return 0, err
-	}
-
-	migrationID, err := h.DB.CreatePendingMigration(ctx, m.ManuscriptID, commitHash, h.Processor.SegmenterVersion())
-	if err != nil {
-		if errors.Is(err, database.ErrMigrationInProgress) {
-			return 0, err
-		}
-		return 0, fmt.Errorf("CreatePendingMigration: %w", err)
-	}
-
-	go h.runMigration(migrationID, m, commitHash)
-	return migrationID, nil
-}
-
-// ResegmentOnSegmenterChange re-enqueues each manuscript's latest done
-// commit when its migration was produced by a different segmenter version
-// than the one this binary carries. Called once at startup (after
-// ReconcileRegistry) so a deploy that bumps the vendored segman re-hashes
-// sentences without waiting for the next push or a manual sync. Errors are
-// logged, never fatal — the server must come up regardless.
-func (h *AdminHandlers) ResegmentOnSegmenterChange(ctx context.Context) {
-	current := h.Processor.SegmenterVersion()
-	rows, err := h.DB.ListManuscripts(ctx)
-	if err != nil {
-		log.Printf("resegment check: list manuscripts: %v", err)
-		return
-	}
-	for _, m := range rows {
-		latest, err := h.DB.GetLatestMigration(ctx, m.ManuscriptID)
-		if err != nil {
-			log.Printf("resegment check: GetLatestMigration %q: %v", m.Name, err)
-			continue
-		}
-		if latest == nil || latest.Segmenter == current {
-			continue
-		}
-		migrationID, err := h.enqueueMigration(ctx, m, latest.CommitHash)
-		if errors.Is(err, database.ErrMigrationInProgress) {
-			log.Printf("resegment %q: migration for %s + %s already exists", m.Name, latest.CommitHash, current)
-			continue
-		}
-		if err != nil {
-			log.Printf("resegment %q: %v", m.Name, err)
-			continue
-		}
-		log.Printf("resegment %q: segmenter %s → %s, re-migrating commit %s (migration %d)",
-			m.Name, latest.Segmenter, current, latest.CommitHash, migrationID)
-	}
-}
-
-// runMigration is the goroutine body. Must always leave the pending row at
-// 'done' or 'error', whatever happens.
-func (h *AdminHandlers) runMigration(migrationID int, m *models.Manuscript, commitHash string) {
-	mlog := slog.Default().With(
-		slog.Int("migration_id", migrationID),
-		slog.Int("manuscript_id", m.ManuscriptID),
-		slog.String("manuscript", m.Name),
-		slog.String("requested_commit", commitHash),
-	)
-
-	gitRepo, err := repos.For(h.Config, m)
-	if err != nil {
-		// enqueueMigration pre-resolved, so this is config drift mid-flight.
-		mlog.Warn("git repo resolution failed", slog.Any("err", err))
-		if mErr := h.DB.MarkMigrationError(context.Background(), migrationID, err.Error()); mErr != nil {
-			mlog.Warn("also failed to record error on row", slog.Any("err", mErr))
-		}
-		return
-	}
-
-	// Acquire before starting the timeout clock so a queued migration gets
-	// its full budget once it actually starts.
-	unlock := repos.Lock(gitRepo.Path)
-	defer unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), migrationTimeout)
-	defer cancel()
-
-	mlog.Info("migration started")
-
-	prepared, err := gitRepo.Prepare(ctx, commitHash, func(format string, args ...any) {
-		mlog.Warn(fmt.Sprintf(format, args...))
-	})
-	if err != nil {
-		mlog.Warn("git prep failed", slog.Any("err", err))
-		if mErr := h.DB.MarkMigrationError(context.Background(), migrationID, err.Error()); mErr != nil {
-			mlog.Warn("also failed to record error on row", slog.Any("err", mErr))
-		}
-		return
-	}
-	mlog.Info("git prep complete",
-		slog.String("commit", prepared.CommitHash),
-		slog.String("branch", prepared.BranchName),
-		slog.Int("bytes", len(prepared.Content)),
-	)
-
-	// Push provenance: suggestions the push handler stamped with the commit
-	// it wrote are applied BY CONSTRUCTION once that commit is in the
-	// migrated history — verify ancestry here (the one place holding both
-	// the git checkout and the incoming commit) and hand the verified SHAs
-	// to the processor's settle. A squash merge discards the pushed
-	// commit's object, so IsAncestor fails and settle falls back to fuzzy
-	// matching — degraded, never wrong.
-	var appliedPushCommits []string
-	if parentMig, pErr := h.DB.GetLatestMigration(ctx, m.ManuscriptID); pErr == nil && parentMig != nil {
-		if shas, sErr := h.DB.GetPendingPushedCommits(ctx, parentMig.MigrationID); sErr == nil {
-			for _, sha := range shas {
-				if gitRepo.IsAncestor(ctx, sha, prepared.CommitHash) {
-					appliedPushCommits = append(appliedPushCommits, sha)
-				}
-			}
-		} else {
-			mlog.Warn("pending pushed commits lookup failed (fuzzy settle only)", slog.Any("err", sErr))
-		}
-	}
-
-	result, err := h.Processor.Run(ctx, mlog, migrationID, m.ManuscriptID, prepared.CommitHash, prepared.BranchName, prepared.Content, appliedPushCommits)
-	if err != nil {
-		// Processor.Run has already marked the row as error.
-		mlog.Warn("processor failed", slog.Any("err", err))
-		return
-	}
-	mlog.Info("migration done", slog.String("result", result.Message))
 }
 
 // HandleWordcountCompute forces a wordcount-history run right now (the same

@@ -18,6 +18,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/jobs"
 	"github.com/slackwing/manuscript-studio/internal/logctx"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/ratelimit"
@@ -30,6 +31,7 @@ type Server struct {
 	assets             *webassets.Assets // web/, with stamped asset URLs
 	db                 *pgxpool.Pool
 	dbWrapper          *database.DB
+	jobs               *jobs.Migrations // the background migrations every path queues on
 	router             chi.Router
 	sessionStore       *auth.SessionStore
 	apiTokens          *auth.APITokenStore
@@ -57,9 +59,11 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 	dbWrapper := &database.DB{Pool: db}
 	sessionStore := auth.NewSessionStore(db)
 	apiTokens := auth.NewAPITokenStore(db)
+	migrationJobs := jobs.NewMigrations(dbWrapper, cfg, migrations.NewProcessor(db))
 
 	s := &Server{
 		assets:       &webassets.Assets{Root: "web"},
+		jobs:         migrationJobs,
 		config:       cfg,
 		db:           db,
 		dbWrapper:    dbWrapper,
@@ -137,19 +141,19 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 		adminHandlers: &handlers.AdminHandlers{
 			DB:        dbWrapper,
 			Config:    cfg,
-			Processor: migrations.NewProcessor(db),
+			Jobs:      migrationJobs,
 			APITokens: apiTokens,
 		},
 	}
-	// The local-mode commit path (suggestions → commit → migrate) reuses the
-	// admin handlers' migration queue, as does manuscript creation's
-	// bootstrap.
-	s.suggestionHandlers.Admin = s.adminHandlers
+	// Every path that migrates — webhook, sync, a local-mode commit, a new
+	// manuscript's bootstrap, a segmenter change at boot — queues on the one
+	// runner the server owns.
+	s.suggestionHandlers.Jobs = migrationJobs
 	s.manuscriptCreateHandlers = &handlers.ManuscriptCreateHandlers{
 		DB:           dbWrapper,
 		SessionStore: sessionStore,
 		Config:       cfg,
-		Admin:        s.adminHandlers,
+		Jobs:         migrationJobs,
 	}
 	s.roleHandlers = &handlers.RoleHandlers{
 		DB:           dbWrapper,
@@ -164,6 +168,13 @@ func (s *Server) Router() http.Handler {
 	return s.router
 }
 
+// Shutdown stops queueing migrations and waits for the ones in flight,
+// cancelling them when ctx ends first (jobs.Migrations.Shutdown). Call it
+// after the HTTP server has stopped taking requests.
+func (s *Server) Shutdown(ctx context.Context) error {
+	return s.jobs.Shutdown(ctx)
+}
+
 // ResegmentOnSegmenterChange re-migrates manuscripts whose latest migration
 // was produced by an older segmenter. Run once at startup, after the DB is
 // reachable. Since 037 it is preceded by the registry reconciliation: the
@@ -172,7 +183,7 @@ func (s *Server) Router() http.Handler {
 func (s *Server) ResegmentOnSegmenterChange(ctx context.Context) {
 	repos.MigrateLayout(s.config)
 	repos.Reconcile(ctx, s.dbWrapper, s.config)
-	s.adminHandlers.ResegmentOnSegmenterChange(ctx)
+	s.jobs.ResegmentStale(ctx)
 }
 
 // BackfillPointDailyFlags (049) classifies every point event scored before
