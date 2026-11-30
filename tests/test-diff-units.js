@@ -1,10 +1,11 @@
 /**
- * Unit tests (no browser, no server) for suggestions.js's diff rendering:
+ * Unit tests (no browser, no server) for the suggestion diff engine
+ * (web/js/suggestion-diff.js):
  * renderDiffHTML + the word tokeniser shim, whitespace coalescing, leading-EQ
  * guard, overflow punt, renderStructuralMarkers, and pairItalicsAcrossInserts
  * (CODE_REVIEW_AUG_2026.md §3.4 rows S3–S9).
  *
- * suggestions.js is a browser script (file-scope functions, window/document
+ * suggestion-diff.js is a browser script (file-scope functions, window/document
  * at load), so we execute it — plus the vendored diff-match-patch and
  * text-markers.js (escapeHTML) — with vm.runInThisContext under minimal
  * window/document shims. Function declarations land on the node global, the
@@ -25,7 +26,7 @@ const load = (rel) => {
 load('web/js/vendor/diff-match-patch.js'); // defines diff_match_patch
 load('web/js/text-markers.js');            // defines escapeHTML (shared escaper)
 load('web/js/command.js');                 // WriteSysCommand — renderDiffHTML lifts &footnote{} via parse()
-load('web/js/suggestions.js');             // renderDiffHTML + helpers (+ patches dmp)
+load('web/js/suggestion-diff.js');         // renderDiffHTML + helpers (+ patches dmp)
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -319,7 +320,7 @@ console.log('=== S9 footnotes-in-diffs ===');
 }
 
 if (failed === 0) {
-  console.log('✅ suggestions.js diff units: all checks pass');
+  console.log('✅ suggestion diff units: all checks pass');
   process.exit(0);
 } else {
   console.log(`❌ ${failed} check(s) failed`);

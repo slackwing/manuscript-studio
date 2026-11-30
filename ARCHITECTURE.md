@@ -442,7 +442,8 @@ GitHub repo so they can open a PR. Single-user, single-repo, GitHub-only.
 | `render-html.js` | The fragment renderer: sentences + suggestion state + gates → the book's HTML (`WriteSysRenderHTML.renderSentencesToHTML` and its helpers). No renderer state; runs in Node (`tests/test-render-html-units.js`) and is pinned by the golden corpus (`tests/fixtures/render-*`). |
 | `annotations.js` | Sticky-note CRUD, color picker, two-click complete, auto-jump to next annotated sentence. |
 | `history.js` | Left-margin history bars (see §6.5). |
-| `suggestions.js` | Re-click-to-edit modal + inline diff (see §6.6). |
+| `suggestions.js` | The suggestion store (per-sentence maps, counts), the re-click-to-edit modal, the history dialog, scroll restore (see §6.6). |
+| `suggestion-diff.js` | The diff engine: committed + suggested text → word-diff HTML (¶/§ break glyphs, footnotes diffed apart, italics paired across inserts). Node-tested (`tests/test-diff-units.js`). |
 | `rainbow-slice.js` | Vendored from github.com/slackwing/tuft. Per-sentence color stripe summarizing all annotations on it. |
 | `pagedjs-config.js` | Paged.js handlers (page numbering, breaks). |
 | `vendor/diff-match-patch.js` | Google's diff-match-patch (used by `suggestions.js`). |
