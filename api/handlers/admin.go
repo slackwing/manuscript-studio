@@ -224,6 +224,10 @@ func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request)
 		httperr.Write(w, http.StatusBadRequest, "username and password are required")
 		return
 	}
+	if err := auth.ValidateUsername(req.Username); err != nil {
+		httperr.Write(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err := auth.ValidatePassword(req.Password); err != nil {
 		httperr.Write(w, http.StatusBadRequest, err.Error())
 		return

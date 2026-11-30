@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 067: a username is TEXT everywhere (DB review F17). It was
+         VARCHAR(50) in five columns, VARCHAR(255) in seventeen and TEXT in
+         two; the test fixture had to keep names short for note_version. The
+         length rule is auth.ValidateUsername's (2–32), in one place.
+         varchar → text needs no table rewrite and no index rebuild. -->
+    <changeSet id="067-username-text" author="claude">
+        <sql>
+            ALTER TABLE "user" ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE api_token ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE board ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE daily_rule ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE invite_code ALTER COLUMN used_by TYPE TEXT;
+            ALTER TABLE manuscript_access ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE manuscript_opened ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE note ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE note_hide ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE note_sentence ALTER COLUMN created_by TYPE TEXT;
+            ALTER TABLE note_touch ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE note_version ALTER COLUMN created_by TYPE TEXT;
+            ALTER TABLE people_order ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE role ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE scratchpad ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE scratchpad_image ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE session ALTER COLUMN username TYPE TEXT;
+            ALTER TABLE sketch ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE suggested_change ALTER COLUMN reviewed_by TYPE TEXT;
+            ALTER TABLE suggested_change ALTER COLUMN user_id TYPE TEXT;
+            ALTER TABLE suggestion_review_event ALTER COLUMN owner_id TYPE TEXT;
+            ALTER TABLE suggestion_review_event ALTER COLUMN reviewer_id TYPE TEXT;
+            ALTER TABLE tag ALTER COLUMN user_id TYPE TEXT;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

@@ -92,7 +92,7 @@ func newITFixture(t *testing.T) *itFixture {
 // newUser inserts a fresh uniquely-named user and registers it for cleanup.
 func (f *itFixture) newUser(t *testing.T) string {
 	t.Helper()
-	// note_version.created_by is varchar(50); keep the name short.
+	// Usernames are TEXT (067); keep fixture names within auth.ValidateUsername anyway.
 	name := fmt.Sprintf("t-dbit-%d-%d", time.Now().UnixNano()%1e12, itNext())
 	if _, err := f.pool.Exec(f.ctx, `
 		INSERT INTO "user" (username, password_hash, role)

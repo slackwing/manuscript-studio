@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -199,6 +200,21 @@ const MinPasswordLength = 8
 func ValidatePassword(password string) error {
 	if len(password) < MinPasswordLength {
 		return fmt.Errorf("password must be at least %d characters", MinPasswordLength)
+	}
+	return nil
+}
+
+// usernamePattern: 2–32 characters — lowercase letters, digits, '-' and
+// '_' — starting with a letter or digit.
+var usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,31}$`)
+
+// ValidateUsername is the rule at every entry point that makes a user
+// (sign-up, the admin API). The database holds usernames as TEXT (067); the
+// limit is this rule's, in one place. (The admin API had none: a name over
+// 50 characters reached the old varchar(50) and failed as a 500.)
+func ValidateUsername(name string) error {
+	if !usernamePattern.MatchString(name) {
+		return errors.New("Username: 2-32 chars, lowercase letters/digits/-/_")
 	}
 	return nil
 }

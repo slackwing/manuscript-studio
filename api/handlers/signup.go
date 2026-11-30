@@ -28,8 +28,7 @@ type SignupHandlers struct {
 }
 
 var (
-	usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,31}$`)
-	emailPattern    = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
+	emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 )
 
 func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
@@ -56,10 +55,11 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 	req.Email = strings.TrimSpace(req.Email)
 	req.InviteCode = strings.TrimSpace(req.InviteCode)
 
-	switch {
-	case !usernamePattern.MatchString(req.Username):
-		httperr.Write(w, http.StatusBadRequest, "Username: 2-32 chars, lowercase letters/digits/-/_")
+	if err := auth.ValidateUsername(req.Username); err != nil {
+		httperr.Write(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	switch {
 	case !emailPattern.MatchString(req.Email):
 		httperr.Write(w, http.StatusBadRequest, "A valid email is required")
 		return

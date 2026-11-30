@@ -73,5 +73,6 @@
     <include file="changelog/064-user-foreign-keys.xml"/>
     <include file="changelog/065-variation-ordinal-required.xml"/>
     <include file="changelog/066-drop-placed-from.xml"/>
+    <include file="changelog/067-username-text.xml"/>
 
 </databaseChangeLog>
