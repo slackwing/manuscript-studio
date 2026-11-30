@@ -332,179 +332,174 @@ const WriteSysHome = {
     </section>`;
   },
 
+  // Puts the current view (home.html?view=…) in place and wires it.
   render() {
     const root = document.getElementById('home-root');
     const view = this.view();
     // CSS caps the landing's grids at 4 across off this (home.css).
     root.dataset.view = view;
+    const { html, notes } = this.viewContent(view);
+    root.innerHTML = html;
+    // Note cards are built as elements (they mount the shared note
+    // component), so a view's markup holds an empty grid they fill after.
+    if (notes) this.fillNoteGrid(root, notes, view);
+    if (view === 'notes') this.mountNoteFilters(root);
+    this.renderPointsGrid();
+    this.followNoteDeepLink(root);
+    this.wireCards(root);
+    if (view === 'board' && this.board && this.board.board) this.wireBoardPage(root);
+  },
+
+  // One view's markup, and the notes its grid shows (null: no note grid).
+  viewContent(view) {
+    const d = this.data;
+    const back = '<a class="home-back" href="home.html">← Home</a>';
+    const all = (title, list, card, ghost) =>
+      back + this.section(title, list.length, list.map((x) => card.call(this, x)).join(''), { ghost });
+    switch (view) {
+      case 'manuscripts': return { html: all('All manuscripts', d.manuscripts || [], this.manuscriptCard, 'manuscript'), notes: null };
+      case 'scratchpads': return { html: all('All scratchpads', d.scratchpads || [], this.scratchpadCard, 'scratchpad'), notes: null };
+      case 'boards': return { html: all('All boards', d.boards || [], this.boardCard, 'board'), notes: null };
+      case 'notes': {
+        const nt = d.notes || [];
+        return { html: back + this.section('All notes', nt.length, '', { notes: true, ghost: 'note' }), notes: nt };
+      }
+      case 'board': return this.boardView();
+      case 'daily': return this.dailyView();
+      default: return this.landingView();
+    }
+  },
+
+  // The landing: points, then the first few of each kind with "See all".
+  // Its notes are LIVE ones only; completed ones live in All notes.
+  landingView() {
     const ms = this.data.manuscripts || [];
     const sp = this.data.scratchpads || [];
     const bd = this.data.boards || [];
-    const nt = this.data.notes || [];
-    // Note cards are BUILT AS ELEMENTS (they mount the shared note component),
-    // so their sections render an empty grid placeholder here and get populated
-    // after innerHTML is set. `noteList` is the notes to inject for this view.
-    let html = '';
-    let noteList = null;
-    if (view === 'manuscripts') {
-      html = `<a class="home-back" href="home.html">← Home</a>` +
-        this.section('All manuscripts', ms.length, ms.map(m => this.manuscriptCard(m)).join(''), { ghost: 'manuscript' });
-    } else if (view === 'scratchpads') {
-      html = `<a class="home-back" href="home.html">← Home</a>` +
-        this.section('All scratchpads', sp.length, sp.map(s => this.scratchpadCard(s)).join(''), { ghost: 'scratchpad' });
-    } else if (view === 'notes') {
-      noteList = nt;
-      html = `<a class="home-back" href="home.html">← Home</a>` +
-        this.section('All notes', nt.length, '', { notes: true, ghost: 'note' });
-    } else if (view === 'boards') {
-      html = `<a class="home-back" href="home.html">← Home</a>` +
-        this.section('All boards', bd.length, bd.map(b => this.boardCard(b)).join(''), { ghost: 'board' });
-    } else if (view === 'board') {
-      // The board page (BOARDS_PLAN.md): name · Delete, the shared rules
-      // editor (with the manuscript picker), then the notes it shows.
-      const B = this.board || { board: { name: '' }, notes: [], rules: [], manuscripts: [] };
-      noteList = B.notes || [];
-      // A SYSTEM board (061): its name is fixed (a plain heading, no input),
-      // it cannot be deleted, and it has no rules of its own — the feature
-      // picks its notes (Mantras: tagged "mantra"). The sort stays the user's.
-      const sys = !!B.board.system;
-      html = `<section class="home-section board-page${sys ? ' board-system' : ''}" data-board-id="${B.board.board_id}"${sys ? ` data-system="${this.esc(B.board.system)}"` : ''}>
+    const live = (this.data.notes || []).filter((n) => !n.completed_at);
+    const first = (list, card) => list.slice(0, this.RECENT).map((x) => card.call(this, x)).join('');
+    const more = (list, kind) => (list.length > this.RECENT ? { seeAll: kind } : {});
+    const html = (this.points ? `<section class="home-section" id="points-section">
+          <div id="points-grid"></div>
+        </section>` : '')
+      + this.section('Manuscripts', ms.length, first(ms, this.manuscriptCard), { ghost: 'manuscript', ...more(ms, 'manuscripts') })
+      + this.section('Scratchpads', sp.length, first(sp, this.scratchpadCard), { ghost: 'scratchpad', ...more(sp, 'scratchpads') })
+      + this.section('Boards', bd.length, first(bd, this.boardCard), { ghost: 'board', ...more(bd, 'boards') })
+      + this.section('Notes', live.length, '', { notes: true, ghost: 'note', ...more(live, 'notes') });
+    return { html, notes: live.slice(0, this.RECENT) };
+  },
+
+  // The board page (BOARDS_PLAN.md): name · Delete, the shared rules editor
+  // (with the manuscript picker), then the notes it shows. A SYSTEM board
+  // (061) has a fixed name (a plain heading), cannot be deleted and has no
+  // rules of its own — its feature picks the notes (Mantras: tagged
+  // "mantra"); the sort stays the user's.
+  boardView() {
+    const B = this.board || { board: { name: '' }, notes: [], rules: [], manuscripts: [] };
+    const notes = B.notes || [];
+    const sys = !!B.board.system;
+    const html = `<section class="home-section board-page${sys ? ' board-system' : ''}" data-board-id="${B.board.board_id}"${sys ? ` data-system="${this.esc(B.board.system)}"` : ''}>
         <div class="home-section-head board-head">
           ${sys ? `<h2 class="board-title">${this.esc(B.board.name)}</h2>` : `<input class="board-name" value="${this.esc(B.board.name)}" placeholder="Untitled" aria-label="Board title">`}
-          <span class="home-count">${noteList.length}</span>
+          <span class="home-count">${notes.length}</span>
           <span class="board-sort" id="board-sort"></span>
           ${sys ? '' : '<button type="button" class="board-delete" title="Delete board">Delete</button>'}
         </div>
         ${sys ? '' : '<div class="settings-section board-rules" id="board-rules"></div>'}
         <div class="card-grid" data-note-grid data-note-ghost="1"></div>
       </section>`;
-    } else if (view === 'daily') {
-      const daily = this.daily || { notes: [] };
-      noteList = daily.notes || [];
-      // "Daily tasks for August 8, 2026 — The Argument"
-      const dateStr = daily.date
-        ? new Date(daily.date + 'T00:00:00Z').toLocaleDateString('en-US',
-            { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-        : '';
-      const title = 'Daily tasks' + (dateStr ? ` for ${dateStr}` : '')
-        + (daily.manuscript_name ? ` — ${daily.manuscript_name}` : '');
-      html = `<a class="home-back" href="home.html">← Home</a>` +
-        this.section(this.esc(title), noteList.length, '', { notes: true });
-    } else {
-      // The landing grid shows LIVE notes only; completed ones live in the
-      // All-notes view (filters later).
-      const live = nt.filter(n => !n.completed_at);
-      noteList = live.slice(0, this.RECENT);
-      html = (this.points ? `<section class="home-section" id="points-section">
-          <div id="points-grid"></div>
-        </section>` : '')
-        + this.section('Manuscripts', ms.length,
-        ms.slice(0, this.RECENT).map(m => this.manuscriptCard(m)).join(''),
-        { ghost: 'manuscript', ...(ms.length > this.RECENT ? { seeAll: 'manuscripts' } : {}) })
-        + this.section('Scratchpads', sp.length,
-          sp.slice(0, this.RECENT).map(s => this.scratchpadCard(s)).join(''),
-          { ghost: 'scratchpad', ...(sp.length > this.RECENT ? { seeAll: 'scratchpads' } : {}) })
-        + this.section('Boards', bd.length,
-          bd.slice(0, this.RECENT).map(b => this.boardCard(b)).join(''),
-          { ghost: 'board', ...(bd.length > this.RECENT ? { seeAll: 'boards' } : {}) })
-        + this.section('Notes', live.length, '',
-          { notes: true, ghost: 'note', ...(live.length > this.RECENT ? { seeAll: 'notes' } : {}) });
+    return { html, notes };
+  },
+
+  // The daily-tasks page: "Daily tasks for August 8, 2026 — The Argument".
+  dailyView() {
+    const daily = this.daily || { notes: [] };
+    const notes = daily.notes || [];
+    const dateStr = daily.date
+      ? new Date(daily.date + 'T00:00:00Z').toLocaleDateString('en-US',
+          { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      : '';
+    const title = 'Daily tasks' + (dateStr ? ` for ${dateStr}` : '')
+      + (daily.manuscript_name ? ` — ${daily.manuscript_name}` : '');
+    return { html: '<a class="home-back" href="home.html">← Home</a>' + this.section(this.esc(title), notes.length, '', { notes: true }), notes };
+  },
+
+  // Fills a view's note grid with the shared component's tiles; the "+"
+  // creator follows the last card where the view has one (a free note; on
+  // a board, a note born on the board — the server prescribes what the
+  // board asks of it).
+  fillNoteGrid(root, notes, view) {
+    const grid = root.querySelector('[data-note-grid]');
+    if (!grid) return;
+    if (grid.dataset.noteGhost) setTimeout(() => this.mountNoteGhost(grid, view), 0); // after the cards
+    // The daily board is at most 4 across (4 × 4 = its 16).
+    if (view === 'daily') grid.classList.add('daily-grid');
+    if (!notes.length) {
+      if (!grid.dataset.noteGhost) grid.outerHTML = '<div class="home-empty">Nothing here yet.</div>';
+      return;
     }
-    root.innerHTML = html;
-
-    // Populate the note grid with shared-component cards.
-    if (noteList) {
-      const grid = root.querySelector('[data-note-grid]');
-      // The Notes "+" (a ghost card like the other sections', after the
-      // last card — 2026-11-25): a free note, editable right here. On a
-      // BOARD (2026-11-29) the same "+" makes a note born on the board —
-      // the server prescribes what the board asks of it (Criteria).
-      if (grid && grid.dataset.noteGhost) {
-        // After the cards (below) — queue it; the cards are appended synchronously.
-        setTimeout(() => this.mountNoteGhost(grid, view), 0);
+    notes.forEach((n) => {
+      const card = this.noteCardEl(n);
+      // Daily tasks: a note already awarded points today dims under a big
+      // gold check (still clickable).
+      if (view === 'daily' && n.done_today) {
+        card.classList.add('daily-done');
+        const ov = document.createElement('div');
+        ov.className = 'daily-check';
+        ov.innerHTML = '<svg width="64" height="64" viewBox="0 0 24 24">'
+          + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>'
+          + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#f0c419" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+          + '</svg>';
+        card.appendChild(ov);
       }
-      // The daily board is at most 4 across (4 × 4 = its 16), narrower
-      // only when the window is.
-      if (grid && view === 'daily') grid.classList.add('daily-grid');
-      if (grid) {
-        if (noteList.length) noteList.forEach(n => {
-          const card = this.noteCardEl(n);
-          // Daily-tasks page: a note already awarded points today dims
-          // under a big gold check (still clickable).
-          if (view === 'daily' && n.done_today) {
-            card.classList.add('daily-done');
-            const ov = document.createElement('div');
-            ov.className = 'daily-check';
-            ov.innerHTML = '<svg width="64" height="64" viewBox="0 0 24 24">'
-              + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>'
-              + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#f0c419" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
-              + '</svg>';
-            card.appendChild(ov);
-          }
-          grid.appendChild(card);
-        });
-        else if (!grid.dataset.noteGhost) grid.outerHTML = '<div class="home-empty">Nothing here yet.</div>';
-      }
-    }
-
-    if (view === 'notes') this.mountNoteFilters(root);
-
-    this.renderPointsGrid();
-
-    // ?note=<id> deep-link (the settings table's go-to arrow): scroll to
-    // the note's card and flash it. Once — a later re-render must not yank
-    // the scroll back.
-    const targetNote = new URLSearchParams(window.location.search).get('note');
-    if (targetNote && !this._noteDeepLinked) {
-      const card = root.querySelector(`.note-tile[data-note-id="${CSS.escape(targetNote)}"]`);
-      if (card) {
-        this._noteDeepLinked = true;
-        card.scrollIntoView({ block: 'center' });
-        card.classList.add('note-flash');
-        setTimeout(() => card.classList.remove('note-flash'), 2400);
-      }
-    }
-
-    // Manuscript card's "daily tasks" link (a span — the card itself is an
-    // anchor, so stop the card navigation and go to the daily view).
-    root.querySelectorAll('.ms-daily-link').forEach(el => {
-      const go = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const href = 'home.html?view=daily&manuscript_id=' + el.dataset.daily;
-        if (!(window.WriteSysTabs && window.WriteSysTabs.route(href))) window.location.href = href;
-      };
-      el.addEventListener('click', go);
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e); });
+      grid.appendChild(card);
     });
+  },
 
-    // Card gear → settings modal (same stop-the-anchor dance).
-    root.querySelectorAll('.ms-gear').forEach(el => {
-      const open = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (window.WriteSysManuscriptModal) {
-          window.WriteSysManuscriptModal.openSettings(parseInt(el.dataset.settings, 10));
-        }
-      };
-      el.addEventListener('click', open);
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(e); });
-    });
+  // ?note=<id> (the settings table's go-to arrow): scroll to the note's
+  // tile and flash it — once; a later re-render must not yank the scroll.
+  followNoteDeepLink(root) {
+    const target = new URLSearchParams(window.location.search).get('note');
+    if (!target || this._noteDeepLinked) return;
+    const card = root.querySelector(`.note-tile[data-note-id="${CSS.escape(target)}"]`);
+    if (!card) return;
+    this._noteDeepLinked = true;
+    card.scrollIntoView({ block: 'center' });
+    card.classList.add('note-flash');
+    setTimeout(() => card.classList.remove('note-flash'), 2400);
+  },
 
-
-    // "See all" / "← Home" links are plain hrefs: the tabs link router
-    // (tabs.js) turns them into in-place view changes with history entries.
-    // Ghost cards: scratchpad → create immediately (as the old + did);
-    // manuscript → the creation modal.
-    root.querySelectorAll('.card-ghost').forEach(g => {
-      if (g.dataset.ghost === 'note') return; // bound where it mounts (after the note cards)
+  // The cards' controls. A card is an anchor, so a control inside it stops
+  // the card's own navigation. "See all" / "← Home" are plain hrefs — the
+  // tabs link router turns them into view changes with history entries.
+  wireCards(root) {
+    const key = (el, act) => {
+      el.addEventListener('click', act);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') act(e); });
+    };
+    // A manuscript card's "daily tasks" link and its gear (settings modal).
+    root.querySelectorAll('.ms-daily-link').forEach((el) => key(el, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const href = 'home.html?view=daily&manuscript_id=' + el.dataset.daily;
+      if (!(window.WriteSysTabs && window.WriteSysTabs.route(href))) window.location.href = href;
+    }));
+    root.querySelectorAll('.ms-gear').forEach((el) => key(el, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.WriteSysManuscriptModal) window.WriteSysManuscriptModal.openSettings(parseInt(el.dataset.settings, 10));
+    }));
+    // Ghost cards: a pad or a board is made at once, a manuscript through
+    // the creation modal (the note "+" is bound where it mounts).
+    root.querySelectorAll('.card-ghost').forEach((g) => {
+      if (g.dataset.ghost === 'note') return;
       g.addEventListener('click', () => {
         if (g.dataset.ghost === 'scratchpad') this.createPad();
         else if (g.dataset.ghost === 'board') this.createBoard();
         else if (window.WriteSysManuscriptModal) window.WriteSysManuscriptModal.openCreate();
       });
     });
-    root.querySelectorAll('.card-board').forEach(card => {
+    root.querySelectorAll('.card-board').forEach((card) => {
       const id = parseInt(card.dataset.boardId, 10);
       const name = card.querySelector('.card-title').textContent;
       const open = () => { if (window.WriteSysTabs) window.WriteSysTabs.openBoard(id, name); };
@@ -519,8 +514,7 @@ const WriteSysHome = {
         this.reload();
       });
     });
-    if (view === 'board' && this.board && this.board.board) this.wireBoardPage(root);
-    root.querySelectorAll('.card-scratchpad').forEach(card => {
+    root.querySelectorAll('.card-scratchpad').forEach((card) => {
       const id = parseInt(card.dataset.scratchpadId, 10);
       card.addEventListener('click', (e) => {
         if (e.target.closest('.card-del')) return;
