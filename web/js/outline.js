@@ -176,6 +176,10 @@ const WriteSysOutline = {
     this.el.innerHTML = `<nav class="outline-nav">` +
       `<span class="outline-caret" aria-hidden="true">◂</span>` +
       items.join('') + `</nav>`;
+    // Labels are heading text — curled like the pages they name.
+    if (window.WriteSysTextMarkers && window.WriteSysTextMarkers.curlQuotes) {
+      window.WriteSysTextMarkers.curlQuotes(this.el);
+    }
     this.el.classList.add('has-outline');
     this.caretEl = this.el.querySelector('.outline-caret');
 

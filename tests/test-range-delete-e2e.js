@@ -226,8 +226,8 @@ const psql = (sql) => execSync(
     await trash5.click();
     // apply(): alert → exit → refetch → re-render.
     await waitForRepagination(page, stamp5);
-    check('D5: mid-range failure alerts once with the failing id',
-      dialogs.length === 1 && dialogs[0].includes(failId) && dialogs[0].includes('review and retry'),
+    check('D5: mid-range failure alerts once, saying how many landed',
+      dialogs.length === 1 && /^Deleted 1 of \d+: the next failed \(500\)/.test(dialogs[0]),
       JSON.stringify(dialogs));
     check('D5: mode exits after the failure', !(await modeState()).modeOn);
     const okBefore = psql(`SELECT COUNT(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}' AND sentence_id='${picks.ab[0]}' AND text=''`);

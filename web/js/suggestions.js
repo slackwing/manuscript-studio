@@ -38,6 +38,10 @@ const WriteSysSuggestions = {
   canReview: false, // manage-suggestions (v3.1: covers OWN suggestions too)
   peopleRank: null,       // username → rank; null until People order loads
 
+  // A failed REFRESH keeps the rows already loaded: an empty store would
+  // hide every diff, and the edit modal would seed from the committed text,
+  // so the first keystroke overwrote the viewer's suggestion on the server.
+  // A failed FIRST load leaves loadFailed set and the modal refuses to open.
   async loadForMigration(migrationID) {
     if (!migrationID) return;
     try {
@@ -45,12 +49,19 @@ const WriteSysSuggestions = {
       this.rows = resp.suggestions || [];
       this.viewer = resp.viewer || (window.currentSession && window.currentSession.username) || '';
       this.canReview = !!resp.can_review;
+      this.loadedMigrationID = migrationID;
+      this.loadFailed = false;
       await this.ensurePeopleRank();
       this.rebuildMaps();
     } catch (err) {
-      console.warn('suggestions endpoint failed (ignored):', err.message || err);
-      this.rows = [];
-      this.rebuildMaps();
+      if (this.loadedMigrationID === migrationID) {
+        console.error('suggestions refresh failed — keeping the loaded ones:', err.message || err);
+      } else {
+        console.error('suggestions failed to load:', err.message || err);
+        this.rows = [];
+        this.loadFailed = true;
+        this.rebuildMaps();
+      }
     }
   // Counts on the chrome buttons derive from these rows — refresh them
     // whenever the rows change hands.
@@ -319,6 +330,10 @@ const WriteSysSuggestions = {
 
   openModal(sentenceId, opts) {
     if (document.getElementById('suggestion-modal')) return;
+    if (this.loadFailed) {
+      alert('Suggested edits did not load — reload the page to edit.');
+      return;
+    }
     opts = opts || {};
     const original = (window.WriteSysRenderer && window.WriteSysRenderer.sentenceMap)
       ? window.WriteSysRenderer.sentenceMap[sentenceId] || ''

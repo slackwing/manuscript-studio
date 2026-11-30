@@ -24,9 +24,10 @@
         document.body.dataset.paginated =
           String((parseInt(document.body.dataset.paginated || '0', 10) || 0) + 1);
 
-        if (window.WriteSysTextMarkers && window.WriteSysTextMarkers.curlQuotes) {
-          window.WriteSysTextMarkers.curlQuotes(document.body);
-        }
+        // No quote pass here: the page HTML is curled before pagination
+        // (renderer.js) and the outline curls its own labels. Curling
+        // document.body rewrote every text node on each render — an open
+        // pad editor's included.
 
         if (window.WriteSysRenderer) {
           window.WriteSysRenderer.applyResponsiveScaling();

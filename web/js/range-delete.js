@@ -273,20 +273,20 @@ const WriteSysRangeDelete = {
     const ids = this.range.slice();
     const firstId = ids[0];
     if (this.btn) { this.btn.disabled = true; this.btn.innerHTML = '…'; }
-    try {
-      // The shared write path (WriteSysSuggestions.putSuggestion) handles
-      // CSRF + 401. Mid-range failure aborts the loop: earlier PUTs stand,
-      // later sentences are never attempted; the refetch below reflects the
-      // partial state.
-      for (const id of ids) {
-        try {
-          await window.WriteSysSuggestions.putSuggestion(id, '');
-        } catch (e) {
-          throw new Error(`delete-suggestion failed on ${id} (${e.status || e.message})`);
-        }
+    // The shared write path (WriteSysSuggestions.putSuggestion) handles
+    // CSRF + 401. Mid-range failure stops the loop: earlier PUTs stand,
+    // later sentences are never attempted. Only the sentences whose delete
+    // landed go on to be accepted below — a sentence never reached may hold
+    // another suggestion of the viewer's, which must not be accepted.
+    const deleted = [];
+    for (const id of ids) {
+      try {
+        await window.WriteSysSuggestions.putSuggestion(id, '');
+        deleted.push(id);
+      } catch (e) {
+        alert(`Deleted ${deleted.length} of ${ids.length}: the next failed (${e.status || e.message}). Review and retry.`);
+        break;
       }
-    } catch (err) {
-      alert(err.message + ' — some sentences may already carry the suggestion; review and retry.');
     }
     this.exit();
     const r = window.WriteSysRenderer;
@@ -294,9 +294,9 @@ const WriteSysRangeDelete = {
     const S = window.WriteSysSuggestions;
     if (S && r) await S.loadForMigration(r.currentMigrationID);
     // A reviewer's deletions are accepted right away — the viewer's own
-    // empty suggestion on each sentence (failed PUTs have none to accept).
-    if (S && S.canReview && S.acceptMany) {
-      const res = await S.acceptMany(ids, S.viewer);
+    // empty suggestion on each sentence whose delete landed.
+    if (S && S.canReview && S.acceptMany && deleted.length) {
+      const res = await S.acceptMany(deleted, S.viewer);
       if (res.conflicts || res.failed) {
         alert(`Deleted ${res.accepted}.`
           + (res.conflicts ? ` ${res.conflicts} sentence${res.conflicts > 1 ? 's have' : ' has'} another edit already accepted — left as a suggestion.` : '')

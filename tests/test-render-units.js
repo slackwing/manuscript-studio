@@ -656,22 +656,29 @@ const { suggestEditor } = require('./test-utils');
         window.fetchJSON = async () => { throw new Error('boom'); };
         await S.loadForMigration(42);
         r.afterFailure = JSON.stringify(S.bySentenceId);
+        r.failedRefreshFlag = !!S.loadFailed;
+        await S.loadForMigration(43);
+        r.afterFirstFailure = JSON.stringify(S.bySentenceId);
+        r.failedFirstFlag = !!S.loadFailed;
         window.fetchJSON = async () => ({}); // no suggestions field
         await S.loadForMigration(42);
         r.noField = JSON.stringify(S.bySentenceId);
+        r.flagCleared = !S.loadFailed;
       } finally {
         window.fetchJSON = prevFetch;
         S.rows = [];
         S.rebuildMaps();
         S.bySentenceId = prevMap;
+        S.loadFailed = false;
       }
       return r;
     });
     check('S1: falsy migration id leaves the map untouched', out.nullIdKeepsMap === '{"pre":"x"}', out.nullIdKeepsMap);
     check('S1: response keyed into sentence_id → text map (empty text kept)',
       out.map === '{"s1":"t1","s2":""}', out.map);
-    check('S1: endpoint failure → empty map, non-fatal', out.afterFailure === '{}', out.afterFailure);
-    check('S1: missing suggestions field → empty map', out.noField === '{}', out.noField);
+    check('S1: a failed REFRESH (same migration) keeps the loaded map', out.afterFailure === '{"s1":"t1","s2":""}' && !out.failedRefreshFlag, out.afterFailure);
+    check('S1: a failed FIRST load (new migration) → empty map, store marked failed', out.afterFirstFailure === '{}' && out.failedFirstFlag, out.afterFirstFailure);
+    check('S1: missing suggestions field → empty map, failure cleared', out.noField === '{}' && out.flagCleared, out.noField);
   }
 
   // ---- S2: winner selection — rejected never renders; accepted wins ------
