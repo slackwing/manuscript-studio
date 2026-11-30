@@ -5,7 +5,7 @@
 #
 # SCRIPT_VERSION: bump on EVERY change to this file (CLAUDE.md N3).
 # Format: YYYY-MM-DD.N (N increments within the same day).
-SCRIPT_VERSION="2026-11-30.1"
+SCRIPT_VERSION="2026-11-30.2"
 
 set -euo pipefail
 
@@ -433,7 +433,10 @@ fi
 log_info "Waiting for server to be ready..."
 HEALTHY=0
 for _ in $(seq 1 30); do
-    if curl -s http://localhost:5001/health | grep -q "healthy"; then
+    # Ready = HTTP 200 ("healthy" or "degraded"); 503 "unhealthy" is not —
+    # grepping the body for "healthy" matched "unhealthy" too, and refused
+    # "degraded" (a normal first-boot state).
+    if curl -fs -o /dev/null http://localhost:5001/readyz; then
         HEALTHY=1
         break
     fi
