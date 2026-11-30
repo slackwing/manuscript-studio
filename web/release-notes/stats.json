@@ -78,38 +78,38 @@
  "releases": {
   "1.0": {
    "from": "fe017ea",
-   "to": "b7a323e",
+   "to": "9ad1b5b",
    "history": {
-    "commits": 118,
+    "commits": 122,
     "first": "2026-11-29",
     "last": "2026-11-30",
     "active_days": 2,
     "busiest_day": {
      "date": "2026-11-30",
-     "commits": 95
+     "commits": 99
     },
     "by_month": {
-     "2026-11": 118
+     "2026-11": 122
     }
    },
    "lines": {
-    "added": 23323,
-    "deleted": 20165,
-    "files_touched": 470
+    "added": 24354,
+    "deleted": 20203,
+    "files_touched": 476
    },
    "code": {
-    "go-test": 15766,
-    "go": 21828,
+    "go-test": 15790,
+    "go": 21838,
     "schema": 3116,
-    "js": 19174,
-    "js-test": 29384,
-    "html": 769,
+    "js": 19307,
+    "js-test": 29451,
+    "html": 1384,
     "css": 5548
    },
    "counts": {
     "changesets": 70,
-    "e2e_and_unit_test_files": 179,
-    "go_tests": 382
+    "e2e_and_unit_test_files": 181,
+    "go_tests": 383
    }
   }
  }
