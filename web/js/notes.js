@@ -355,8 +355,7 @@ const WriteSysNotes = {
     const R = window.WriteSysRenderer;
     const S = window.WriteSysSuggestions;
     const committed = (R && R.sentenceMap && R.sentenceMap[sentenceId]) || '';
-    const mine = S && S.bySentenceId ? S.bySentenceId[sentenceId] : undefined;
-    const text = mine !== undefined && String(mine).trim() !== '' ? mine : committed;
+    const text = S && !S.isDeletion(sentenceId, 'own') ? S.effectiveText(sentenceId, committed, 'own') : committed;
     return ND.noteDefault(text) || null;
   },
 

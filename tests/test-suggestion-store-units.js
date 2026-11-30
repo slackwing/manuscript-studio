@@ -26,6 +26,18 @@ const load = (viewer, rows, rank) => {
   S.rebuildMaps();
 };
 
+// ---- effective text: winner vs own, deletions ----
+load('me', [
+  { sentence_id: 'a', user_id: 'me', text: 'mine a' },
+  { sentence_id: 'a', user_id: 'you', text: 'yours a', review_status: 'accepted' },
+  { sentence_id: 'b', user_id: 'me', text: '' },
+]);
+check('effective winner: the accepted one', S.effectiveText('a', 'committed a'), 'yours a');
+check("effective own: the viewer's", S.effectiveText('a', 'committed a', 'own'), 'mine a');
+check('effective with no suggestion: the committed text', S.effectiveText('c', 'committed c'), 'committed c');
+check('a deletion proposal comes back empty', S.effectiveText('b', 'committed b', 'own'), '');
+check('isDeletion: an empty suggestion', [S.isDeletion('b', 'own'), S.isDeletion('a', 'own'), S.isDeletion('c')], [true, false, false]);
+
 // ---- the push gate (shared with Go) ----
 corpus.cases.forEach((c) => {
   load(c.viewer, c.rows);

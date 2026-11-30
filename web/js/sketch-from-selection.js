@@ -87,8 +87,8 @@ const WriteSysSketchFromSelection = {
     go.textContent = 'Creating…';
     try {
       const r = window.WriteSysRenderer;
-      const sug = (window.WriteSysSuggestions && window.WriteSysSuggestions.bySentenceId) || {};
-      const eff = (id) => (sug[id] !== undefined ? sug[id] : (r.sentenceMap[id] || ''));
+      const S = window.WriteSysSuggestions;
+      const eff = (id) => (S ? S.effectiveText(id, r.sentenceMap[id], 'own') : (r.sentenceMap[id] || ''));
       // Approximate raw of the selection: sentence texts carry their own
       // markers; unmarked neighbors joined with a space.
       let text = '';

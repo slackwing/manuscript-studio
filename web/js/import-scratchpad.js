@@ -386,8 +386,8 @@ const WriteSysImportScratchpad = {
     // edit and the canon region ride ONE suggestion (pushed/reverted
     // together). No ambiguity: the region always goes AFTER the boundary
     // sentence's current (effective) text.
-    const pending = (window.WriteSysSuggestions && window.WriteSysSuggestions.bySentenceId) || {};
-    const base = pending[target.sentenceId] !== undefined ? pending[target.sentenceId] : committed;
+    const S = window.WriteSysSuggestions;
+    const base = S ? S.effectiveText(target.sentenceId, committed, 'own') : committed;
     const content = ctx.variation.text.replace(/\s+$/, '');
     const openLine = `&sketch#${slug}{${label}}`;
     const endLine = `&end#${slug}`;

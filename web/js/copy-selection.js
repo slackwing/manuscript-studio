@@ -15,15 +15,13 @@ window.WriteSysCopySelection = {
   textFor(ids) {
     const R = window.WriteSysRenderer;
     const S = window.WriteSysSuggestions;
-    const sug = (S && S.renderBySentenceId) || {};
     const canon = (window.WriteSysCanonicalize && window.WriteSysCanonicalize.canonicalize) || ((t) => t);
     const keepMarkers = !(R && R.hiddenLayers && R.hiddenLayers.markers);
     let out = '';
     for (const id of ids) {
       const committed = String((R && R.sentenceMap && R.sentenceMap[id]) || '');
-      const suggestion = sug[id];
-      if (suggestion !== undefined && String(suggestion).trim() === '') continue; // deleted
-      let text = canon(suggestion !== undefined ? suggestion : committed);
+      if (S && S.isDeletion(id)) continue; // a deletion proposal: copied as gone
+      let text = canon(S ? S.effectiveText(id, committed) : committed);
       if (!keepMarkers) text = this.stripMarkers(text);
       const lead = text.startsWith('\n\n') ? '\n\n' : (text.startsWith('\n\t') ? '\n\t' : '');
       const body = this.tidy(text.slice(lead.length));

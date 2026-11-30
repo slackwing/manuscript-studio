@@ -154,6 +154,23 @@ const WriteSysSuggestions = {
   // The push button's live count: the server's push gate (Go
   // suggestion.PushSet), held to it by a shared corpus
   // (tests/fixtures/push-set-cases.json).
+  // A sentence's text with its pending suggestion applied (reader review
+  // F9: this was recomputed inline at each use). whose: 'winner' — what the
+  // book shows (accepted, else People order) — or 'own', the viewer's. An
+  // EMPTY suggestion is a deletion proposal: it comes back as '' and
+  // isDeletion() says so; what a deletion means is the caller's (the book
+  // strikes it, copy drops it, a note's default keeps the committed words).
+  effectiveText(sentenceId, committed, whose = 'winner') {
+    const map = whose === 'own' ? this.bySentenceId : this.renderBySentenceId;
+    const s = map[sentenceId];
+    return s !== undefined ? s : (committed || '');
+  },
+  isDeletion(sentenceId, whose = 'winner') {
+    const map = whose === 'own' ? this.bySentenceId : this.renderBySentenceId;
+    const s = map[sentenceId];
+    return s !== undefined && String(s).trim() === '';
+  },
+
   acceptedCount(scope) {
     const pending = this._pendingSentences();
     return new Set(this.rows.filter(s => !s.stale && s.review_status === 'accepted'

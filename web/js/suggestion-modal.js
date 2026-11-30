@@ -312,7 +312,7 @@
     opts = opts || {};
     const R = window.WriteSysRenderer;
     const original = (R && R.sentenceMap && R.sentenceMap[sentenceId]) || '';
-    const openCurrent = store.bySentenceId[sentenceId] !== undefined ? store.bySentenceId[sentenceId] : original;
+    const openCurrent = store.effectiveText(sentenceId, original, 'own');
     const versions = historyVersions(sentenceId, original);
     const mineRow = () => (store.rowsBySentence[sentenceId] || []).find((r) => r.user_id === store.viewer);
     const others = (store.rowsBySentence[sentenceId] || []).filter((r) => r.user_id !== store.viewer);
@@ -610,7 +610,7 @@
       modal.remove();
       const pinnedTop = pin.pinnedTop();
       pin.unlock(); // before anything measures: the re-render anchors on the pre-edit spot
-      const finalText = store.bySentenceId[sentenceId] !== undefined ? store.bySentenceId[sentenceId] : original;
+      const finalText = store.effectiveText(sentenceId, original, 'own');
       await showEdited(store, sentenceId, { changed: finalText !== openCurrent, pinnedTop });
       return true;
     }

@@ -138,8 +138,8 @@ const WriteSysImportDocx = {
     content = String(content || '').replace(/\s+$/, '');
     if (!r || !content) return;
     const committed = r.sentenceMap[sentenceId] || '';
-    const pending = (window.WriteSysSuggestions && window.WriteSysSuggestions.bySentenceId) || {};
-    const base = pending[sentenceId] !== undefined ? pending[sentenceId] : committed;
+    const S = window.WriteSysSuggestions;
+    const base = S ? S.effectiveText(sentenceId, committed, 'own') : committed;
     const join = /^[#&]/.test(content) ? '\n\n' : '\n\t';
     const suggested = `${base.replace(/\s+$/, '')}${join}${content}`;
 
