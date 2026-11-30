@@ -19,6 +19,7 @@
        chrome-less page; the shared modal machinery mounts the pad with the
        overlay pinned open (html.pad-page — scratchpad.css). The shell owns
        header, tab bar, and closing (its × flushes the editor first). -->
+  <script src="js/shell.js"></script>
   <script src="js/vendor/smartquotes.min.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/session-guard.js"></script>
@@ -56,10 +57,7 @@
       const title = document.getElementById('spm-title');
       if (title) {
         title.addEventListener('input', () => {
-          try {
-            const tabs = window.top && window.top.WriteSysTabs;
-            if (tabs) tabs.rename('scratchpad', id, (title.value || 'Untitled').trim());
-          } catch (e) { /* shell gone — standalone open, nothing to sync */ }
+          window.WriteSysShell.rename('scratchpad', id, (title.value || 'Untitled').trim());
         });
       }
     })();

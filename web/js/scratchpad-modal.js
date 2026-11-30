@@ -37,7 +37,7 @@ const WriteSysScratchpadModal = {
     // In the SHELL, a pad that lives in a pinned tab FOCUSES that tab —
     // never a second copy in a modal. (Cards, deep links, everything routes
     // through here.) Framed pages fall through to the in-frame modal.
-    if (window.top === window && /home\.html$/.test(location.pathname)) {
+    if (!window.WriteSysShell.embedded && /home\.html$/.test(location.pathname)) {
       const tabs = window.WriteSysTabs;
       if (tabs && tabs.isPinned('scratchpad', scratchpadId)) {
         tabs.activate('s' + scratchpadId);

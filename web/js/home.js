@@ -685,19 +685,10 @@ const WriteSysHome = {
     return made;
   },
 
-  renameTab(id, name) {
-    try {
-      const T = (window.top && window.top.WriteSysTabs) || window.WriteSysTabs;
-      if (T && T.rename) T.rename('board', id, name);
-    } catch (e) { /* standalone */ }
-  },
+  renameTab(id, name) { window.WriteSysShell.rename('board', id, name); },
 
   closeBoardTab(id) {
-    try {
-      const T = (window.top && window.top.WriteSysTabs) || window.WriteSysTabs;
-      if (T && T.close) { T.close('board', id); return; }
-    } catch (e) { /* standalone */ }
-    window.location.href = 'home.html';
+    if (!window.WriteSysShell.close('board', id)) window.location.href = 'home.html';
   },
 
   async createPad() {

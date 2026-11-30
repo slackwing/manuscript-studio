@@ -20,8 +20,8 @@
  */
 (function () {
   const HOLD_MS = 600;
-  const IS_SHELL = (() => { try { return window.self === window.top; } catch (e) { return false; } })();
-  const shell = () => { try { return window.top.WriteSysMantras || null; } catch (e) { return null; } };
+  const IS_SHELL = !window.WriteSysShell.embedded;
+  const shell = () => window.WriteSysShell.get('WriteSysMantras');
 
   // ---- the shell's veil ----
   let features = null;   // last api/features payload (shell)

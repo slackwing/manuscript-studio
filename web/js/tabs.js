@@ -35,7 +35,7 @@ window.WriteSysTabs = (function () {
   const MIN_PANE = 480; // px — a pane's CONTENT never lays out narrower than this
   const SNAP = 140;     // px — closer than this to a screen edge, the divider magnets shut
   // Inside a panel iframe: no bar, no auto-pin, page hides its own chrome.
-  const EMBED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  const EMBED = window.WriteSysShell.embedded;
   if (EMBED) document.documentElement.classList.add('embedded');
 
   // Links — in the shell and inside every panel iframe — go through the
@@ -569,9 +569,8 @@ window.WriteSysTabs = (function () {
     const c = classify(href, opts.base);
     if (!c) return false;
     if (EMBED) {
-      try {
-        return window.top.WriteSysTabs.route(new URL(href, opts.base || location.href).href, { name: opts.name });
-      } catch (e) { return false; } // cross-origin surprise — caller navigates
+      // The shell's own router (shell.js); false → the caller navigates.
+      return window.WriteSysShell.route(new URL(href, opts.base || location.href).href, { name: opts.name });
     }
     if (!SHELL) {
       // Standalone page: tabs live in the shell — pin here, land there.
@@ -908,6 +907,8 @@ window.WriteSysTabs = (function () {
     return p ? closeTab(p) : undefined;
   };
 
+  // keyFor: a tab's key, so callers never hand-build one ('m' + id).
+  const keyFor = (type, id) => keyOf({ type, id });
   return { pin, close, rename, isPinned, render, openManuscript, openPad, openSettings, openCheatsheet, openBoard, activate, rememberAt,
-    route, paneRoot, _classify: classify };
+    keyFor, route, paneRoot, _classify: classify };
 })();

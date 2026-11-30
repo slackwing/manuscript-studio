@@ -145,12 +145,11 @@
     }
   }
 
-  // The top window's guard, when we're framed inside the shell; else null.
+  // The shell's guard, when we're a panel inside it (shell.js); else null —
+  // a standalone page shows its own modal.
   function topGuard() {
-    try {
-      if (window.top === window) return null;
-      return window.top.WriteSysSessionGuard || null;
-    } catch (_) { return null; } // cross-origin top: keep the modal local
+    const S = window.WriteSysShell;
+    return S && S.embedded ? S.get('WriteSysSessionGuard') : null;
   }
 
   window.WriteSysSessionGuard = {

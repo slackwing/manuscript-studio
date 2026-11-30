@@ -85,12 +85,10 @@ export const ScratchpadModal = {
     // manuscript panel's own frame).
     const pinBtn = overlay.querySelector('#spm-pin');
     pinBtn.addEventListener('click', async () => {
-      let tabs = null;
-      try { tabs = (window.top && window.top.WriteSysTabs) || window.WriteSysTabs; } catch (e) { tabs = window.WriteSysTabs; }
-      if (!tabs) return;
+      if (!window.WriteSysShell.get('WriteSysTabs')) return;
       const name = (overlay.querySelector('#spm-title').value || 'Untitled').trim();
       await this.close(); // flush; refuses (keeps the modal) if a save is failing
-      if (!this.overlay) tabs.openPad(scratchpadId, name);
+      if (!this.overlay) window.WriteSysShell.openPad(scratchpadId, name);
     });
     if (!PAGE_MODE) {
       this._esc = (e) => { if (e.key === 'Escape') this.close(); };

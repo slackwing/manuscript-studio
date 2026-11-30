@@ -40,11 +40,9 @@ const WriteSysSettings = {
         return;
       }
       if (status) status.textContent = '';
-      try {
-        const top = window.top || window;
-        if (top.WriteSysMantras) top.WriteSysMantras.refresh();
-        if (top.WriteSysHome && top.WriteSysHome.reload) top.WriteSysHome.reload();
-      } catch (e) { /* standalone page */ }
+      const mantras = window.WriteSysShell.get('WriteSysMantras');
+      if (mantras) mantras.refresh();
+      window.WriteSysShell.reloadHome();
     });
   },
 

@@ -698,11 +698,7 @@ const WriteSysRenderer = {
       history.replaceState(null, '', url);
     } catch (e) { /* URL surprise — the other two stores still land */ }
     try { if (this.manuscriptId) localStorage.setItem('ms_at:' + this.manuscriptId, sentenceId); } catch (e) { /* storage blocked */ }
-    try {
-      if (window.self !== window.top && window.top.WriteSysTabs && window.top.WriteSysTabs.rememberAt) {
-        window.top.WriteSysTabs.rememberAt('m' + this.manuscriptId, sentenceId);
-      }
-    } catch (e) { /* cross-origin parent — standalone after all */ }
+    if (this.manuscriptId) window.WriteSysShell.rememberAt('manuscript', this.manuscriptId, sentenceId);
   },
 
   // The first sentence still on screen — the re-render's scroll anchor.

@@ -339,8 +339,7 @@ if (typeof window !== 'undefined') {
         if (!id) return;
         const href = 'home.html?view=daily&manuscript_id=' + id;
         if (window.WriteSysTabs && window.WriteSysTabs.route(href)) return; // shell tab move (from a panel too)
-        let top = window; try { top = window.top || window; } catch (e) { /* keep window */ }
-        top.location.href = href;
+        window.WriteSysShell.navigate(href);
       });
     }
   };
