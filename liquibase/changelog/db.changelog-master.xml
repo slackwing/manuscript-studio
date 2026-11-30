@@ -76,5 +76,6 @@
     <include file="changelog/067-username-text.xml"/>
     <include file="changelog/068-drop-point-event-deleted-at.xml"/>
     <include file="changelog/069-drop-sentence-array-index.xml"/>
+    <include file="changelog/070-drop-sentence-id-array.xml"/>
 
 </databaseChangeLog>

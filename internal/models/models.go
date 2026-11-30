@@ -69,8 +69,8 @@ const (
 
 // Result fields (BranchName, SentenceCount, *_Count) are zero until
 // Status == "done"; consumers must filter. A migration's sentence order is
-// sentence(migration_id, ordinal) — the stored sentence_id_array copy is no
-// longer read or written (it duplicated that order; dropped later).
+// sentence(migration_id, ordinal) (a stored sentence_id_array copy was
+// dropped by 070).
 type Migration struct {
 	MigrationID       int        `json:"migration_id"`
 	ManuscriptID      int        `json:"manuscript_id"`
