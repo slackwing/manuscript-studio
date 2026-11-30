@@ -214,7 +214,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
 
   // ---- a board's cards open the modal too ----
-  const b = await page.evaluate(async () => window.WriteSysHome.api('api/boards', { method: 'POST', body: JSON.stringify({ name: 'Modal board' }) }));
+  const b = await page.evaluate(async () => window.WriteSysHttp.post('api/boards', { name: 'Modal board' }));
   await page.evaluate((id) => window.WriteSysTabs.openBoard(id, 'Modal board'), b.board_id);
   await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
   const frame = page.frames().find((f) => f.url().includes('view=board'));
@@ -222,7 +222,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await frame.evaluate((id) => document.querySelector(`.board-page .note-tile[data-note-id="${id}"] .note-tile-ctx`).click(), seeded.noteId);
   await frame.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
   check('on a board, a card opens the same modal', (await frame.locator('.nm-overlay .nm-card').count()) === 5);
-  await page.evaluate(async (id) => { await window.WriteSysHome.api(`api/boards/${id}`, { method: 'DELETE' }); await window.WriteSysTabs.close('board', id); }, b.board_id);
+  await page.evaluate(async (id) => { await window.WriteSysHttp.del(`api/boards/${id}`); await window.WriteSysTabs.close('board', id); }, b.board_id);
   await page.evaluate(() => { try { localStorage.removeItem('ms_pinned_tabs'); localStorage.removeItem('ms_split'); sessionStorage.removeItem('ms_split_session'); } catch (e) {} });
   await browser.close();
   console.log(failed ? `\n❌ ${failed} check(s) failed` : '\n✅ Test passed');

@@ -113,8 +113,7 @@
   let manuscriptsPromise = null;
   function listManuscripts() {
     if (!manuscriptsPromise) {
-      manuscriptsPromise = fetch('api/home', { credentials: 'same-origin' })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('home ' + r.status))))
+      manuscriptsPromise = WriteSysHttp.get('api/home')
         .then((d) => (d.manuscripts || []).map((m) => ({ id: m.manuscript_id, name: m.display_name || m.name })));
       manuscriptsPromise.catch(() => { manuscriptsPromise = null; });
     }

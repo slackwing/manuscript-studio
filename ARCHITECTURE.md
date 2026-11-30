@@ -418,7 +418,7 @@ GitHub repo so they can open a PR. Single-user, single-repo, GitHub-only.
 
 | File | Responsibility |
 |------|---------------|
-| `auth.js` | Login, session, `authenticatedFetch` (auto-redirects to `login.html` on any 401 so an expired session can't silently break the UI). |
+| `auth.js` | Session helpers, the CSRF getter and `WriteSysHttp` — the one transport every API call goes through (credentials, CSRF on writes, JSON, `ApiError`). 401 → in-place re-login lives in `session-guard.js`'s fetch hook. |
 | `renderer.js` | Top-level render pipeline. See render-order constraint in §6.6. |
 | `annotations.js` | Sticky-note CRUD, color picker, two-click complete, auto-jump to next annotated sentence. |
 | `history.js` | Left-margin history bars (see §6.5). |

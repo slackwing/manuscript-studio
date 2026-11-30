@@ -163,12 +163,10 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   await waitForPagination(otherPage);
   const ELSEWHERE = 'FROMOTHERDEVICE' + Date.now();
   const putStatus = await otherPage.evaluate(async ({ s, text }) => {
-    const res = await authenticatedFetch(`api/sentences/${s}/suggestion`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
-    return res.status;
+    try {
+      await window.WriteSysHttp.put(`api/sentences/${s}/suggestion`, { text });
+      return 200;
+    } catch (e) { return e.status || 0; }
   }, { s: sid, text: ELSEWHERE + ' rest of the sentence.' });
   check('other device wrote a suggestion', putStatus >= 200 && putStatus < 300, `HTTP ${putStatus}`);
   await other.close();
@@ -220,11 +218,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   await waitForPagination(otherPage2);
   const ELSEWHERE2 = 'OTHERDEV' + Date.now();
   await otherPage2.evaluate(async ({ s, text }) => {
-    await authenticatedFetch(`api/sentences/${s}/suggestion`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
+    await window.WriteSysHttp.put(`api/sentences/${s}/suggestion`, { text });
   }, { s: theirSid, text: ELSEWHERE2 + ' their sentence.' });
   await other2.close();
 

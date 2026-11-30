@@ -83,7 +83,7 @@ const WriteSysStats = {
   async load() {
     let fresh;
     try {
-      fresh = await fetchJSON(`${this.apiBaseUrl}/manuscripts/${this.manuscriptId}/wordcount-history`);
+      fresh = await WriteSysHttp.get(`${this.apiBaseUrl}/manuscripts/${this.manuscriptId}/wordcount-history`);
     } catch (e) {
       console.error('stats: failed to load wordcount history', e);
       fresh = this.data ? this.data : null; // a failed refresh keeps what's shown

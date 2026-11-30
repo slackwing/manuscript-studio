@@ -96,7 +96,7 @@ const bodyOf = (id) => psql(`SELECT coalesce(body, '') FROM note WHERE note_id =
     await page.waitForSelector('.nm-overlay', { state: 'detached', timeout: 5000 }).catch(() => {});
 
     // ---- a popover opened from the note modal on a board sits above it ----
-    const board = await page.evaluate(async () => window.WriteSysHome.api('api/boards', { method: 'POST', body: JSON.stringify({ name: 'Popover board' }) }));
+    const board = await page.evaluate(async () => window.WriteSysHttp.post('api/boards', { name: 'Popover board' }));
     await page.evaluate((id) => window.WriteSysTabs.openBoard(id, 'Popover board'), board.board_id);
     await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
     const frame = page.frames().find((f) => f.url().includes('view=board'));
@@ -113,7 +113,7 @@ const bodyOf = (id) => psql(`SELECT coalesce(body, '') FROM note WHERE note_id =
     });
     check('a chip menu opened from the note modal on a board is above the modal (clickable)', onTop);
     await page.keyboard.press('Escape');
-    await page.evaluate(async (id) => { await window.WriteSysHome.api(`api/boards/${id}`, { method: 'DELETE' }); await window.WriteSysTabs.close('board', id); }, board.board_id);
+    await page.evaluate(async (id) => { await window.WriteSysHttp.del(`api/boards/${id}`); await window.WriteSysTabs.close('board', id); }, board.board_id);
     await page.evaluate(() => { try { localStorage.removeItem('ms_pinned_tabs'); localStorage.removeItem('ms_split'); sessionStorage.removeItem('ms_split_session'); } catch (e) {} });
 
     // ---- the book margin: a failed save is shown and retried; a recolour sends only the colour ----

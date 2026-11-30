@@ -11,9 +11,6 @@
  * targets must be committed sentences with no pending suggestion.
  */
 const WriteSysImportScratchpad = {
-  // THE CSRF getter is auth.js's getCSRFToken — no per-file copies.
-  csrf() { return window.getCSRFToken() || ''; },
-
   // The go-button's ONE label: creation and the error-path reset both use it
   // (the two hand-typed strings had drifted, Place vs Canonize).
   GO_LABEL: 'Place',
@@ -321,7 +318,7 @@ const WriteSysImportScratchpad = {
     if (!holder) return;
     const q = (document.getElementById('im-q') || { value: '' }).value.trim();
     try {
-      const data = await fetchJSON(`api/variations?q=${encodeURIComponent(q)}`, {}, false);
+      const data = await WriteSysHttp.get(`api/variations?q=${encodeURIComponent(q)}`);
       const rows = (data.variations || []).filter(v => (v.preview || '').trim());
       if (rows.length === 0) {
         holder.innerHTML = '<span class="im-muted">No variations with text yet — write in a sketch widget first.</span>';
@@ -365,7 +362,7 @@ const WriteSysImportScratchpad = {
     // Fresh full text + eligibility straight from the source of truth.
     let ctx;
     try {
-      ctx = await fetchJSON(`api/variations/${sel.variation_id}`, {}, false);
+      ctx = await WriteSysHttp.get(`api/variations/${sel.variation_id}`);
     } catch (e) {
       return this.showError('Could not load the variation: ' + e.message);
     }
@@ -415,22 +412,20 @@ const WriteSysImportScratchpad = {
       // ONE request: the region's suggestion and the canonize (snapshot +
       // group pointer) land together in one server transaction — a failure
       // leaves the book and the sketch as they were.
-      const can = await fetch(`api/variations/${sel.variation_id}/canonize`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({ manuscript_id: r.manuscriptId, sentence_id: target.sentenceId, text: suggested }),
-      });
-      if (can.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
-      if (!can.ok) throw new Error(`placing failed (${can.status}): ${(await can.text()).slice(0, 200)}`);
+      try {
+        await WriteSysHttp.post(`api/variations/${sel.variation_id}/canonize`,
+          { manuscript_id: r.manuscriptId, sentence_id: target.sentenceId, text: suggested });
+      } catch (e) {
+        if (e.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
+        throw e.status ? new Error(`placing failed (${e.status}): ${e.body.slice(0, 200)}`) : e;
+      }
 
       // Now that this sketch is canonized, offer to freeze all its variations
       // (they're no longer a work-in-progress). Individual ones can be
       // unfrozen later. Best-effort — a failure here doesn't undo the canonize.
       if (window.confirm('Freeze all variations? (You can unfreeze select ones individually.)')) {
         try {
-          await fetch(`api/sketches/${encodeURIComponent(slug)}/freeze-all`, {
-            method: 'POST', headers: { 'X-CSRF-Token': this.csrf() },
-          });
+          await WriteSysHttp.post(`api/sketches/${encodeURIComponent(slug)}/freeze-all`);
         } catch (e) { /* non-fatal */ }
       }
 

@@ -66,9 +66,7 @@ const WriteSysPush = {
       return;
     }
     try {
-      const data = await fetchJSON(
-        `${this.apiBaseUrl}/manuscripts/${r.manuscriptId}/migrations/${r.currentMigrationID}/push-state`
-      );
+      const data = await WriteSysHttp.get(`${this.apiBaseUrl}/manuscripts/${r.manuscriptId}/migrations/${r.currentMigrationID}/push-state`);
       this._branchExists = !!data.branch_exists;
       this._compareURL = data.compare_url || '';
       this._storage = data.storage || 'github';
@@ -225,13 +223,7 @@ const WriteSysPush = {
       : `Accept ${n} uncontested suggested edit${n === 1 ? '' : 's'} from everyone?`)) return;
     try {
       this._setBusy('accept');
-      const resp = await authenticatedFetch(
-        `${this.apiBaseUrl}/migrations/${r.currentMigrationID}/accept-uncontested`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scope: variant }),
-        });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      await WriteSysHttp.post(`${this.apiBaseUrl}/migrations/${r.currentMigrationID}/accept-uncontested`, { scope: variant });
       if (window.WriteSysSuggestions) await window.WriteSysSuggestions.loadForMigration(r.currentMigrationID);
       await r.renderManuscript({});
     } catch (err) {
@@ -249,20 +241,14 @@ const WriteSysPush = {
     try {
       this._setBusy('push');
       const url = `${this.apiBaseUrl}/manuscripts/${r.manuscriptId}/migrations/${r.currentMigrationID}/push-suggestions`;
-      const resp = await authenticatedFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope: variant === 'own' ? 'own-accepted' : 'all-accepted' }),
-      });
-      if (!resp.ok) {
-        const body = await resp.text().catch(() => '');
-        if (resp.status === 409) {
-          alert('Manuscript has been updated since this page loaded — please refresh.');
-          return;
-        }
-        throw new Error(`HTTP ${resp.status}: ${body.slice(0, 300)}`);
+      let data;
+      try {
+        data = await WriteSysHttp.post(url, { scope: variant === 'own' ? 'own-accepted' : 'all-accepted' });
+      } catch (e) {
+        if (e.status !== 409) throw e;
+        alert('Manuscript has been updated since this page loaded — please refresh.');
+        return;
       }
-      const data = await resp.json();
       if (data.compare_url) this._compareURL = data.compare_url;
       if (data.skipped > 0) {
         alert(`${data.applied} ${this._isLocal() ? 'committed' : 'pushed'}; ${data.skipped} skipped.`);
@@ -288,7 +274,7 @@ const WriteSysPush = {
     if (!r || !r.manuscriptId || !commitSHA) return;
     for (let i = 0; i < 30; i++) {
       try {
-        const data = await fetchJSON(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${r.manuscriptId}`);
+        const data = await WriteSysHttp.get(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${r.manuscriptId}`);
         if (data && data.commit_hash === commitSHA) return;
       } catch (e) { /* keep polling */ }
       await new Promise(res => setTimeout(res, 500));

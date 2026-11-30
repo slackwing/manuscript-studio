@@ -63,7 +63,7 @@ async function until(fn, timeoutMs = 8000, stepMs = 200) {
   };
 
   try {
-    // In-page login → csrf in localStorage (authenticatedFetch depends on it).
+    // In-page login → csrf in localStorage (the transport sends it).
     await page.goto(`${BASE_URL}/login.html`);
     await page.evaluate(async ([u, p]) => {
       const r = await fetch('api/login', {

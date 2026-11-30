@@ -3,19 +3,9 @@
 // Returns the session JSON, or redirects to login and returns null if unauthenticated.
 async function checkAuth() {
   try {
-    const response = await fetch('api/session', {
-      credentials: 'include'
-    });
-
-    if (!response.ok) {
-      window.location.href = 'login.html';
-      return null;
-    }
-
-    const session = await response.json();
-    return session;
+    return await WriteSysHttp.get('api/session');
   } catch (error) {
-    console.error('Auth check failed:', error);
+    if (!(error instanceof ApiError)) console.error('Auth check failed:', error);
     window.location.href = 'login.html';
     return null;
   }
@@ -26,11 +16,7 @@ async function logout() {
     // Every mutating session route requires the CSRF header (server
     // middleware), logout included — a forged logout is a nuisance, and one
     // rule for all routes is the point.
-    await fetch('api/logout', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'X-CSRF-Token': getCSRFToken() || '' }
-    });
+    await WriteSysHttp.post('api/logout');
   } catch (error) {
     console.error('Logout failed:', error);
   } finally {
@@ -40,17 +26,9 @@ async function logout() {
 
 async function getSession() {
   try {
-    const response = await fetch('api/session', {
-      credentials: 'include'
-    });
-
-    if (!response.ok) {
-      return null;
-    }
-
-    return await response.json();
+    return await WriteSysHttp.get('api/session');
   } catch (error) {
-    console.error('Failed to get session:', error);
+    if (!(error instanceof ApiError)) console.error('Failed to get session:', error);
     return null;
   }
 }
@@ -63,51 +41,59 @@ function getCSRFToken() {
   return (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token'));
 }
 
-// fetch() with credentials and an X-CSRF-Token header on state-changing
-// methods. On 401, the in-place session guard takes over when present (dim +
-// re-login modal, no reload — unsaved work survives); the hard redirect to
-// login.html is only the fallback for pages that don't load the guard.
-async function authenticatedFetch(url, options = {}) {
-  options.credentials = 'include';
+// THE transport (CLAUDE.md principle: one way to call the server). Every
+// API call in web/ goes through WriteSysHttp — tests/test-one-transport.js
+// keeps raw fetch() out of everything else. Same-origin credentials, the
+// CSRF header on writes, a JSON body in. Resolves to the parsed JSON body
+// (text for a non-JSON body, null for an empty one); rejects with an
+// ApiError {status, body, data} — data is the body parsed when it is JSON —
+// whose message is the server's own words (a JSON body's "error", else its
+// text), or "HTTP <status>" when it sent none. 401 → login modal and 403 → CSRF
+// resync live in session-guard.js's fetch hook, under every call.
+class ApiError extends Error {
+  constructor(status, body) {
+    let data = null;
+    try { data = body ? JSON.parse(body) : null; } catch (_) { /* plain text */ }
+    const said = data && typeof data.error === 'string' ? data.error : body;
+    super(said || `HTTP ${status}`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
+    this.data = data;
+  }
+}
 
-  if (options.method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(options.method.toUpperCase())) {
-    const csrfToken = getCSRFToken();
-    if (csrfToken) {
-      options.headers = options.headers || {};
-      options.headers['X-CSRF-Token'] = csrfToken;
+const WriteSysHttp = {
+  ApiError,
+  // opts: { headers, keepalive, signal } pass through to fetch. A FormData
+  // or Blob body is sent as is; anything else (not undefined) as JSON.
+  async request(method, url, body, opts = {}) {
+    const init = { method, credentials: 'same-origin', headers: { ...(opts.headers || {}) } };
+    if (opts.keepalive) init.keepalive = true;
+    if (opts.signal) init.signal = opts.signal;
+    if (method !== 'GET' && method !== 'HEAD') {
+      const token = getCSRFToken();
+      if (token) init.headers['X-CSRF-Token'] = token;
     }
-  }
+    if (body !== undefined) {
+      const raw = (typeof FormData !== 'undefined' && body instanceof FormData) ||
+        (typeof Blob !== 'undefined' && body instanceof Blob);
+      if (!raw) init.headers['Content-Type'] = 'application/json';
+      init.body = raw ? body : JSON.stringify(body);
+    }
+    const response = await fetch(url, init);
+    let text = '';
+    try { text = await response.text(); } catch (_) { /* aborted body */ }
+    if (!response.ok) throw new ApiError(response.status, text.trim().slice(0, 500));
+    if (!text) return null;
+    const type = (response.headers && response.headers.get('content-type')) || '';
+    return type.toLowerCase().includes('application/json') ? JSON.parse(text) : text;
+  },
+  get(url, opts) { return this.request('GET', url, undefined, opts); },
+  post(url, body, opts) { return this.request('POST', url, body, opts); },
+  put(url, body, opts) { return this.request('PUT', url, body, opts); },
+  patch(url, body, opts) { return this.request('PATCH', url, body, opts); },
+  del(url, body, opts) { return this.request('DELETE', url, body, opts); },
+};
+window.WriteSysHttp = WriteSysHttp;
 
-  const response = await fetch(url, options);
-  if (response.status === 401) {
-    if (window.WriteSysSessionGuard) window.WriteSysSessionGuard.requireLogin();
-    else window.location.href = 'login.html';
-  }
-  return response;
-}
-
-// Fetch JSON; on non-OK or non-JSON responses throws Error with a truncated
-// body in .message — friendlier to debug than a bare JSON.parse error.
-async function fetchJSON(url, options = {}, authenticated = true) {
-  const response = authenticated
-    ? await authenticatedFetch(url, options)
-    : await fetch(url, options);
-
-  if (!response.ok) {
-    let body = '';
-    try { body = (await response.text()).slice(0, 500); } catch (_) {}
-    const err = new Error(`HTTP ${response.status}: ${body || response.statusText}`);
-    err.status = response.status;
-    err.body = body;
-    throw err;
-  }
-
-  const contentType = response.headers.get('content-type') || '';
-  if (!contentType.toLowerCase().includes('application/json')) {
-    let body = '';
-    try { body = (await response.text()).slice(0, 500); } catch (_) {}
-    throw new Error(`Expected JSON, got ${contentType || 'no content-type'}: ${body}`);
-  }
-
-  return response.json();
-}

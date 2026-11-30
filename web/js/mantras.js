@@ -30,8 +30,7 @@
 
   async function loadFeatures() {
     try {
-      const r = await fetch('api/features', { credentials: 'same-origin' });
-      features = r.ok ? await r.json() : null;
+      features = await WriteSysHttp.get('api/features');
     } catch (e) { features = null; }
     return features;
   }
@@ -56,8 +55,7 @@
     const grid = v.querySelector('.mantras-grid');
     let notes = [];
     try {
-      const r = await fetch('api/boards/' + features.mantras_board_id, { credentials: 'same-origin' });
-      if (r.ok) notes = ((await r.json()).notes) || [];
+      notes = (await WriteSysHttp.get('api/boards/' + features.mantras_board_id)).notes || [];
     } catch (e) { notes = []; }
     grid.innerHTML = '';
     grid.style.setProperty('--mv-cols', String(W.squareCols(notes.length)));

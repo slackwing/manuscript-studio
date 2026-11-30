@@ -29,23 +29,23 @@ const WriteSysHome = {
 
   async reload() {
     try {
-      this.data = await fetchJSON('api/home', {}, false);
+      this.data = await WriteSysHttp.get('api/home');
       // A board (BOARDS_PLAN.md): its own payload — board, rules, notes.
       if (this.view() === 'board') {
         const bid = new URLSearchParams(window.location.search).get('board_id') || '';
-        this.board = await fetchJSON('api/boards/' + encodeURIComponent(bid), {}, false);
+        this.board = await WriteSysHttp.get('api/boards/' + encodeURIComponent(bid));
       }
       // The daily-tasks view has its own payload (date-seeded task pick).
       if (this.view() === 'daily') {
         const mid = new URLSearchParams(window.location.search).get('manuscript_id') || '';
-        this.daily = await fetchJSON('api/daily-tasks?manuscript_id=' + encodeURIComponent(mid), {}, false);
+        this.daily = await WriteSysHttp.get('api/daily-tasks?manuscript_id=' + encodeURIComponent(mid));
       }
       // Points grid (default view only): the FULL per-day history — the
       // bulldozer cascade needs every day since the first point. v3: the
       // points surfaces belong to the POINTER role (award-points).
       if (this.view() === 'home'
           && window.WriteSysActions && window.WriteSysActions.hasAnywhere('award-points')) {
-        try { this.points = await fetchJSON('api/points-daily', {}, false); }
+        try { this.points = await WriteSysHttp.get('api/points-daily'); }
         catch (e) { this.points = null; } // grid is an enhancement, not a gate
       } else {
         this.points = null;
@@ -509,7 +509,7 @@ const WriteSysHome = {
       if (del) del.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!window.confirm(`Delete board "${name}"?`)) return;
-        try { await this.api(`api/boards/${id}`, { method: 'DELETE' }); } catch (err) { alert('Could not delete the board.'); return; }
+        try { await WriteSysHttp.del(`api/boards/${id}`); } catch (err) { alert('Could not delete the board.'); return; }
         if (window.WriteSysTabs) await window.WriteSysTabs.close('board', id);
         this.reload();
       });
@@ -528,27 +528,17 @@ const WriteSysHome = {
         e.stopPropagation();
         const title = card.querySelector('.card-title').textContent;
         if (!window.confirm(`Delete scratchpad "${title}"? (Soft-deleted — recoverable from the database.)`)) return;
-        await fetch(`api/scratchpads/${id}`, {
-          method: 'DELETE',
-          headers: { 'X-CSRF-Token': getCSRFToken() || '' },
-        });
+        try { await WriteSysHttp.del(`api/scratchpads/${id}`); } catch (_) { /* the card stays on reload */ }
         this.reload();
       });
     });
-  },
-
-  api(url, opts = {}) {
-    const csrf = getCSRFToken() || '';
-    return fetch(url, Object.assign({ credentials: 'same-origin' }, opts, {
-      headers: Object.assign({ 'X-CSRF-Token': csrf }, opts.body ? { 'Content-Type': 'application/json' } : {}, opts.headers || {}),
-    })).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.status === 204 ? null : r.json(); });
   },
 
   // ---- Boards (BOARDS_PLAN.md) -------------------------------------------
   async createBoard() {
     const now = new Date();
     let b;
-    try { b = await this.api('api/boards', { method: 'POST', body: JSON.stringify({ name: `Untitled ${now.getMonth() + 1}/${now.getDate()}` }) }); } catch (e) { return; }
+    try { b = await WriteSysHttp.post('api/boards', { name: `Untitled ${now.getMonth() + 1}/${now.getDate()}` }); } catch (e) { return; }
     await this.reload();
     if (window.WriteSysTabs) window.WriteSysTabs.openBoard(b.board_id, b.name);
   },
@@ -564,7 +554,7 @@ const WriteSysHome = {
       const name = nameEl.value.trim();
       if (!name) { nameEl.value = B.board.name; return; }
       try {
-        await this.api(`api/boards/${id}`, { method: 'PUT', body: JSON.stringify({ name }) });
+        await WriteSysHttp.put(`api/boards/${id}`, { name });
         B.board.name = name;
         this.renameTab(id, name);
       } catch (e) { nameEl.value = B.board.name; }
@@ -573,7 +563,7 @@ const WriteSysHome = {
     const delBtn = root.querySelector('.board-delete');
     if (delBtn) delBtn.addEventListener('click', async () => {
       if (!window.confirm(`Delete board "${B.board.name}"?`)) return;
-      await this.api(`api/boards/${id}`, { method: 'DELETE' }).catch(() => {});
+      await WriteSysHttp.del(`api/boards/${id}`).catch(() => {});
       this.closeBoardTab(id);
     });
     // The sort (060), applied after the rules: recent | manuscript.
@@ -587,7 +577,7 @@ const WriteSysHome = {
         value: B.board.sort || 'recent',
         loadOptions: async () => ['recent', 'manuscript'].map((v) => ({ value: v, label: v })),
         onPick: async (v) => {
-          try { await this.api(`api/boards/${id}`, { method: 'PUT', body: JSON.stringify({ sort: v }) }); B.board.sort = v; } catch (e) { /* unchanged */ }
+          try { await WriteSysHttp.put(`api/boards/${id}`, { sort: v }); B.board.sort = v; } catch (e) { /* unchanged */ }
           mountSort();
           this.refreshBoardNotes();
         },
@@ -601,7 +591,7 @@ const WriteSysHome = {
       cfg.manuscripts = {
         list: B.manuscripts || [],
         selected: (B.board.manuscript_ids || []).slice(),
-        onChange: (ids) => this.api(`api/boards/${id}`, { method: 'PUT', body: JSON.stringify({ manuscript_ids: ids }) }),
+        onChange: (ids) => WriteSysHttp.put(`api/boards/${id}`, { manuscript_ids: ids }),
       };
       cfg.onChange = () => this.refreshBoardNotes();
       this.boardEditor = RE.mount(host, cfg);
@@ -611,7 +601,7 @@ const WriteSysHome = {
   async refreshBoardNotes() {
     const id = this.board && this.board.board && this.board.board.board_id;
     if (!id) return;
-    try { this.board = await fetchJSON('api/boards/' + id, {}, false); } catch (e) { return; }
+    try { this.board = await WriteSysHttp.get('api/boards/' + id); } catch (e) { return; }
     const grid = document.querySelector('#home-root .board-page [data-note-grid]');
     const count = document.querySelector('#home-root .board-head .home-count');
     if (!grid) return;
@@ -668,7 +658,7 @@ const WriteSysHome = {
       dims.color ? { color: dims.color } : {},
       text && text.trim() ? { body: text } : {},
       dims.task_type ? { task_type: dims.task_type, priority: dims.priority, impact: dims.impact } : {});
-    const made = await this.api(`api/boards/${id}/notes`, { method: 'POST', body: JSON.stringify(payload) });
+    const made = await WriteSysHttp.post(`api/boards/${id}/notes`, payload);
     await this.settleTyped(made.note_id, text, textarea);
     await this.refreshBoardNotes();
     if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(made.note_id, { focus: true });
@@ -707,13 +697,10 @@ const WriteSysHome = {
 
   async createPad() {
     const now = new Date();
-    const r = await fetch('api/scratchpads', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCSRFToken() || '' },
-      body: JSON.stringify({ title: `Untitled ${now.getMonth() + 1}/${now.getDate()}` }),
-    });
-    if (!r.ok) return;
-    const pad = await r.json();
+    let pad;
+    try {
+      pad = await WriteSysHttp.post('api/scratchpads', { title: `Untitled ${now.getMonth() + 1}/${now.getDate()}` });
+    } catch (_) { return; }
     await this.reload();
     window.WriteSysScratchpadModal.open(pad.scratchpad_id);
   },

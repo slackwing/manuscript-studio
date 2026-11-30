@@ -29,17 +29,16 @@ const WriteSysSettings = {
     const box = document.getElementById('pl-mantras');
     const status = document.getElementById('pl-status');
     if (!box) return;
-    let r = await fetch('api/features', { credentials: 'same-origin' });
-    if (r.ok) { const f = await r.json(); box.checked = !!f.mantras; }
+    try { box.checked = !!(await WriteSysHttp.get('api/features')).mantras; } catch (_) { /* stays off */ }
     box.addEventListener('change', async () => {
       const on = box.checked;
-      r = await fetch('api/features/mantras', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({ on }),
-      });
-      if (!r.ok) { if (status) status.textContent = 'Save failed.'; box.checked = !on; return; }
+      try {
+        await WriteSysHttp.put('api/features/mantras', { on });
+      } catch (_) {
+        if (status) status.textContent = 'Save failed.';
+        box.checked = !on;
+        return;
+      }
       if (status) status.textContent = '';
       try {
         const top = window.top || window;
@@ -47,12 +46,6 @@ const WriteSysSettings = {
         if (top.WriteSysHome && top.WriteSysHome.reload) top.WriteSysHome.reload();
       } catch (e) { /* standalone page */ }
     });
-  },
-
-  // The one token getter (auth.js): the localStorage copy is the one a
-  // re-login refreshes, so it must win over the page-load sessionStorage copy.
-  csrf() {
-    return getCSRFToken() || '';
   },
 
   wireInput(id, isTask) {
@@ -67,8 +60,7 @@ const WriteSysSettings = {
 
   async reload() {
     try {
-      const r = await fetch('api/task-types', { credentials: 'same-origin' });
-      this.types = (await r.json()).task_types || [];
+      this.types = (await WriteSysHttp.get('api/task-types')).task_types || [];
     } catch (e) {
       document.getElementById('tt-status').textContent = 'Failed to load task types.';
       return;
@@ -98,13 +90,7 @@ const WriteSysSettings = {
         // Throwing on failure makes buildColorDot revert the dot — the dot
         // must never show a color the server didn't accept.
         onPick: async (color) => {
-          const r = await fetch(`api/task-types/${encodeURIComponent(t.name)}/color`, {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-            body: JSON.stringify({ color }),
-          });
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          await WriteSysHttp.put(`api/task-types/${encodeURIComponent(t.name)}/color`, { color });
           t.color = color;
         },
       });
@@ -127,13 +113,7 @@ const WriteSysSettings = {
           t.scores_points = !was;
           sync();
           try {
-            const r = await fetch(`api/task-types/${encodeURIComponent(t.name)}/points`, {
-              method: 'PUT',
-              credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-              body: JSON.stringify({ scores_points: !was }),
-            });
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            await WriteSysHttp.put(`api/task-types/${encodeURIComponent(t.name)}/points`, { scores_points: !was });
           } catch (err) {
             t.scores_points = was; // the star never shows a state the server refused
             sync();
@@ -148,12 +128,7 @@ const WriteSysSettings = {
       del.addEventListener('click', async (e) => {
         e.stopPropagation();
         try {
-          const r = await fetch(`api/task-types/${encodeURIComponent(t.name)}`, {
-            method: 'DELETE',
-            credentials: 'same-origin',
-            headers: { 'X-CSRF-Token': this.csrf() },
-          });
-          if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+          await WriteSysHttp.del(`api/task-types/${encodeURIComponent(t.name)}`);
         } catch (err) { /* chip stays on reload if the delete failed */ }
         await this.reload();
       });
@@ -196,14 +171,7 @@ const WriteSysSettings = {
       group.splice(to, 0, group.splice(from, 1)[0]);
       const names = isTaskGroup ? other.concat(group) : group.concat(other);
       try {
-        const r = await fetch('api/task-types/order', {
-          method: 'PUT',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-          body: JSON.stringify({ names }),
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        this.types = (await r.json()).task_types || this.types;
+        this.types = (await WriteSysHttp.put('api/task-types/order', { names })).task_types || this.types;
         this.render();
       } catch (err) {
         await this.reload(); // server order wins on failure
@@ -222,14 +190,7 @@ const WriteSysSettings = {
       return;
     }
     try {
-      const r = await fetch('api/task-types', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({ names, is_task: isTask }),
-      });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      this.types = (await r.json()).task_types || this.types;
+      this.types = (await WriteSysHttp.post('api/task-types', { names, is_task: isTask })).task_types || this.types;
       input.value = '';
       status.textContent = '';
       this.render();
@@ -268,12 +229,9 @@ WriteSysSettings.initMarkers = async function () {
   const status = document.getElementById('mk-status');
   const MS = window.WriteSysMarkerSymbols;
   if (!rows || !MS) return;
-  const req = (method, slug, body) => fetch(`api/marker-symbols/${encodeURIComponent(slug)}`, {
-    method,
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  // true when the server took it
+  const req = (method, slug, body) =>
+    WriteSysHttp.request(method, `api/marker-symbols/${encodeURIComponent(slug)}`, body).then(() => true, () => false);
   const cfg = (slug) => MS.map[slug] || { symbol: 'default', attention: 0 };
   const row = (slug) => {
     const div = document.createElement('div');
@@ -293,8 +251,7 @@ WriteSysSettings.initMarkers = async function () {
       b.title = key;
       b.innerHTML = `<svg width="9" height="13" viewBox="0 0 9 13" aria-hidden="true">${MS.SHAPES[key]}</svg>`;
       b.onclick = async () => {
-        const r = await req('PUT', slug, { symbol: key });
-        if (!r.ok) { status.textContent = 'Save failed.'; return; }
+        if (!(await req('PUT', slug, { symbol: key }))) { status.textContent = 'Save failed.'; return; }
         MS.map[slug] = { ...cfg(slug), symbol: key };
         shapes.querySelectorAll('.mk-shape').forEach(x => x.classList.toggle('active', x === b));
         status.textContent = '';
@@ -315,8 +272,7 @@ WriteSysSettings.initMarkers = async function () {
     att.addEventListener('change', async () => {
       const v = Math.max(-99, Math.min(99, parseInt(att.value, 10) || 0));
       att.value = String(v);
-      const r = await req('PUT', slug, { attention: v });
-      if (!r.ok) { status.textContent = 'Save failed.'; return; }
+      if (!(await req('PUT', slug, { attention: v }))) { status.textContent = 'Save failed.'; return; }
       MS.map[slug] = { ...cfg(slug), attention: v };
       status.textContent = '';
     });
@@ -327,8 +283,7 @@ WriteSysSettings.initMarkers = async function () {
     x.title = 'Remove';
     x.textContent = '×';
     x.onclick = async () => {
-      const r = await req('DELETE', slug);
-      if (!r.ok) { status.textContent = 'Remove failed.'; return; }
+      if (!(await req('DELETE', slug))) { status.textContent = 'Remove failed.'; return; }
       delete MS.map[slug];
       div.remove();
     };
@@ -342,13 +297,13 @@ WriteSysSettings.initMarkers = async function () {
   if (disp) {
     disp.checked = !!MS.display;
     disp.addEventListener('change', async () => {
-      const r = await fetch('api/marker-display', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({ on: disp.checked }),
-      });
-      if (!r.ok) { status.textContent = 'Save failed.'; disp.checked = !disp.checked; return; }
+      try {
+        await WriteSysHttp.put('api/marker-display', { on: disp.checked });
+      } catch (_) {
+        status.textContent = 'Save failed.';
+        disp.checked = !disp.checked;
+        return;
+      }
       MS.display = disp.checked;
       status.textContent = '';
     });
@@ -359,8 +314,7 @@ WriteSysSettings.initMarkers = async function () {
     const slug = input.value.trim().replace(/^#/, '');
     if (!/^[a-z0-9-]{1,64}$/.test(slug)) { status.textContent = 'Slugs are a–z, 0–9, dashes.'; return; }
     if (rows.querySelector(`.mk-row[data-slug="${CSS.escape(slug)}"]`)) { input.value = ''; return; }
-    const r = await req('PUT', slug, {}); // server defaults: ※ / 0
-    if (!r.ok) { status.textContent = 'Save failed.'; return; }
+    if (!(await req('PUT', slug, {}))) { status.textContent = 'Save failed.'; return; } // server defaults: ※ / 0
     MS.map[slug] = { symbol: 'default', attention: 0 };
     rows.appendChild(row(slug));
     input.value = '';
@@ -374,9 +328,7 @@ WriteSysSettings.initMarkers = async function () {
 WriteSysSettings.openNoteModal = async function (noteId) {
   let note;
   try {
-    const r = await fetch(`api/notes/${noteId}`, { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    note = await r.json();
+    note = await WriteSysHttp.get(`api/notes/${noteId}`);
   } catch (e) {
     alert('Could not load the note.');
     return;
@@ -413,9 +365,7 @@ WriteSysSettings.reloadActions = async function () {
   const status = document.getElementById('na-status');
   let actions;
   try {
-    const r = await fetch('api/note-actions', { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    actions = (await r.json()).actions || [];
+    actions = (await WriteSysHttp.get('api/note-actions')).actions || [];
   } catch (e) {
     status.textContent = 'Failed to load note actions.';
     return;
@@ -451,15 +401,10 @@ WriteSysSettings.reloadActions = async function () {
         settled = true;
         if (commit && inp.value && inp.value !== iso) {
           try {
-            await fetch('api/note-actions/date', {
-              method: 'PUT',
-              credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-              body: JSON.stringify({
-                kind: a.kind,
-                id: a.kind === 'points' ? a.event_id : a.note_id,
-                date: inp.value,
-              }),
+            await WriteSysHttp.put('api/note-actions/date', {
+              kind: a.kind,
+              id: a.kind === 'points' ? a.event_id : a.note_id,
+              date: inp.value,
             });
           } catch (err) { /* reload shows the truth either way */ }
         }
@@ -496,7 +441,6 @@ WriteSysSettings.reloadActions = async function () {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'na-undo';
-    const req = { credentials: 'same-origin', headers: { 'X-CSRF-Token': this.csrf() } };
     if (a.kind === 'points') {
       // "edit N points" → inline number input. Enter/blur commits: 0 unawards
       // (deletes the event), any other value edits it in place.
@@ -519,16 +463,8 @@ WriteSysSettings.reloadActions = async function () {
           const n = parseInt(inp.value, 10);
           if (commit && Number.isFinite(n) && n >= 0 && n !== a.points) {
             try {
-              if (n === 0) {
-                await fetch(`api/point-events/${a.event_id}`, { ...req, method: 'DELETE' });
-              } else {
-                await fetch(`api/point-events/${a.event_id}`, {
-                  ...req,
-                  method: 'PUT',
-                  headers: { ...req.headers, 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ points: n }),
-                });
-              }
+              if (n === 0) await WriteSysHttp.del(`api/point-events/${a.event_id}`);
+              else await WriteSysHttp.put(`api/point-events/${a.event_id}`, { points: n });
             } catch (err) { /* reload shows the truth either way */ }
           }
           this.reloadActions();
@@ -541,13 +477,13 @@ WriteSysSettings.reloadActions = async function () {
       };
     } else if (a.kind === 'hidden') {
       btn.textContent = 'undo hide';
-      btn.onclick = () => fetch(`api/notes/${a.note_id}/unhide`, { ...req, method: 'POST' }).then(() => this.reloadActions());
+      btn.onclick = () => WriteSysHttp.post(`api/notes/${a.note_id}/unhide`).catch(() => {}).then(() => this.reloadActions());
     } else if (a.kind === 'deleted') {
       btn.textContent = 'undo delete';
-      btn.onclick = () => fetch(`api/notes/${a.note_id}/restore`, { ...req, method: 'POST' }).then(() => this.reloadActions());
+      btn.onclick = () => WriteSysHttp.post(`api/notes/${a.note_id}/restore`).catch(() => {}).then(() => this.reloadActions());
     } else {
       btn.textContent = 'undo complete';
-      btn.onclick = () => fetch(`api/notes/${a.note_id}/uncomplete`, { ...req, method: 'POST' }).then(() => this.reloadActions());
+      btn.onclick = () => WriteSysHttp.post(`api/notes/${a.note_id}/uncomplete`).catch(() => {}).then(() => this.reloadActions());
     }
     undoTd.appendChild(btn);
     tr.appendChild(undoTd);
@@ -573,9 +509,7 @@ WriteSysSettings.reloadSuggestionHistory = async function () {
   const status = document.getElementById('se-status');
   let events;
   try {
-    const r = await fetch('api/suggestion-history', { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    events = (await r.json()).events || [];
+    events = (await WriteSysHttp.get('api/suggestion-history')).events || [];
   } catch (e) {
     status.textContent = 'Failed to load suggested-edit history.';
     return;

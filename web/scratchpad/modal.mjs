@@ -130,10 +130,7 @@ export const ScratchpadModal = {
       (dl.sketchId && dl.ordinal ? `&sketch=${dl.sketchId}&variation=${dl.ordinal}` : '');
     history.replaceState(null, '', url);
     // Landing-page recency stamp (fire-and-forget; cards sort by this).
-    fetch(`api/scratchpads/${scratchpadId}/opened`, {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': window.getCSRFToken() || '' },
-    }).catch(() => {});
+    window.WriteSysHttp.post(`api/scratchpads/${scratchpadId}/opened`).catch(() => {});
     window.WriteSysScratchpad = this.editor; // test / power-user hook
     this.setupManuscriptLink(scratchpadId);
     window.dispatchEvent(new CustomEvent('scratchpad-modal-opened', { detail: { scratchpadId } }));
@@ -155,23 +152,13 @@ export const ScratchpadModal = {
     if (!el || !window.WriteSysNoteWidget) return;
     let linkedId = null, linkedName = '';
     try {
-      const r = await fetch(`api/scratchpads/${scratchpadId}`, { credentials: 'same-origin' });
-      if (r.ok) {
-        const d = await r.json();
-        linkedId = (d.scratchpad && d.scratchpad.linked_manuscript_id) || null;
-        linkedName = (d.scratchpad && d.scratchpad.linked_manuscript_name) || '';
-      }
+      const d = await window.WriteSysHttp.get(`api/scratchpads/${scratchpadId}`);
+      linkedId = (d.scratchpad && d.scratchpad.linked_manuscript_id) || null;
+      linkedName = (d.scratchpad && d.scratchpad.linked_manuscript_name) || '';
     } catch (e) { /* leave unlinked */ }
 
     const HINT = 'Link scratchpad to manuscript. Causes all NEW elements (sketches, notes, etc.) in the scratchpad to be linked to the manuscript by default.';
-    const put = async (mid) => {
-      const r = await fetch(`api/scratchpads/${scratchpadId}/link`, {
-        method: 'PUT', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.getCSRFToken() || '' },
-        body: JSON.stringify({ manuscript_id: mid }),
-      });
-      return r.ok ? r.json() : Promise.reject(new Error('link ' + r.status));
-    };
+    const put = (mid) => window.WriteSysHttp.put(`api/scratchpads/${scratchpadId}/link`, { manuscript_id: mid });
 
     // THE shared manuscript chip (js/manuscript-chip.js) — identical look and
     // behavior to sketch widgets and note cards.

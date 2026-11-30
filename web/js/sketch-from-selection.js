@@ -14,7 +14,6 @@
  * navigates to the group's home widget.
  */
 const WriteSysSketchFromSelection = {
-  csrf() { return getCSRFToken() || ''; },
 
   init() {
     if (!document.getElementById('manuscript-content')) return; // book page only
@@ -25,8 +24,7 @@ const WriteSysSketchFromSelection = {
       e.preventDefault();
       e.stopPropagation();
       try {
-        const r = await fetch(`api/sketches/${encodeURIComponent(glyph.dataset.slug)}/home`, { credentials: 'same-origin' });
-        const home = await r.json();
+        const home = await WriteSysHttp.get(`api/sketches/${encodeURIComponent(glyph.dataset.slug)}/home`);
         if (home.scratchpad_id > 0) {
           window.location.hash = `#scratchpad=${home.scratchpad_id}&sketch=${encodeURIComponent(glyph.dataset.slug)}&variation=${home.ordinal}`;
         } else {
@@ -65,7 +63,7 @@ const WriteSysSketchFromSelection = {
     // Existing pads for the append option.
     (async () => {
       try {
-        const home = await (await fetch('api/home', { credentials: 'same-origin' })).json();
+        const home = await WriteSysHttp.get('api/home');
         const sel = document.getElementById('ssm-pad-pick');
         if (!sel) return;
         sel.innerHTML = (home.scratchpads || []).map(p =>
@@ -109,15 +107,10 @@ const WriteSysSketchFromSelection = {
       // two anchor suggestions around the selection in one transaction —
       // a failure leaves neither a sketch without anchors nor an orphan pad.
       const firstId = rangeIds[0];
-      const resp = await fetch('api/sketches/from-selection', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({
-          manuscript_id: r.manuscriptId, text, scratchpad_id: padId,
-          first_sentence_id: firstId, last_sentence_id: rangeIds[rangeIds.length - 1],
-        }),
+      await WriteSysHttp.post('api/sketches/from-selection', {
+        manuscript_id: r.manuscriptId, text, scratchpad_id: padId,
+        first_sentence_id: firstId, last_sentence_id: rangeIds[rangeIds.length - 1],
       });
-      if (!resp.ok) throw new Error((await resp.text()).trim() || String(resp.status));
       this.close();
       if (window.WriteSysRangeDelete) window.WriteSysRangeDelete.exit();
       if (window.WriteSysSuggestions) await window.WriteSysSuggestions.loadForMigration(r.currentMigrationID);

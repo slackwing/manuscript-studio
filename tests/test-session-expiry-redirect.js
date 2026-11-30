@@ -41,12 +41,10 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     await context.clearCookies();
     if (withoutSession.length) await context.addCookies(withoutSession);
 
-    // Trigger any authenticatedFetch — its 401 handler is what surfaces the
-    // expiry. Since the app-wide session guard landed (fe601df), the book
-    // page shows the IN-PLACE re-login modal (unsaved work survives) instead
-    // of hard-redirecting; login.html is only the fallback for pages that
-    // don't load the guard.
-    await page.evaluate(() => window.authenticatedFetch('api/session'));
+    // Any API call surfaces the expiry: the session guard's fetch hook
+    // (session-guard.js) shows the IN-PLACE re-login modal on a 401, so
+    // unsaved work survives.
+    await page.evaluate(() => window.WriteSysHttp.get('api/session').catch(() => {}));
 
     await page.waitForSelector('.msg-overlay', { timeout: 20000 });
     assert(true, 'in-place re-login modal appears on 401');

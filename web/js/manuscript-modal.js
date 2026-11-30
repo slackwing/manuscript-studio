@@ -33,7 +33,10 @@ const WriteSysManuscriptModal = {
   _manuscript: null,  // settings mode: the row from GET meta
   _nameTouched: false,
 
-  csrf() { return getCSRFToken() || ''; },
+  // A failed write's message: the server's own text, else the network's.
+  _fail(e) {
+    this._error(e instanceof WriteSysHttp.ApiError ? e.message : 'Network error: ' + e.message);
+  },
 
   esc(t) {
     return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -49,9 +52,7 @@ const WriteSysManuscriptModal = {
   async openSettings(manuscriptId) {
     let m;
     try {
-      const r = await fetch(`api/manuscripts/${manuscriptId}/meta`);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      m = await r.json();
+      m = await WriteSysHttp.get(`api/manuscripts/${manuscriptId}/meta`);
     } catch (e) {
       alert('Failed to load manuscript settings: ' + e.message);
       return;
@@ -112,10 +113,8 @@ const WriteSysManuscriptModal = {
     const id = this._manuscript.manuscript_id;
     let data;
     try {
-      const r = await fetch(`api/manuscripts/${id}/people`);
-      if (!r.ok) return; // no access info — leave the section out
-      data = await r.json();
-    } catch (e) { return; }
+      data = await WriteSysHttp.get(`api/manuscripts/${id}/people`);
+    } catch (e) { return; } // no access info — leave the section out
     const manageable = data.manageable_roles || [];
 
     const render = () => {
@@ -140,13 +139,13 @@ const WriteSysManuscriptModal = {
       host.querySelectorAll('.msm-role-x').forEach(btn => {
         btn.addEventListener('click', async () => {
           const chip = btn.closest('.msm-role-chip');
-          const resp = await fetch(`api/manuscripts/${id}/roles`, {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-            body: JSON.stringify({ username: chip.dataset.user, role: chip.dataset.role }),
-          });
-          if (resp.status === 409) { this._error('Cannot remove the last admin.'); return; }
-          if (!resp.ok) { this._error(await resp.text()); return; }
+          try {
+            await WriteSysHttp.del(`api/manuscripts/${id}/roles`, { username: chip.dataset.user, role: chip.dataset.role });
+          } catch (e) {
+            if (e.status === 409) this._error('Cannot remove the last admin.');
+            else this._fail(e);
+            return;
+          }
           const m = data.members.find(x => x.username === chip.dataset.user);
           if (m) m.roles = m.roles.filter(r => r !== chip.dataset.role);
           data.members = data.members.filter(x => x.roles.length);
@@ -166,9 +165,7 @@ const WriteSysManuscriptModal = {
           if (!q) { closeAc(); return; }
           acTimer = setTimeout(async () => {
             try {
-              const r = await fetch(`api/users/search?q=${encodeURIComponent(q)}`);
-              if (!r.ok) { closeAc(); return; }
-              const { users } = await r.json();
+              const { users } = await WriteSysHttp.get(`api/users/search?q=${encodeURIComponent(q)}`);
               const names = (users || []).filter(u => u.startsWith(userInput.value.trim().toLowerCase()));
               if (!names.length) { closeAc(); return; }
               acBox.innerHTML = names.map(u => `<div class="msm-user-ac-item">${this.esc(u)}</div>`).join('');
@@ -192,12 +189,9 @@ const WriteSysManuscriptModal = {
         const username = host.querySelector('#msm-add-user').value.trim();
         const role = host.querySelector('#msm-add-role').value;
         if (!username) return;
-        const resp = await fetch(`api/manuscripts/${id}/roles`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-          body: JSON.stringify({ username, role }),
-        });
-        if (!resp.ok) { this._error(await resp.text()); return; }
+        try {
+          await WriteSysHttp.post(`api/manuscripts/${id}/roles`, { username, role });
+        } catch (e) { this._fail(e); return; }
         let m = data.members.find(x => x.username === username);
         if (!m) { m = { username, roles: [] }; data.members.push(m); }
         if (!m.roles.includes(role)) m.roles.push(role);
@@ -273,16 +267,10 @@ const WriteSysManuscriptModal = {
     const go = document.getElementById('msm-go');
     go.disabled = true;
     const v = this._values();
-    let r;
+    let created;
     try {
-      r = await fetch('api/manuscripts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify(v),
-      });
-    } catch (e) { this._error('Network error: ' + e.message); return; }
-    if (!r.ok) { this._error(await r.text()); return; }
-    const created = await r.json();
+      created = await WriteSysHttp.post('api/manuscripts', v);
+    } catch (e) { this._fail(e); return; }
     const id = created.manuscript.manuscript_id;
 
     // The bootstrap migration of a seeded one-liner is fast — poll briefly,
@@ -290,16 +278,14 @@ const WriteSysManuscriptModal = {
     go.textContent = 'Creating…';
     for (let i = 0; i < 30; i++) {
       try {
-        const lr = await fetch(`api/migrations/latest?manuscript_id=${id}`);
-        if (lr.ok) {
-          // Open the new book as a TAB (shell) — the modal must be gone first.
-          this.close();
-          const href = `./?manuscript_id=${id}`;
-          const name = created.manuscript.display_name || created.manuscript.name;
-          if (!(window.WriteSysTabs && window.WriteSysTabs.route(href, { name }))) window.location.href = href;
-          return;
-        }
-      } catch (e) { /* keep polling */ }
+        await WriteSysHttp.get(`api/migrations/latest?manuscript_id=${id}`);
+        // Open the new book as a TAB (shell) — the modal must be gone first.
+        this.close();
+        const href = `./?manuscript_id=${id}`;
+        const name = created.manuscript.display_name || created.manuscript.name;
+        if (!(window.WriteSysTabs && window.WriteSysTabs.route(href, { name }))) window.location.href = href;
+        return;
+      } catch (e) { /* not migrated yet: keep polling */ }
       await new Promise(res => setTimeout(res, 500));
     }
     // Bootstrap slow/failed — land on home; the card shows "not synced yet".
@@ -316,15 +302,9 @@ const WriteSysManuscriptModal = {
       if (v[f.key] !== undefined) patch[f.key] = f.type === 'number' ? v[f.key] : String(v[f.key]);
     });
     if (!Object.keys(patch).length) { this.close(); return; }
-    let r;
     try {
-      r = await fetch(`api/manuscripts/${this._manuscript.manuscript_id}/meta`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify(patch),
-      });
-    } catch (e) { this._error('Network error: ' + e.message); return; }
-    if (!r.ok) { this._error(await r.text()); return; }
+      await WriteSysHttp.patch(`api/manuscripts/${this._manuscript.manuscript_id}/meta`, patch);
+    } catch (e) { this._fail(e); return; }
     window.dispatchEvent(new CustomEvent('manuscript-modal-saved', { detail: { manuscript_id: this._manuscript.manuscript_id } }));
     this.close();
   },
@@ -375,11 +355,8 @@ if (typeof window !== 'undefined') {
     const id = e.detail && e.detail.manuscript_id;
     if (!nameEl || !id) return;
     try {
-      const r = await fetch(`api/manuscripts/${id}/meta`);
-      if (r.ok) {
-        const m = await r.json();
-        nameEl.textContent = m.display_name || m.name;
-      }
+      const m = await WriteSysHttp.get(`api/manuscripts/${id}/meta`);
+      nameEl.textContent = m.display_name || m.name;
     } catch (err) { /* next reload will catch up */ }
   });
 }

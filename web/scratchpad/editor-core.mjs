@@ -31,7 +31,7 @@ import {
   addRowAfter, deleteRow, addColumnAfter, deleteColumn, deleteTable,
 } from './vendor/prosemirror.mjs';
 import { schema, modernizeDoc } from './schema.mjs';
-import { csrf, bookData, variationApi, uploadImage } from './api.mjs';
+import { bookData, variationApi, uploadImage } from './api.mjs';
 import { scrollDiag } from './scroll.mjs';
 import {
   SketchView, variationFlushers, dirtyVariations, refreshSketchSiblings,
@@ -99,7 +99,7 @@ const listCommand = (listType) => (state, dispatch, view) => {
  * imageInput}. destroy() flushes any unsaved changes (doc AND variations).
  */
 export async function createScratchpadEditor(els, scratchpadId) {
-  const data = await fetchJSON(`api/scratchpads/${scratchpadId}`, {}, false);
+  const data = await WriteSysHttp.get(`api/scratchpads/${scratchpadId}`);
   const pad = data.scratchpad;
   // The doc's draft net: written when a save fails and when the page goes
   // away unsaved (pagehide); restored here when it is newer than what the
@@ -395,17 +395,7 @@ export async function createScratchpadEditor(els, scratchpadId) {
       const run = saving.catch(() => {}).then(async () => {
         const payload = JSON.parse(body);
         payload.base_revision = revision;
-        const r = await fetch(`api/scratchpads/${scratchpadId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-          body: JSON.stringify(payload),
-        });
-        if (!r.ok) {
-          const err = new Error(String(r.status));
-          err.status = r.status;
-          throw err;
-        }
-        const res = await r.json().catch(() => ({}));
+        const res = (await window.WriteSysHttp.put(`api/scratchpads/${scratchpadId}`, payload)) || {};
         if (typeof res.revision === 'number') revision = res.revision;
       });
       saving = run;

@@ -7,7 +7,7 @@
 //   Toolbar/menus — insert-block-node-selection
 //
 // READ-ONLY against the dev server: no fixture data is touched — network for
-// apiCall is stubbed via page.route, bookData's fetchJSON is replaced with a
+// apiCall is stubbed via page.route, bookData's WriteSysHttp.get is replaced with a
 // counting fake, and everything else is in-memory.
 //
 // Technique note: since the module split (CODE_REVIEW_AUG_2026.md §1, phase
@@ -325,8 +325,8 @@ const { BASE_URL, loginAsTestUser } = require('./test-utils');
         await apiCall('GET', 'api/__unit/errempty');
         t('apiCall: empty-body failure throws', false, 'resolved');
       } catch (e) {
-        t('apiCall: empty body → message falls back to the status code',
-          e.message === '418' && e.status === 418, `${e.status}/${e.message}`);
+        t('apiCall: empty body → message falls back to "HTTP <status>"',
+          e.message === 'HTTP 418' && e.status === 418, `${e.status}/${e.message}`);
       }
       t('apiCall: 204 → null', (await apiCall('DELETE', 'api/__unit/nocontent')) === null);
       const ok = await apiCall('POST', 'api/__unit/okjson', { x: 1 });
@@ -335,15 +335,15 @@ const { BASE_URL, loginAsTestUser } = require('./test-utils');
     }
 
     // ---- bookdata-cache-semantics (:211–229) ------------------------------
-    // bookData calls the bare global fetchJSON — swap in a counting fake
+    // bookData calls the app's transport (WriteSysHttp.get) — swap in a counting fake
     // (restored after). This is the real module's cache now (real import, not
     // a blob copy) — but this page never opens a pad, so the app has cached
     // nothing, and the ids used here (901–903) are synthetic.
     {
-      const realFetchJSON = window.fetchJSON;
+      const realGet = window.WriteSysHttp.get;
       let latest = 0, manu = 0, sugg = 0;
       let fail902 = true, failSug = false;
-      window.fetchJSON = async (url) => {
+      window.WriteSysHttp.get = async (url) => {
         if (url.includes('migrations/latest')) {
           latest++;
           if (url.includes('=902') && fail902) { const e = new Error('down'); e.status = 500; throw e; }
@@ -382,7 +382,7 @@ const { BASE_URL, loginAsTestUser } = require('./test-utils');
         t('bookData: suggestions failure tolerated (empty sugMap, data kept)',
           r6.sentences.length === 1 && Object.keys(r6.sugMap).length === 0, JSON.stringify(r6.sugMap));
       } finally {
-        window.fetchJSON = realFetchJSON;
+        window.WriteSysHttp.get = realGet;
       }
     }
 

@@ -19,7 +19,6 @@
  *   })  → { reload() }
  */
 (function () {
-  const csrf = () => getCSRFToken() || '';
 
   function mount(host, cfg) {
     const W = window.WriteSysNoteWidget;
@@ -153,20 +152,14 @@
     return { reload: renderList, renderPicker };
   }
 
-  // A fetch that throws the server's text on a non-OK response.
-  async function call(url, opts = {}) {
-    const r = await fetch(url, Object.assign({ credentials: 'same-origin' }, opts, {
-      headers: Object.assign({ 'X-CSRF-Token': csrf() }, opts.body ? { 'Content-Type': 'application/json' } : {}, opts.headers || {}),
-    }));
-    if (!r.ok) throw new Error((await r.text()).trim() || `HTTP ${r.status}`);
-    return r.status === 204 ? null : r.json();
-  }
+  // The app's one transport; its errors carry the server's text.
+  const H = () => window.WriteSysHttp;
 
   // Bindings for the two places the editor lives.
   const forDaily = () => ({
-    load: async () => ((await call('api/daily-rules')).rules || []),
-    add: (rule) => call('api/daily-rules', { method: 'POST', body: JSON.stringify(rule) }),
-    remove: (id) => call(`api/daily-rules/${id}`, { method: 'DELETE' }),
+    load: async () => ((await H().get('api/daily-rules')).rules || []),
+    add: (rule) => H().post('api/daily-rules', rule),
+    remove: (id) => H().del(`api/daily-rules/${id}`),
     defaultMax: 1,
     caps: [-1, 1, 2, 3, 4, 5, 8, 10, 16],
     capLabel: (n) => (n === -1 ? '∞ / day' : `≤ ${n} / day`),
@@ -174,14 +167,14 @@
     manuscripts: null,
   });
   const forBoard = (boardId) => ({
-    load: async () => ((await call(`api/boards/${boardId}/rules`)).rules || []),
-    add: (rule) => call(`api/boards/${boardId}/rules`, { method: 'POST', body: JSON.stringify(rule) }),
-    remove: (id) => call(`api/boards/${boardId}/rules/${id}`, { method: 'DELETE' }),
+    load: async () => ((await H().get(`api/boards/${boardId}/rules`)).rules || []),
+    add: (rule) => H().post(`api/boards/${boardId}/rules`, rule),
+    remove: (id) => H().del(`api/boards/${boardId}/rules/${id}`),
     defaultMax: -1,
     caps: [-1, 1, 2, 3, 5, 8, 10, 16, 32],
     capLabel: (n) => (n === -1 ? '∞' : `≤ ${n}`),
     empty: '',
   });
 
-  window.WriteSysRulesEditor = { mount, forDaily, forBoard, call };
+  window.WriteSysRulesEditor = { mount, forDaily, forBoard };
 })();

@@ -25,7 +25,7 @@ const WriteSysGlobalSearch = {
   async load(force = false) {
     if (!force && this.data && Date.now() - this.fetchedAt < 30000) return this.data;
     try {
-      this.data = await fetchJSON('api/home', {}, false);
+      this.data = await WriteSysHttp.get('api/home');
       this.fetchedAt = Date.now();
     } catch (e) {
       console.warn('search index load failed', e);

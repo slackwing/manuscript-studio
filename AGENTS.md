@@ -482,9 +482,10 @@ ARCHITECTURE.md §6.5–§6.7.
   it via in-process `segman.Segment` and stages both files in the same
   commit so PR diffs read sentence-by-sentence. See ARCHITECTURE.md §6.8
   and `PUSH_FEATURE_PLAN.md`.
-- **401 → login redirect** (`web/js/auth.js authenticatedFetch`) — any
-  401 response sends the user to `login.html` so an expired session can't
-  silently break the UI.
+- **401 → in-place re-login** (`web/js/session-guard.js`, a hook under
+  `fetch`) — any API 401 dims the page and asks to log in again, so an
+  expired session can't silently break the UI and unsaved work survives.
+  Every call goes through `WriteSysHttp` (`web/js/auth.js`).
 - **Manuscript picker + access guard** (`web/js/manuscript-chip.js`, the
   shared chip + picker component;
   `api/handlers/access.go` `requireManuscriptAccess*`). Manuscript

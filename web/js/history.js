@@ -40,7 +40,7 @@ const WriteSysHistory = {
   async loadHistory(migrationID) {
     if (!migrationID) return;
     try {
-      const response = await fetchJSON(`${this.apiBaseUrl}/migrations/${migrationID}/history`, {}, true);
+      const response = await WriteSysHttp.get(`${this.apiBaseUrl}/migrations/${migrationID}/history`);
       this.bySentenceId = {};
       (response.sentences || []).forEach(s => {
         this.bySentenceId[s.sentence_id] = s;

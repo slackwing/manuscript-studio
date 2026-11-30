@@ -1,15 +1,11 @@
 /**
  * Scratchpad API layer (split out of editor-core.mjs — CODE_REVIEW_AUG_2026.md
- * §1): the CSRF getter, apiCall (the ONE variation/sketch transport — errors
- * carry .status), variationApi, the per-manuscript bookData cache, image
+ * §1): apiCall (over the app's one transport — errors carry .status),
+ * variationApi, the per-manuscript bookData cache, image
  * upload, and the currentScratchpadId home for newly-created variations
  * (getter/setter — module-boundary state sharing, see the split note in
  * schema.mjs).
  */
-
-// THE CSRF getter is auth.js's getCSRFToken (classic script, loads before
-// everything) — call-time lookup so module-eval order doesn't matter.
-export const csrf = () => window.getCSRFToken() || '';
 
 // ------------------------------------------------- manuscript data cache
 
@@ -20,8 +16,8 @@ export const bookData = {
   async load(manuscriptId, force = false) {
     if (!force && this.cache[manuscriptId]) return this.cache[manuscriptId];
     const p = (async () => {
-      const mig = await fetchJSON(`api/migrations/latest?manuscript_id=${manuscriptId}`, {}, false);
-      const data = await fetchJSON(`api/migrations/${mig.migration_id}/manuscript`, {}, false);
+      const mig = await WriteSysHttp.get(`api/migrations/latest?manuscript_id=${manuscriptId}`);
+      const data = await WriteSysHttp.get(`api/migrations/${mig.migration_id}/manuscript`);
       let sugMap = {};
       // Suggestions are "tolerated-but-required": a region placed as a
       // suggestion exists ONLY here, so a silently-empty map turns into a
@@ -30,7 +26,7 @@ export const bookData = {
       // retry with backoff before falling back to empty.
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          const sug = await fetchJSON(`api/migrations/${mig.migration_id}/suggestions`, {}, false);
+          const sug = await WriteSysHttp.get(`api/migrations/${mig.migration_id}/suggestions`);
           (sug.suggestions || []).forEach(s => { sugMap[s.sentence_id] = s.text; });
           break;
         } catch (e) {
@@ -48,19 +44,10 @@ export const bookData = {
 
 // ------------------------------------------------------ variation API
 
-export async function apiCall(method, url, body) {
-  const r = await fetch(url, {
-    method,
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!r.ok) {
-    const msg = (await r.text()).trim();
-    const err = new Error(msg || String(r.status));
-    err.status = r.status;
-    throw err;
-  }
-  return r.status === 204 ? null : r.json();
+// The app's one transport (auth.js WriteSysHttp), looked up at call time so
+// module-eval order doesn't matter. Errors are ApiErrors: .status, .data.
+export function apiCall(method, url, body) {
+  return window.WriteSysHttp.request(method, url, body);
 }
 
 // currentScratchpadId: the scratchpad a newly-created variation is homed in. The
@@ -70,10 +57,8 @@ export function setCurrentScratchpadId(id) { currentScratchpadId = id | 0; }
 // Getter seam (module split): pad-notes.mjs homes new notes here.
 export function getCurrentScratchpadId() { return currentScratchpadId; }
 
-// ONE transport for the variation/sketch API — apiCall (above) — so every
-// error carries `.status` (the 409-freeze pin and the 401 re-login affordance
-// both switch on it). Don't mix the global fetchJSON back in here: its error
-// message shape differs ("HTTP nnn: body" vs the trimmed body).
+// The variation/sketch API — every error carries `.status` (the 409-freeze
+// pin and the 401 re-login affordance both switch on it).
 export const variationApi = {
   context: (id) => apiCall('GET', `api/variations/${id}`),
   list: (q) => apiCall('GET', `api/variations?q=${encodeURIComponent(q || '')}`),
@@ -106,11 +91,5 @@ export const variationApi = {
 export async function uploadImage(file) {
   const fd = new FormData();
   fd.append('image', file, file.name || 'image');
-  const r = await fetch('api/scratchpad-images', {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': csrf() },
-    body: fd,
-  });
-  if (!r.ok) throw new Error(await r.text());
-  return (await r.json()).image_id;
+  return (await window.WriteSysHttp.post('api/scratchpad-images', fd)).image_id;
 }

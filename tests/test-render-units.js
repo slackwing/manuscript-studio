@@ -6,7 +6,7 @@
  * renderSentencesToHTML / renderInlineCommand / etc. via page.evaluate on
  * SYNTHETIC sentences, temporarily swapping WriteSysSuggestions.bySentenceId
  * and restoring it. READ-ONLY against the fixture: no suggestion PUTs reach
- * the server (S12 stubs authenticatedFetch; everything else is local render).
+ * the server (S12 stubs WriteSysHttp.put; everything else is local render).
  */
 const { chromium } = require('playwright');
 const path = require('path');
@@ -641,31 +641,31 @@ const { suggestEditor } = require('./test-utils');
   {
     const out = await page.evaluate(async () => {
       const S = window.WriteSysSuggestions;
-      const prevFetch = window.fetchJSON;
+      const prevGet = window.WriteSysHttp.get;
       const prevMap = S.bySentenceId;
       const r = {};
       try {
         S.bySentenceId = { pre: 'x' };
         await S.loadForMigration(null);
         r.nullIdKeepsMap = JSON.stringify(S.bySentenceId);
-        window.fetchJSON = async () => ({ viewer: 'unit', suggestions: [
+        window.WriteSysHttp.get = async () => ({ viewer: 'unit', suggestions: [
           { sentence_id: 's1', user_id: 'unit', text: 't1' },
           { sentence_id: 's2', user_id: 'unit', text: '' }] });
         await S.loadForMigration(42);
         r.map = JSON.stringify(S.bySentenceId);
-        window.fetchJSON = async () => { throw new Error('boom'); };
+        window.WriteSysHttp.get = async () => { throw new Error('boom'); };
         await S.loadForMigration(42);
         r.afterFailure = JSON.stringify(S.bySentenceId);
         r.failedRefreshFlag = !!S.loadFailed;
         await S.loadForMigration(43);
         r.afterFirstFailure = JSON.stringify(S.bySentenceId);
         r.failedFirstFlag = !!S.loadFailed;
-        window.fetchJSON = async () => ({}); // no suggestions field
+        window.WriteSysHttp.get = async () => ({}); // no suggestions field
         await S.loadForMigration(42);
         r.noField = JSON.stringify(S.bySentenceId);
         r.flagCleared = !S.loadFailed;
       } finally {
-        window.fetchJSON = prevFetch;
+        window.WriteSysHttp.get = prevGet;
         S.rows = [];
         S.rebuildMaps();
         S.bySentenceId = prevMap;
@@ -868,13 +868,13 @@ const { suggestEditor } = require('./test-utils');
     }
 
     // ---- S12: modal save mirrors the server's delete-collapse ------------
-    // authenticatedFetch is stubbed, so no PUT ever reaches the server; the
+    // WriteSysHttp.put is stubbed, so no PUT ever reaches the server; the
     // local bySentenceId mirror is what we're testing (suggestions.js:244–248).
     if (simple) {
       await page.evaluate(({ id }) => {
         window.__putCount = 0;
-        window.__realAuthFetch = window.authenticatedFetch;
-        window.authenticatedFetch = async () => { window.__putCount++; return { ok: true }; };
+        window.__realPut = window.WriteSysHttp.put;
+        window.WriteSysHttp.put = async () => { window.__putCount++; return null; };
         localStorage.removeItem(`ms-draft-suggest-${id}`);
         window.WriteSysSuggestions.openModal(id);
       }, { id: simple.id });
@@ -895,8 +895,8 @@ const { suggestEditor } = require('./test-utils');
       await page.waitForFunction(() => !document.getElementById('suggestion-modal'), null, { timeout: 10000 });
       check('S12: modal closes clean with no net change (no re-render needed)', true);
       await page.evaluate(({ id }) => {
-        window.authenticatedFetch = window.__realAuthFetch;
-        delete window.__realAuthFetch;
+        window.WriteSysHttp.put = window.__realPut;
+        delete window.__realPut;
         localStorage.removeItem(`ms-draft-suggest-${id}`);
       }, { id: simple.id });
     }

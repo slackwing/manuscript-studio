@@ -140,7 +140,7 @@ const WriteSysRenderer = {
     try {
       this.showStatus('Loading latest migration...');
 
-      const migration = await fetchJSON(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`, {}, true);
+      const migration = await WriteSysHttp.get(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`);
       this.currentMigrationID = migration.migration_id;
       this.currentMigration = migration; // kept for consumers needing commit metadata
       this.currentCommitHash = migration.commit_hash;
@@ -163,10 +163,7 @@ const WriteSysRenderer = {
       setName(0);
 
       // Stamp per-user recency for the landing page (fire-and-forget).
-      fetch(`${this.apiBaseUrl}/manuscripts/${this.manuscriptId}/opened`, {
-        method: 'POST',
-        headers: { 'X-CSRF-Token': getCSRFToken() || '' },
-      }).catch(() => {});
+      WriteSysHttp.post(`${this.apiBaseUrl}/manuscripts/${this.manuscriptId}/opened`).catch(() => {});
       this.renderInfoLine(migration);
 
       console.log(`Loading migration ${migration.migration_id}: ${shortHash} with segmenter ${migration.segmenter}`);
@@ -273,7 +270,7 @@ const WriteSysRenderer = {
     if (!this.manuscriptId || !this.currentMigrationID) return;
     if (this._newerMigrationSeen) return; // banner already up
     try {
-      const migration = await fetchJSON(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`, {}, true);
+      const migration = await WriteSysHttp.get(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`);
       if (migration && migration.migration_id !== this.currentMigrationID) {
         this._newerMigrationSeen = true;
         this.showStaleBanner(migration);
@@ -342,7 +339,7 @@ const WriteSysRenderer = {
       // the render.
       const url = `${this.apiBaseUrl}/migrations/${migrationID}/manuscript`;
       const [data] = await Promise.all([
-        fetchJSON(url, {}, true),
+        WriteSysHttp.get(url),
         window.WriteSysSuggestions
           ? window.WriteSysSuggestions.loadForMigration(migrationID).catch(() => {})
           : Promise.resolve(),

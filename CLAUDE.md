@@ -70,10 +70,14 @@ disagree, fix one of them in the same change.
    the handler. A handler behind `need(...)` reads `handlers.ManuscriptID(r)`;
    checks that depend on the request body (the role being granted, the
    manuscript named in the JSON) stay in the handler and the row says so.
-   The client has one HTTP client that owns CSRF, 401 handling and error
-   parsing. A check that each call site must remember will be forgotten.
+   The browser calls the server one way: `WriteSysHttp` (`web/js/auth.js`)
+   owns credentials, the CSRF header, JSON and the error shape (`ApiError`
+   with `.status` and `.data`); the session guard's fetch hook owns 401 and
+   CSRF resync under it. `tests/test-one-transport.js` fails on a `fetch(`
+   anywhere else. A check that each call site must remember will be forgotten.
    *Why:* six hand-rolled guard styles left four routes open; thirteen CSRF
-   getters, one of them reversed.
+   getters, one of them reversed; seven ways to call the server, and the
+   call sites that had to check `response.ok` themselves often didn't.
 
 5. **Layers point one way.** Go: handler (HTTP ↔ types only) → service (rules,
    transactions) → store (SQL only). SQL helpers never decide policy;

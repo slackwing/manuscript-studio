@@ -49,8 +49,7 @@
     // pages — a page-lifetime cache recolored notes with stale colors.
     if (!taskTypesPromise || Date.now() - taskTypesAt > 30000) {
       taskTypesAt = Date.now();
-      taskTypesPromise = fetch('api/task-types', { credentials: 'same-origin' })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('task-types ' + r.status))))
+      taskTypesPromise = WriteSysHttp.get('api/task-types')
         .then((d) => d.task_types || []);
       taskTypesPromise
         .then((types) => {
@@ -823,8 +822,8 @@
     },
     refresh() {
       if (this.inflight) return this.inflight;
-      this.inflight = fetch('api/tag-counts', { credentials: 'same-origin' })
-        .then((r) => (r.ok ? r.json() : { tags: [] }))
+      this.inflight = WriteSysHttp.get('api/tag-counts')
+        .catch(() => ({ tags: [] }))
         .then((d) => {
           this.data = d.tags || [];
           try { localStorage.setItem(this.KEY, JSON.stringify({ at: Date.now(), tags: this.data })); } catch (e) {}

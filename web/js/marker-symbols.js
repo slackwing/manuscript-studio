@@ -53,12 +53,9 @@ window.WriteSysMarkerSymbols = {
 
   async load() {
     try {
-      const r = await fetch('api/marker-symbols', { credentials: 'same-origin' });
-      if (r.ok) {
-        const d = await r.json();
-        this.map = d.markers || {};
-        this.display = !!d.display;
-      }
+      const d = await WriteSysHttp.get('api/marker-symbols');
+      this.map = d.markers || {};
+      this.display = !!d.display;
     } catch (e) { /* defaults — never block rendering */ }
   },
 };

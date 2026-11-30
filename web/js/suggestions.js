@@ -45,7 +45,7 @@ const WriteSysSuggestions = {
   async loadForMigration(migrationID) {
     if (!migrationID) return;
     try {
-      const resp = await fetchJSON(`${this.apiBaseUrl}/migrations/${migrationID}/suggestions`, {}, true);
+      const resp = await WriteSysHttp.get(`${this.apiBaseUrl}/migrations/${migrationID}/suggestions`);
       this.rows = resp.suggestions || [];
       this.viewer = resp.viewer || (window.currentSession && window.currentSession.username) || '';
       this.canReview = !!resp.can_review;
@@ -77,7 +77,7 @@ const WriteSysSuggestions = {
     if (!r || !r.manuscriptId) return;
     if (!this.rows.some(s => s.user_id !== this.viewer)) return; // own-only view — no order needed
     try {
-      const data = await fetchJSON(`${this.apiBaseUrl}/manuscripts/${r.manuscriptId}/people`, {}, true);
+      const data = await WriteSysHttp.get(`${this.apiBaseUrl}/manuscripts/${r.manuscriptId}/people`);
       // v3.2: the viewer's saved order is a localStorage display preference
       // overlaid on the server's role-seniority default.
       let order = data.order || [];
@@ -197,19 +197,14 @@ const WriteSysSuggestions = {
         : this.renderRowBySentence[sid];
       if (!row || row.review_status === 'accepted') continue;
       try {
-        const resp = await authenticatedFetch(
-          `${this.apiBaseUrl}/sentences/${encodeURIComponent(sid)}/suggestion/review`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: row.user_id, status: 'accepted' }),
-          });
-        if (resp.status === 409) { out.conflicts++; continue; }
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        await WriteSysHttp.post(`${this.apiBaseUrl}/sentences/${encodeURIComponent(sid)}/suggestion/review`,
+          { username: row.user_id, status: 'accepted' });
         row.review_status = 'accepted';
         row.stale = false;
         out.accepted++;
       } catch (e) {
-        out.failed++;
+        if (e.status === 409) out.conflicts++;
+        else out.failed++;
       }
     }
     if (out.accepted && window.WriteSysStats) window.WriteSysStats.refreshSoon(); // NEW ACCEPTED
@@ -311,21 +306,11 @@ const WriteSysSuggestions = {
   },
 
   // putSuggestion PUTs a sentence's suggestion text — the ONE write path,
-  // shared by the modal autosaver and range-delete.js. Throws an Error with
-  // .status on a non-OK response (409 = stale migration). Callers own any
-  // local bySentenceId mirroring and/or refetching.
+  // shared by the modal autosaver and range-delete.js. Rejects with an
+  // ApiError (.status; 409 = stale migration). Callers own any local
+  // bySentenceId mirroring and/or refetching.
   async putSuggestion(sentenceId, text) {
-    const resp = await authenticatedFetch(
-      `${this.apiBaseUrl}/sentences/${encodeURIComponent(sentenceId)}/suggestion`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      });
-    if (!resp.ok) {
-      const err = new Error('HTTP ' + resp.status);
-      err.status = resp.status;
-      throw err;
-    }
+    await WriteSysHttp.put(`${this.apiBaseUrl}/sentences/${encodeURIComponent(sentenceId)}/suggestion`, { text });
   },
 
   openModal(sentenceId, opts) {
@@ -426,17 +411,14 @@ const WriteSysSuggestions = {
         const row = entry.kind === 'me' ? mineRow() : entry.row;
         if (!row) return;
         const next = row.review_status === target ? null : target; // re-click clears
-        const resp = await authenticatedFetch(
-          `${this.apiBaseUrl}/sentences/${encodeURIComponent(sentenceId)}/suggestion/review`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: row.user_id, status: next }),
-          });
-        if (resp.status === 409) {
+        try {
+          await WriteSysHttp.post(`${this.apiBaseUrl}/sentences/${encodeURIComponent(sentenceId)}/suggestion/review`,
+            { username: row.user_id, status: next });
+        } catch (e) {
+          if (e.status !== 409) throw e;
           alert('Another suggestion on this sentence is already accepted.');
           return;
         }
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
         row.review_status = next;
         if (window.WriteSysStats) window.WriteSysStats.refreshSoon(); // NEW ACCEPTED
         // Accepting FRESHENS a stale row (server does the same): it becomes
@@ -1745,8 +1727,8 @@ function restoreScrollFromURL(explicit) {
     const R = window.WriteSysRenderer;
     if (!forwarding && R && R.sentenceMap && Object.keys(R.sentenceMap).length && !(target in R.sentenceMap)) {
       forwarding = true;
-      fetch(`api/sentences/${encodeURIComponent(target)}/current`, { credentials: 'same-origin' })
-        .then((r) => (r.ok ? r.json() : null))
+      WriteSysHttp.get(`api/sentences/${encodeURIComponent(target)}/current`)
+        .catch(() => null)
         .then((d) => {
           if (!d || !d.sentence_id) return;
           target = d.sentence_id;

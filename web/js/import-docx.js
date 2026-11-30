@@ -11,7 +11,6 @@
  * it, fix the conversion by hand or improve the normalizer, iterate.
  */
 const WriteSysImportDocx = {
-  csrf() { return getCSRFToken() || ''; },
 
   esc(t) {
     return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -147,13 +146,12 @@ const WriteSysImportDocx = {
     const join = /^[#&]/.test(content) ? '\n\n' : '\n\t';
     const suggested = `${base.replace(/\s+$/, '')}${join}${content}`;
 
-    const put = await fetch(`api/sentences/${encodeURIComponent(sentenceId)}/suggestion`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-      body: JSON.stringify({ text: suggested }),
-    });
-    if (put.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
-    if (!put.ok) throw new Error(`suggestion rejected (${put.status}): ${(await put.text()).slice(0, 200)}`);
+    try {
+      await WriteSysHttp.put(`api/sentences/${encodeURIComponent(sentenceId)}/suggestion`, { text: suggested });
+    } catch (e) {
+      if (e.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
+      throw e.status ? new Error(`suggestion rejected (${e.status}): ${e.body.slice(0, 200)}`) : e;
+    }
 
     // A stale suggest-edit draft must not auto-restore over the insert.
     try { localStorage.removeItem(`ms-draft-suggest-${sentenceId}`); } catch (e) { /* non-fatal */ }

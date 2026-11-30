@@ -560,9 +560,7 @@ const WriteSysNotes = {
   async attachExistingNote(noteId, sentenceId) {
     try {
       await window.WriteSysNoteAPI.attachSentence(noteId, sentenceId);
-      const resp = await authenticatedFetch(`${this.apiBaseUrl}/notes/sentence/${encodeURIComponent(sentenceId)}`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
+      const data = await WriteSysHttp.get(`${this.apiBaseUrl}/notes/sentence/${encodeURIComponent(sentenceId)}`);
       const row = (data.notes || []).find((n) => n.note_id === noteId);
       if (!row) return;
       row.sentence_id = sentenceId;
@@ -663,25 +661,15 @@ const WriteSysNotes = {
     if (!sentenceId) return;
 
     try {
-      const response = await authenticatedFetch(`${this.apiBaseUrl}/notes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sentence_id: sentenceId,
-          color: color,
-          body: initialNote,
-          priority: (dims && dims.priority) || 'none',
-          task_type: (dims && dims.task_type) || '',
-          impact: (dims && dims.impact) || 'n/a',
-          flagged: false
-        })
+      const apiResponse = await WriteSysHttp.post(`${this.apiBaseUrl}/notes`, {
+        sentence_id: sentenceId,
+        color: color,
+        body: initialNote,
+        priority: (dims && dims.priority) || 'none',
+        task_type: (dims && dims.task_type) || '',
+        impact: (dims && dims.impact) || 'n/a',
+        flagged: false
       });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      const apiResponse = await response.json();
 
       // Recover any characters typed during the POST round-trip — they
       // landed in the about-to-be-destroyed uncreated textarea.
@@ -772,13 +760,7 @@ const WriteSysNotes = {
 
   async deleteNote(noteId) {
     try {
-      const response = await authenticatedFetch(`${this.apiBaseUrl}/notes/${noteId}`, {
-        method: 'DELETE'
-      });
-
-      if (!response.ok && response.status !== 204) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+      await WriteSysHttp.del(`${this.apiBaseUrl}/notes/${noteId}`);
 
       console.log('Note deleted:', noteId);
 
@@ -800,12 +782,7 @@ const WriteSysNotes = {
   // One point_event on the task (027) — repeatable; independent of completion.
   async scorePoints(noteId, points) {
     try {
-      const response = await authenticatedFetch(`${this.apiBaseUrl}/notes/${noteId}/points`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ points }),
-      });
-      if (!response.ok && response.status !== 204) throw new Error(`HTTP ${response.status}`);
+      await WriteSysHttp.post(`${this.apiBaseUrl}/notes/${noteId}/points`, { points });
     } catch (error) {
       console.error('Failed to score points:', error);
     }
@@ -813,13 +790,7 @@ const WriteSysNotes = {
 
   async completeNote(noteId) {
     try {
-      const response = await authenticatedFetch(`${this.apiBaseUrl}/notes/${noteId}/complete`, {
-        method: 'POST',
-      });
-
-      if (!response.ok && response.status !== 204) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+      await WriteSysHttp.post(`${this.apiBaseUrl}/notes/${noteId}/complete`);
 
       console.log('Note completed:', noteId);
 
@@ -868,12 +839,7 @@ const WriteSysNotes = {
   async updateNoteDims(note, patch, noteEl) {
     Object.assign(note, patch);
     try {
-      const response = await authenticatedFetch(`${this.apiBaseUrl}/notes/${note.note_id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await WriteSysHttp.put(`${this.apiBaseUrl}/notes/${note.note_id}`, patch);
     } catch (error) {
       console.error('Failed to update note dimensions:', error);
     }

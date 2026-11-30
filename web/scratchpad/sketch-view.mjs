@@ -7,7 +7,7 @@
  * parseVariationRef) its widgets and the menus share.
  */
 import { TextSelection } from './vendor/prosemirror.mjs';
-import { csrf, variationApi, bookData } from './api.mjs';
+import { variationApi, bookData } from './api.mjs';
 import { holdScroll } from './scroll.mjs';
 import {
   lockScratchpadScroll, openNoteFloatFor,
@@ -772,16 +772,12 @@ export class SketchView {
       // ONE request: the server plans from the variation's stored text,
       // writes every suggestion and canonizes in one transaction — a
       // failure leaves the book as it was.
-      const r = await fetch(`api/variations/${variationId}/place`, {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-        body: JSON.stringify({ manuscript_id: sn.linked_manuscript_id }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 409 && d.status === 'unsupported-layout') {
+      try {
+        await window.WriteSysHttp.post(`api/variations/${variationId}/place`, { manuscript_id: sn.linked_manuscript_id });
+      } catch (e) {
+        const d = e.data || {};
+        if (e.status !== 409 || d.status !== 'unsupported-layout') throw new Error(d.hint || e.message);
         await this.placeLegacyLayout(variationId);
-      } else if (!r.ok) {
-        throw new Error(d.hint || d.error || `HTTP ${r.status}`);
       }
       delete bookData.cache[sn.linked_manuscript_id]; // region content changed
       await this.refresh();

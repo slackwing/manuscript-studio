@@ -42,7 +42,7 @@ const WriteSysPeople = {
   async load() {
     if (!this.manuscriptId) return;
     try {
-      this.data = await fetchJSON(`${this.apiBaseUrl}/manuscripts/${this.manuscriptId}/people`, {}, true);
+      this.data = await WriteSysHttp.get(`${this.apiBaseUrl}/manuscripts/${this.manuscriptId}/people`);
     } catch (e) {
       this.data = null;
     }
