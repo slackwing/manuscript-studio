@@ -62,6 +62,12 @@ const D_TEXT = 'So cap me just blind with the one that\'s keywords now.';
   // the uniquify commit back, or this worker's sentence ids collide with
   // worker 1's (sentence_pkey) and worker 1 can no longer bootstrap.
   ensureWorkerUniquified(REPO_DIR);
+  // The book this test reads must BE that commit: an earlier test on this
+  // worker may have migrated a changed file since (resetting git does not
+  // re-migrate). Re-migrate only when the latest done migration is not HEAD.
+  const head = git('rev-parse', 'HEAD').trim();
+  const latest = psql(`SELECT commit_hash FROM migration WHERE manuscript_id=${TEST_MANUSCRIPT_ID} AND status='done' ORDER BY migration_id DESC LIMIT 1`).trim();
+  if (latest !== head) await resetTestManuscript();
   const original = fs.readFileSync(MANUSCRIPT_FILE, 'utf-8');
   const browser = await chromium.launch({ headless: true });
   let fakeMig = null;
