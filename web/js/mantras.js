@@ -41,6 +41,9 @@
     veil = document.createElement('div');
     veil.id = 'mantras-veil';
     veil.setAttribute('aria-hidden', 'true');
+    // Looked at, never touched: its live notes must never take the keyboard
+    // — faded, Tab reached them and typing edited an invisible mantra.
+    veil.inert = true;
     const grid = document.createElement('div');
     grid.className = 'mantras-grid sticky-note-grid';
     veil.appendChild(grid);

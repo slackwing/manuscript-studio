@@ -128,6 +128,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.up('Shift');
   await page.waitForFunction(() => !document.querySelector('#mantras-veil.on'), null, { timeout: 3000 });
   check('releasing Shift fades it away', true);
+  // Faded, the veil's notes still live in the shell; they must never take
+  // the keyboard (notes review F14: Tab reached them, and typing edited a
+  // mantra no one could see).
+  const unreachable = await page.evaluate(() => {
+    const v = document.getElementById('mantras-veil');
+    const ta = v && v.querySelector('.note-input');
+    if (!ta) return { why: 'no veil textarea' };
+    ta.focus();
+    return { inert: v.inert, focused: document.activeElement === ta };
+  });
+  check('the faded veil: its notes cannot take focus (inert)', unreachable.inert === true && unreachable.focused === false, JSON.stringify(unreachable));
 
   // ---- a tap / Shift+key / Shift+click = typing: no veil ----
   await page.keyboard.down('Shift'); await page.keyboard.press('KeyA'); await sleep(900);
