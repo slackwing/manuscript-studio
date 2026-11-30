@@ -582,14 +582,16 @@ func TestListNoteActions_UnionOrderingAndClamp(t *testing.T) {
 	if err := f.db.ScorePoints(f.ctx, pointsNote.NoteID, 5, false); err != nil {
 		t.Fatalf("points: %v", err)
 	}
-	// A deleted point event: invisible.
+	// An unawarded point event (the undo — a hard delete): gone from the list.
 	if err := f.db.ScorePoints(f.ctx, pointsNote.NoteID, 9, false); err != nil {
 		t.Fatalf("points 2: %v", err)
 	}
-	if _, err := f.pool.Exec(f.ctx, `
-		UPDATE point_event SET deleted_at = NOW() WHERE note_id = $1 AND points = 9
-	`, pointsNote.NoteID); err != nil {
-		t.Fatalf("delete event: %v", err)
+	var unawarded int
+	if err := f.pool.QueryRow(f.ctx, `SELECT point_event_id FROM point_event WHERE note_id = $1 AND points = 9`, pointsNote.NoteID).Scan(&unawarded); err != nil {
+		t.Fatalf("find event: %v", err)
+	}
+	if ok, err := f.db.DeletePointEvent(f.ctx, unawarded, f.username); err != nil || !ok {
+		t.Fatalf("unaward: ok=%v err=%v", ok, err)
 	}
 
 	deletedNote := f.createNote(t, sids[0], "deleted note")
@@ -604,7 +606,7 @@ func TestListNoteActions_UnionOrderingAndClamp(t *testing.T) {
 	// Space the three actions out so the DESC order is deterministic:
 	// points (oldest) < deleted < completed (newest).
 	if _, err := f.pool.Exec(f.ctx,
-		`UPDATE point_event SET scored_at = NOW() - interval '2 hours' WHERE note_id = $1 AND deleted_at IS NULL`,
+		`UPDATE point_event SET scored_at = NOW() - interval '2 hours' WHERE note_id = $1`,
 		pointsNote.NoteID); err != nil {
 		t.Fatalf("age points: %v", err)
 	}
@@ -619,7 +621,7 @@ func TestListNoteActions_UnionOrderingAndClamp(t *testing.T) {
 		t.Fatalf("list: %v", err)
 	}
 	if len(actions) != 3 {
-		t.Fatalf("got %d actions, want 3 (deleted event filtered): %+v", len(actions), actions)
+		t.Fatalf("got %d actions, want 3 (unawarded event gone): %+v", len(actions), actions)
 	}
 	if actions[0].Kind != "completed" || actions[1].Kind != "deleted" || actions[2].Kind != "points" {
 		t.Errorf("order = [%s %s %s], want [completed deleted points]",
@@ -767,11 +769,10 @@ func TestListDailyPoints_TZGrouping(t *testing.T) {
 	// Same UTC date, but Jan 2 in local time.
 	addEvent(5, "2026-01-02T17:00:00Z")
 	addEvent(1, "2026-01-02T18:00:00Z")
-	// Deleted: excluded.
+	// Unawarded (the undo, a hard delete): excluded.
 	dead := addEvent(100, "2026-01-02T18:30:00Z")
-	if _, err := f.pool.Exec(f.ctx,
-		`UPDATE point_event SET deleted_at = NOW() WHERE point_event_id = $1`, dead); err != nil {
-		t.Fatalf("kill event: %v", err)
+	if ok, err := f.db.DeletePointEvent(f.ctx, dead, f.username); err != nil || !ok {
+		t.Fatalf("unaward: ok=%v err=%v", ok, err)
 	}
 
 	days, err := f.db.ListDailyPoints(f.ctx, f.username, "America/New_York")
@@ -785,7 +786,7 @@ func TestListDailyPoints_TZGrouping(t *testing.T) {
 		t.Errorf("day 0 = %+v, want 2026-01-01 = 2 (midnight-adjacent shifts back a day)", days[0])
 	}
 	if days[1].Date != "2026-01-02" || days[1].Points != 6 {
-		t.Errorf("day 1 = %+v, want 2026-01-02 = 6 (summed, deleted excluded)", days[1])
+		t.Errorf("day 1 = %+v, want 2026-01-02 = 6 (summed, unawarded excluded)", days[1])
 	}
 }
 
