@@ -9,7 +9,9 @@
 set -u
 
 K="${1:-8}"
-REPOS="$HOME/.config/manuscript-studio-dev/repos"
+# The dev config dir the SERVER runs from (tests/test-utils.js DEV_CONFIG_DIR
+# reads the same variable) — never assume ~/.config/manuscript-studio-dev.
+REPOS="${MANUSCRIPT_STUDIO_DEV_CONFIG_DIR:-$HOME/.config/manuscript-studio-dev}/repos"
 API="http://localhost:${MS_TEST_PORT:-5001}/api"
 TOKEN="dev-system-token-not-for-production"
 

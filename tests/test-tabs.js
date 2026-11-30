@@ -5,7 +5,7 @@
 // (after a pad save flush); the bar itself is permanent with an
 // uncloseable Home. Plus the ghost-card restyle checks.
 const { chromium } = require('playwright');
-const { TEST_URL, loginAsTestUser } = require('./test-utils');
+const { TEST_URL, loginAsTestUser, cleanupTestNotes, seedNote } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 
 (async () => {
@@ -18,6 +18,10 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
     if (!ok) failed++;
   };
 
+  // Own data, not leftovers: nine free notes guarantee the landing's Notes
+  // section offers "See all" (RECENT is 8) whatever ran before this test.
+  await cleanupTestNotes();
+  for (let i = 0; i < 9; i++) seedNote({ body: `Tabs fixture note ${i}` });
   await loginAsTestUser(page);
   await page.goto(HOME_URL);
   await page.evaluate(() => localStorage.removeItem('ms_pinned_tabs'));

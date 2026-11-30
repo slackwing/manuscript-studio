@@ -114,11 +114,11 @@ async function cleanupTestNotes() {
           )
         )
       );
-      -- Pad / free notes have no sentence placement, so the wipe above misses
-      -- them; a crashed test's leftover note then haunts the next test's
-      -- landing page as an orphaned "no context" card.
-      DELETE FROM note WHERE user_id = '${TEST_USERNAME}'
-        AND NOT EXISTS (SELECT 1 FROM note_sentence ns WHERE ns.note_id = note.note_id);
+      -- Every other note this worker's user owns — pad notes, free notes,
+      -- and notes placed on sentences of OTHER manuscripts (the ones tests
+      -- create: mu-test-*, lifecycle-test-*). Leaving those behind made the
+      -- landing and the note picker depend on what earlier tests had run.
+      DELETE FROM note WHERE user_id = '${TEST_USERNAME}';
       DELETE FROM suggested_change WHERE sentence_id IN (
         SELECT sentence_id FROM sentence WHERE migration_id IN (
           SELECT migration_id FROM migration WHERE manuscript_id = ${TEST_MANUSCRIPT_ID}
