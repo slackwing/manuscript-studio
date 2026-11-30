@@ -498,10 +498,8 @@ const WriteSysRenderer = {
 
       oldPages.forEach(el => el.remove());
 
-      // The scratchpad-import affordances are position-derived, so they
-      // re-run on the fresh pages.
-      if (window.WriteSysImportScratchpad) window.WriteSysImportScratchpad.refresh();
-      if (window.WriteSysSuggestions && window.WriteSysSuggestions.markStaleSentences) window.WriteSysSuggestions.markStaleSentences();
+      // Every post-pagination pass, on the new tree alone (pagedjs-config.js).
+      if (window.WriteSysPostPagination) window.WriteSysPostPagination();
       if (window.WriteSysNotes && window.WriteSysNotes.showIdleNoteNav) window.WriteSysNotes.showIdleNoteNav();
       this.layoutMarginGlyphs();
       // Webfonts landing after pagination shift geometry — re-pin then.

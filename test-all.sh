@@ -122,6 +122,7 @@ FAST_TESTS=(
 
 SLOW_TESTS=(
   test-multiuser-roles
+  test-render-passes
   test-margin-bars
   test-pad-revision-conflict
   test-suggestion-failures

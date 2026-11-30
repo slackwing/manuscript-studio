@@ -17,70 +17,79 @@
         super(chunker, polisher, caller);
       }
 
+      // Paged.js fires this INSIDE preview(), while the previous page tree
+      // is still in the document — so nothing here may measure or walk the
+      // pages. The passes run from window.WriteSysPostPagination, which the
+      // renderer calls once the old tree is gone (reader review F1–F4: the
+      // footnote count, the attention timeline and phone scaling used to
+      // walk both trees).
       afterRendered(pages) {
-        // Pagination-pass counter: condition-waitable signal for tests (and
-        // anything else) that a paged.js render just completed — replaces
-        // "sleep N ms and hope" (see tests/test-utils.js waitForPagination).
-        document.body.dataset.paginated =
-          String((parseInt(document.body.dataset.paginated || '0', 10) || 0) + 1);
-
-        // No quote pass here: the page HTML is curled before pagination
-        // (renderer.js) and the outline curls its own labels. Curling
-        // document.body rewrote every text node on each render — an open
-        // pad editor's included.
-
-        if (window.WriteSysRenderer) {
-          window.WriteSysRenderer.applyResponsiveScaling();
-        }
-
-        // Attention envelope (ATTENTION_PLAN.md): pre-generate the
-        // per-page overlays from the FINAL geometry — after scaling, so
-        // harvested rects normalize consistently.
-        if (window.WriteSysAttention) {
-          window.WriteSysAttention.rebuild();
-        }
-
-        // Suppress the folio (page number) on title/part divider pages: a
-        // page whose content is a &title or &part heading is a book-style
-        // blank divider and must carry no number. We tag such pages so CSS can
-        // hide their @bottom-right folio (paged.js renders the number into a
-        // .pagedjs_margin-bottom-right box per page).
-        document.querySelectorAll('.pagedjs_page').forEach(page => {
-          const content = page.querySelector('.pagedjs_page_content');
-          if (content && content.querySelector('.cmd-part, .cmd-title')) {
-            page.classList.add('no-folio');
-          }
-        });
-
-        // Footnotes: number the calls and bodies by the book's policy
-        // (FOOTNOTES_PLAN.md — footnotes.js), from the FINAL page order.
-        if (window.WriteSysFootnotes) window.WriteSysFootnotes.relabel();
-
-        // Re-bind handlers on the new spans. (Inter-sentence spaces live in
-        // .sent-sp separator SPANS baked in at render time — elements survive
-        // pagination, so no post-hoc space insertion that would re-wrap
-        // already-fragmented pages.)
-        const pagedContent = document.querySelector('.pagedjs_pages');
-        if (pagedContent && window.WriteSysRenderer) {
-          window.WriteSysRenderer.setupSentenceHover();
-          window.WriteSysRenderer.addRainbowBars();
-          if (window.WriteSysImportScratchpad) window.WriteSysImportScratchpad.refresh();
-          if (window.WriteSysSuggestions && window.WriteSysSuggestions.markStaleSentences) window.WriteSysSuggestions.markStaleSentences();
-          if (window.WriteSysHistory && window.WriteSysRenderer.currentMigrationID) {
-            window.WriteSysHistory.loadHistory(window.WriteSysRenderer.currentMigrationID);
-          }
-          // Deep link from the landing Notes grid: #note-sentence=<sid>
-          // scrolls to the noted sentence and opens its notes — once per
-          // hash after a render; a kept-alive panel gets NEW hashes from
-          // the tabs link router, followed on hashchange (below).
-          followNoteDeepLink(false);
-        }
-
         console.log(`Paged.js rendered ${pages.length} pages`);
       }
     }
 
     Paged.registerHandlers(WriteSysHandler);
+
+    // The post-pagination passes, in order, on the ONE page tree left after
+    // the renderer's swap (renderer.js renderManuscript). Ends by bumping
+    // body[data-paginated] — the signal tests (waitForPagination) and
+    // anything else wait on — so it means "rendered and every pass done".
+    window.WriteSysPostPagination = function () {
+      // No quote pass here: the page HTML is curled before pagination
+      // (renderer.js) and the outline curls its own labels. Curling
+      // document.body rewrote every text node on each render — an open
+      // pad editor's included.
+
+      if (window.WriteSysRenderer) {
+        window.WriteSysRenderer.applyResponsiveScaling();
+      }
+
+      // Attention envelope (ATTENTION_PLAN.md): pre-generate the
+      // per-page overlays from the FINAL geometry — after scaling, so
+      // harvested rects normalize consistently.
+      if (window.WriteSysAttention) {
+        window.WriteSysAttention.rebuild();
+      }
+
+      // Suppress the folio (page number) on title/part divider pages: a
+      // page whose content is a &title or &part heading is a book-style
+      // blank divider and must carry no number. We tag such pages so CSS can
+      // hide their @bottom-right folio (paged.js renders the number into a
+      // .pagedjs_margin-bottom-right box per page).
+      document.querySelectorAll('.pagedjs_page').forEach(page => {
+        const content = page.querySelector('.pagedjs_page_content');
+        if (content && content.querySelector('.cmd-part, .cmd-title')) {
+          page.classList.add('no-folio');
+        }
+      });
+
+      // Footnotes: number the calls and bodies by the book's policy
+      // (FOOTNOTES_PLAN.md — footnotes.js), from the FINAL page order.
+      if (window.WriteSysFootnotes) window.WriteSysFootnotes.relabel();
+
+      // Re-bind handlers on the new spans. (Inter-sentence spaces live in
+      // .sent-sp separator SPANS baked in at render time — elements survive
+      // pagination, so no post-hoc space insertion that would re-wrap
+      // already-fragmented pages.)
+      const pagedContent = document.querySelector('.pagedjs_pages');
+      if (pagedContent && window.WriteSysRenderer) {
+        window.WriteSysRenderer.setupSentenceHover();
+        window.WriteSysRenderer.addRainbowBars();
+        if (window.WriteSysImportScratchpad) window.WriteSysImportScratchpad.refresh();
+        if (window.WriteSysSuggestions && window.WriteSysSuggestions.markStaleSentences) window.WriteSysSuggestions.markStaleSentences();
+        if (window.WriteSysHistory && window.WriteSysRenderer.currentMigrationID) {
+          window.WriteSysHistory.loadHistory(window.WriteSysRenderer.currentMigrationID);
+        }
+        // Deep link from the landing Notes grid: #note-sentence=<sid>
+        // scrolls to the noted sentence and opens its notes — once per
+        // hash after a render; a kept-alive panel gets NEW hashes from
+        // the tabs link router, followed on hashchange (below).
+        followNoteDeepLink(false);
+      }
+
+      document.body.dataset.paginated =
+        String((parseInt(document.body.dataset.paginated || '0', 10) || 0) + 1);
+    };
     console.log('WriteSys Paged.js handler registered');
   }
 
