@@ -462,10 +462,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 		serverError(w, r, "Failed to create note", err)
 		return
 	}
-	// Its default text (052), shown while its own text is blank.
-	if err := h.DB.RefreshSentenceNoteDefaults(ctx, []string{req.SentenceID}); err != nil {
-		log.Printf("notes: default for new note on %s: %v", req.SentenceID, err)
-	}
+	// (CreateNote sets its default text in the same transaction.)
 	// Creating a note is touching it (the creator's last 3).
 	if s, err := auth.GetSession(r); err == nil {
 		if err := h.DB.TouchNote(ctx, s.Username, note.NoteID); err != nil {

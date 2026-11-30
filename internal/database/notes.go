@@ -416,6 +416,13 @@ func (db *DB) CreateNote(ctx context.Context, note *models.Note, version *models
 		return err
 	}
 
+	// Its default text (052), shown while its own text is blank — derived
+	// state, so it lands with the note (DB review F9: it was a second call
+	// whose failure left it NULL until the next boot).
+	if _, err := (&DB{Pool: tx}).refreshSentenceNoteDefaults(ctx, `n.note_id = $1`, note.NoteID); err != nil {
+		return err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}

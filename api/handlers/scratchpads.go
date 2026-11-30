@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"strconv"
 
@@ -215,13 +214,8 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 		serverError(w, r, "Failed to save scratchpad", err)
 		return
 	}
-	// The doc is the truth for which notes sit in this pad; mirror it into
-	// note_scratchpad (NOTE_PLACEMENTS_PLAN.md). Best-effort: the save has
-	// landed, and the boot reconcile repairs any miss — a placement index
-	// hiccup must never fail an autosave.
-	if err := h.DB.SyncScratchpadPlacements(r.Context(), s.ScratchpadID, req.Doc); err != nil {
-		log.Printf("scratchpad %d: note placements sync: %v", s.ScratchpadID, err)
-	}
+	// (UpdateScratchpad mirrors the doc's notes into note_scratchpad in the
+	// same transaction.)
 	writeJSON(w, r, 0, map[string]int{"revision": revision})
 }
 

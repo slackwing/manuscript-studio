@@ -119,8 +119,15 @@ var ErrScratchpadChanged = errors.New("scratchpad changed since it was loaded")
 // otherwise); nil base writes regardless. (Sketch text lives in the
 // variation table since VARIATIONS_PLAN; the doc carries only placements.)
 func (db *DB) UpdateScratchpad(ctx context.Context, id int, title string, doc json.RawMessage, base *int) (int, error) {
+	// The doc is the truth for which notes sit in the pad; note_scratchpad
+	// is its index, written in the same transaction (DB review F9 — it was a
+	// best-effort second call, repaired by the boot reconcile).
+	noteIDs, err := noteIDsInDoc(doc)
+	if err != nil {
+		return 0, err
+	}
 	var revision int
-	err := db.InTx(ctx, func(tx *DB) error {
+	err = db.InTx(ctx, func(tx *DB) error {
 		err := tx.Pool.QueryRow(ctx, `
 			UPDATE scratchpad SET title = $2, doc = $3::jsonb, updated_at = NOW(), revision = revision + 1
 			WHERE scratchpad_id = $1 AND deleted_at IS NULL AND ($4::int IS NULL OR revision = $4)
@@ -137,7 +144,7 @@ func (db *DB) UpdateScratchpad(ctx context.Context, id int, title string, doc js
 		`, id, string(doc)); err != nil {
 			return fmt.Errorf("insert revision: %w", err)
 		}
-		return nil
+		return tx.syncScratchpadPlacements(ctx, tx.Pool, id, noteIDs)
 	})
 	return revision, err
 }
