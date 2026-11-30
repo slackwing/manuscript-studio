@@ -59,7 +59,6 @@ tests/**/screenshots/
 
 # Node modules (for frontend testing)
 node_modules/
-package-lock.json
 
 # Temporary files
 *.tmp
