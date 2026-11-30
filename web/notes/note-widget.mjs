@@ -8,6 +8,8 @@
 //   note-element.mjs     buildNoteElement — the note itself
 //   note-controller.mjs  createNoteController (one behaviour, every surface),
 //                        mountLiveNote, settled()
+//   note-events.mjs      subscribe — what happened to a note, for every
+//                        surface in the document that shows it
 //   note-uncreated.mjs   buildUncreatedNote — the card a note is born from
 //   note-criteria.mjs    the criteria row and matcher (rules, filters)
 // Modules import what they need; classic scripts reach the same API as
@@ -17,6 +19,7 @@ import { buildDimChip, buildColorDot, buildNoteSquare } from './note-chips.mjs';
 import { buildNoteElement } from './note-element.mjs';
 import { createNoteController, mountLiveNote, settled } from './note-controller.mjs';
 import { buildUncreatedNote } from './note-uncreated.mjs';
+import { subscribe } from './note-events.mjs';
 import { buildCriteriaRow, criteriaMatches } from './note-criteria.mjs';
 
 export const WriteSysNoteWidget = Object.freeze({
@@ -27,6 +30,7 @@ export const WriteSysNoteWidget = Object.freeze({
   createNoteController,
   mountLiveNote,
   settled,
+  subscribe,
   buildUncreatedNote,
   buildNoteSquare,
   buildDimChip,

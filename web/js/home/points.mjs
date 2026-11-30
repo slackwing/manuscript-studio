@@ -59,4 +59,22 @@ export const points = {
     grid.render();
     this._pointsGrid = grid;
   },
+
+  // A note was scored on this page: fetch the history again and redraw.
+  // One request at a time; a score during it fetches once more after.
+  async refreshPoints() {
+    if (this._pointsBusy) { this._pointsAgain = true; return; }
+    this._pointsBusy = true;
+    try {
+      do {
+        this._pointsAgain = false;
+        this.points = await WriteSysHttp.get('api/points-daily');
+        this.renderPointsGrid();
+      } while (this._pointsAgain);
+    } catch (e) {
+      console.warn('points grid: refresh failed:', e && e.message ? e.message : e);
+    } finally {
+      this._pointsBusy = false;
+    }
+  },
 };

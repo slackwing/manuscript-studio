@@ -27,6 +27,7 @@ FAST_TESTS=(
   test-tabs-units
   test-command-corpus-units
   test-emdash-glue-units
+  test-note-events-units
   test-outline-units
   test-history-colours-units
   test-suggestion-store-units
@@ -137,6 +138,7 @@ SLOW_TESTS=(
   test-suggestion-modal-contract
   test-paged-styles
   test-note-modal-close-save
+  test-note-live-updates
   test-note-controller
   test-render-golden
   test-login-errors

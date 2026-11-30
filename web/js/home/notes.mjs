@@ -1,12 +1,10 @@
 // Notes on the landing: the note tiles, the All-notes filters, the deep link to a note, and the card a note is born from.
 // Methods of window.WriteSysHome (home.mjs assembles them; `this` is that object).
+
+// Each tile's note object and how to re-mount it (watchNotes).
+const liveTiles = new WeakMap();
+
 export const notes = {
-  // A note card (NOTES_PLAN.md Phase 3): the SHARED note component in its
-  // read-only card variant, wrapped in the standard card frame + a context line.
-  // The card returns an outer .card element; its note body/tags/priority/flag
-  // come from buildNoteElement, so they always match the real note (font,
-  // chips, everything). Only the frame, the context, and click-to-open are
-  // card-specific. Returns an HTMLElement (not a string) since it composes DOM.
   // ---- All-notes search filters -----------------------------------------
   // The SAME criteria chip-row the settings Daily-task-rules builder uses
   // (note-criteria.mjs buildCriteriaRow) plus a literal text search. Filtering
@@ -79,11 +77,13 @@ export const notes = {
     tile.appendChild(slot);
     if (W && W.mountLiveNote) {
       const me = (window.currentSession && window.currentSession.username) || '';
-      W.mountLiveNote(slot, n, {
+      const mount = () => W.mountLiveNote(slot, n, {
         lockBody: !!(n.owner && me && n.owner !== me),
         onGone: () => { tile.remove(); this.forgetNote(n.note_id); this.afterTileGone(); },
         onPinned: () => {},
       });
+      mount();
+      liveTiles.set(tile, { note: n, mount });
     } else {
       const body = document.createElement('p');
       body.className = 'note-readonly-body';
@@ -141,19 +141,56 @@ export const notes = {
     }
     notes.forEach((n) => {
       const card = this.noteCardEl(n);
-      // Daily tasks: a note already awarded points today dims under a big
-      // gold check (still clickable).
-      if (view === 'daily' && n.done_today) {
-        card.classList.add('daily-done');
-        const ov = document.createElement('div');
-        ov.className = 'daily-check';
-        ov.innerHTML = '<svg width="64" height="64" viewBox="0 0 24 24">'
-          + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>'
-          + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#f0c419" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
-          + '</svg>';
-        card.appendChild(ov);
-      }
+      if (view === 'daily' && n.done_today) this.markDailyDone(card);
       grid.appendChild(card);
+    });
+  },
+
+  // Daily tasks: a note awarded points today dims under a big gold check
+  // (still clickable).
+  markDailyDone(card) {
+    if (card.classList.contains('daily-done')) return;
+    card.classList.add('daily-done');
+    const ov = document.createElement('div');
+    ov.className = 'daily-check';
+    ov.innerHTML = '<svg width="64" height="64" viewBox="0 0 24 24">'
+      + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#f0c419" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '</svg>';
+    card.appendChild(ov);
+  },
+
+  // A note changed or was scored through any surface on this page — a tile,
+  // the note modal over the tiles — and every tile of it follows at once
+  // (notes review F11; before, only the reload when the modal closed did):
+  //   changed  a tile holding ANOTHER copy takes the fields and re-mounts
+  //            (the tile it was changed on already shows it); the tile's
+  //            colour class follows either way
+  //   scored   the daily board puts its gold check on the note; the
+  //            landing's points grid fetches today's total again
+  watchNotes() {
+    const W = window.WriteSysNoteWidget;
+    if (this._watchingNotes || !W || !W.subscribe) return;
+    this._watchingNotes = true;
+    W.subscribe((ev) => {
+      const tiles = [...document.querySelectorAll(`#home-root .note-tile[data-note-id="${CSS.escape(String(ev.id))}"]`)];
+      if (ev.type === 'changed') {
+        tiles.forEach((tile) => {
+          const live = liveTiles.get(tile);
+          if (!live) return;
+          if (live.note !== ev.origin) { Object.assign(live.note, ev.fields); live.mount(); }
+          if (ev.fields.color) tile.className = tile.className.replace(/\bcolor-\S+/, `color-${live.note.color}`);
+        });
+      } else if (ev.type === 'scored') {
+        if (this.view() === 'daily') {
+          tiles.forEach((tile) => {
+            const live = liveTiles.get(tile);
+            if (live) live.note.done_today = true;
+            this.markDailyDone(tile);
+          });
+        }
+        if (this.points) this.refreshPoints();
+      }
     });
   },
 

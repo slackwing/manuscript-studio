@@ -22,6 +22,7 @@
 // showManuscriptChip, …) passes through to buildNoteElement.
 import { buildNoteElement } from './note-element.mjs';
 import { autoResize, markSaveFailed, updateDims } from './note-controls.mjs';
+import { publish } from './note-events.mjs';
 
 // Every note write in flight in this document. settled() resolves once they
 // have all answered — a page that reloads its notes waits for it, or its GET
@@ -45,13 +46,17 @@ export function createNoteController(note, hooks) {
   const saved = (fields) => {
     if (note.saveFailed && note.unsavedBody == null) { delete note.saveFailed; markSaveFailed(el(), false); }
     if (changed) changed(fields);
+    publish({ type: 'changed', id: note.note_id, fields, origin: note });
   };
   const failed = (what) => (err) => {
     console.warn(`note ${note.note_id}: ${what} failed:`, err && err.message ? err.message : err);
     note.saveFailed = true;
     markSaveFailed(el(), true);
   };
-  const left = (how) => () => { if (gone) gone(how); };
+  const left = (how) => () => {
+    if (gone) gone(how);
+    publish({ type: 'gone', id: note.note_id, how, origin: note });
+  };
   const shown = () => { if (local) local(); };
   // Tags and the manuscript link change note.* only once saved; the chips
   // re-render from note.
@@ -96,7 +101,10 @@ export function createNoteController(note, hooks) {
         ? () => { Promise.resolve().then(remove).catch(failed('delete')); }
         : () => { write(A.remove(note.note_id)).then(left('deleted'), failed('delete')); }),
     onComplete: () => { write(A.complete(note.note_id)).then(left('completed'), failed('complete')); },
-    onScorePoints: (points) => { write(A.scorePoints(note.note_id, points)).catch(failed('points')); },
+    onScorePoints: (points) => {
+      write(A.scorePoints(note.note_id, points))
+        .then(() => publish({ type: 'scored', id: note.note_id, points, origin: note }), failed('points'));
+    },
     onAddTag: keep('add tag', async (name) => {
       const r = await write(A.addTag(note.note_id, name));
       note.tags = (r && r.tags) || note.tags;

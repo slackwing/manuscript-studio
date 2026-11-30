@@ -32,6 +32,8 @@ const core = {
     // had 401'd — reload them, else the landing page stays broken until a
     // manual refresh.
     document.addEventListener('ms:session-restored', () => this.reload());
+    // A note changed / scored through any surface here: its tiles follow.
+    this.watchNotes();
     // The note modal edits notes in place; the cards behind it follow — once
     // its last writes have answered, or the reload's GET overtakes them.
     document.addEventListener('note-modal-closed', async () => {
