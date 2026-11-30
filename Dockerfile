@@ -18,8 +18,7 @@ RUN go mod download
 # Copy source code
 COPY . .
 
-# Build live binaries (one-shot backfills are archived under old/cmd/ and
-# intentionally not built into the production image).
+# Build the server and the admin-upsert tool.
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o manuscript-studio cmd/server/main.go && \
     CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o admin-upsert cmd/admin-upsert/main.go
 

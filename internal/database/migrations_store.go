@@ -99,34 +99,6 @@ func (db *DB) GetLatestMigration(ctx context.Context, manuscriptID int) (*models
 	return &m, nil
 }
 
-// GetMigrations returns done rows newest-first. See GetActiveMigrations for pending/running.
-func (db *DB) GetMigrations(ctx context.Context, manuscriptID int) ([]models.Migration, error) {
-	query := `
-		SELECT ` + migrationSelectColumns + `
-		FROM migration
-		WHERE manuscript_id = $1 AND status = 'done'
-		ORDER BY processed_at DESC
-	`
-	rows, err := db.Pool.Query(ctx, query, manuscriptID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get migrations: %w", err)
-	}
-	defer rows.Close()
-
-	var migrations []models.Migration
-	for rows.Next() {
-		var m models.Migration
-		if err := scanMigration(rows, &m); err != nil {
-			return nil, fmt.Errorf("failed to scan migration: %w", err)
-		}
-		migrations = append(migrations, m)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error iterating migrations: %w", err)
-	}
-	return migrations, nil
-}
-
 // GetActiveMigrations returns pending/running rows; used by /api/admin/status.
 func (db *DB) GetActiveMigrations(ctx context.Context) ([]models.Migration, error) {
 	query := `

@@ -82,10 +82,9 @@ func displayNameFor(stored, slug string) string {
 }
 
 type LoginResponse struct {
-	Username           string             `json:"username"`
-	CSRFToken          string             `json:"csrf_token"`
-	LastManuscriptName string             `json:"last_manuscript_name,omitempty"`
-	Manuscripts        []ManuscriptOption `json:"manuscripts"`
+	Username    string             `json:"username"`
+	CSRFToken   string             `json:"csrf_token"`
+	Manuscripts []ManuscriptOption `json:"manuscripts"`
 }
 
 // Real bcrypt hash at production cost factor. Used so VerifyPassword does
@@ -165,17 +164,12 @@ func (h *AuthHandlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Error loading user manuscripts: %v", err)
 		options = nil
 	}
-	last, err := h.DB.GetLastManuscriptName(ctx, user.Username)
-	if err != nil {
-		log.Printf("Error loading last manuscript: %v", err)
-	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(LoginResponse{
-		Username:           user.Username,
-		CSRFToken:          session.CSRFToken,
-		LastManuscriptName: last,
-		Manuscripts:        options,
+		Username:    user.Username,
+		CSRFToken:   session.CSRFToken,
+		Manuscripts: options,
 	})
 }
 
@@ -253,63 +247,10 @@ func (h *AuthHandlers) HandleGetSession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	last, err := h.DB.GetLastManuscriptName(ctx, session.Username)
-	if err != nil {
-		// Non-fatal: just leave it empty so the client picks first-accessible.
-		last = ""
-	}
-
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"username":               session.Username,
 		"csrf_token":             session.CSRFToken,
 		"accessible_manuscripts": options,
-		"last_manuscript_name":   last,
 	})
-}
-
-// HandleSetLastManuscript records the user's most recently opened manuscript.
-// Idempotent; silently ignores manuscripts the user can't access.
-func (h *AuthHandlers) HandleSetLastManuscript(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	session, err := auth.GetSession(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	var req struct {
-		ManuscriptName string `json:"manuscript_name"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-	if req.ManuscriptName == "" {
-		http.Error(w, "manuscript_name required", http.StatusBadRequest)
-		return
-	}
-
-	// v3: access = any role row (resolve the name to its manuscript row).
-	m, err := h.DB.GetManuscriptByName(ctx, req.ManuscriptName)
-	if err != nil || m == nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	hasAccess, err := h.DB.HasAnyRole(ctx, session.Username, m.ManuscriptID)
-	if err != nil {
-		serverError(w, r, "Failed to check access", err)
-		return
-	}
-	if !hasAccess {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-
-	if err := h.DB.SetLastManuscriptName(ctx, session.Username, req.ManuscriptName); err != nil {
-		serverError(w, r, "Failed to record last manuscript", err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }

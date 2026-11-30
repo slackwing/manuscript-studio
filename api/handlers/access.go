@@ -10,23 +10,6 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/perm"
 )
 
-// resolveManuscriptName returns the manuscript's name for a given
-// manuscript_id — since 037 the row carries it directly (startup
-// reconciliation backfills legacy rows from config). Returns ("", nil) when
-// the id doesn't exist or the row was never reconciled (name NULL), and
-// ("", err) on DB error. cfg is unused but kept in the signature so the
-// callers' uniform (db, cfg) plumbing stays untouched.
-func resolveManuscriptName(ctx context.Context, db *database.DB, _ *config.Config, manuscriptID int) (string, error) {
-	m, err := db.GetManuscriptByID(ctx, manuscriptID)
-	if err != nil {
-		return "", err
-	}
-	if m == nil {
-		return "", nil
-	}
-	return m.Name, nil
-}
-
 // requireManuscriptAccess admits ANY role row on the manuscript — only for
 // surfaces that are not the book's content (see anyRole); the book needs
 // requireAction(…, perm.SeeManuscript). It writes the HTTP error and returns

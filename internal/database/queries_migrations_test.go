@@ -192,34 +192,6 @@ func TestGetLatestMigration_SkipsNonDone(t *testing.T) {
 	}
 }
 
-// #6: only done rows, newest processed_at first.
-func TestGetMigrations_DoneOnly_NewestFirst(t *testing.T) {
-	f := newITFixture(t)
-
-	older, _ := f.makeDoneMigration(t, "c-old", "Old sentence.")
-	newer, _ := f.makeDoneMigration(t, "c-new", "New sentence.")
-	if _, err := f.db.CreatePendingMigration(f.ctx, f.manuscriptID, "c-pend", "segman-test"); err != nil {
-		t.Fatalf("pending: %v", err)
-	}
-	// MarkMigrationDone stamps NOW() for both; force distinct processed_at.
-	if _, err := f.pool.Exec(f.ctx,
-		`UPDATE migration SET processed_at = processed_at - interval '1 hour' WHERE migration_id = $1`,
-		older); err != nil {
-		t.Fatalf("backdate: %v", err)
-	}
-
-	list, err := f.db.GetMigrations(f.ctx, f.manuscriptID)
-	if err != nil {
-		t.Fatalf("GetMigrations: %v", err)
-	}
-	if len(list) != 2 {
-		t.Fatalf("got %d migrations, want 2 (pending must be filtered)", len(list))
-	}
-	if list[0].MigrationID != newer || list[1].MigrationID != older {
-		t.Errorf("order = [%d %d], want [%d %d]", list[0].MigrationID, list[1].MigrationID, newer, older)
-	}
-}
-
 // #7: pending/running only, started_at DESC with NULLs last. The query is
 // global (no manuscript filter), so assertions are scoped to this fixture's
 // rows plus the status invariant on everything returned.

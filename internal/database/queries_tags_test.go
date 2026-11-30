@@ -287,38 +287,6 @@ func TestGetHasManuscriptAccess(t *testing.T) {
 	}
 }
 
-// #55: NULL column → ""; missing user → "" (no error); set-then-get round-trips.
-func TestGetSetLastManuscriptName_NullHandling(t *testing.T) {
-	f := newITFixture(t)
-
-	last, err := f.db.GetLastManuscriptName(f.ctx, f.username)
-	if err != nil {
-		t.Fatalf("get fresh: %v", err)
-	}
-	if last != "" {
-		t.Errorf("fresh user last = %q, want \"\"", last)
-	}
-
-	last, err = f.db.GetLastManuscriptName(f.ctx, "no-such-user-ever")
-	if err != nil {
-		t.Fatalf("get missing: %v", err)
-	}
-	if last != "" {
-		t.Errorf("missing user last = %q, want \"\"", last)
-	}
-
-	if err := f.db.SetLastManuscriptName(f.ctx, f.username, "the-book"); err != nil {
-		t.Fatalf("set: %v", err)
-	}
-	last, err = f.db.GetLastManuscriptName(f.ctx, f.username)
-	if err != nil {
-		t.Fatalf("get after set: %v", err)
-	}
-	if last != "the-book" {
-		t.Errorf("last = %q, want the-book", last)
-	}
-}
-
 // #56: the 0 sentinel that drives 404s.
 func TestGetMigrationIDForSentence_ZeroOnMissing(t *testing.T) {
 	f := newITFixture(t)

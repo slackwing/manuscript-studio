@@ -27,33 +27,6 @@ type SentenceInfo struct {
 	Text string `json:"text"`
 }
 
-func (h *MigrationHandlers) HandleGetMigrations(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	manuscriptIDStr := r.URL.Query().Get("manuscript_id")
-	if manuscriptIDStr == "" {
-		http.Error(w, "manuscript_id is required", http.StatusBadRequest)
-		return
-	}
-
-	manuscriptID, err := strconv.Atoi(manuscriptIDStr)
-	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
-		return
-	}
-
-	migrations, err := h.DB.GetMigrations(ctx, manuscriptID)
-	if err != nil {
-		serverError(w, r, "Failed to get migrations", err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"migrations": migrations,
-	})
-}
-
 func (h *MigrationHandlers) HandleGetLatestMigration(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

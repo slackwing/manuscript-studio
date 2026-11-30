@@ -265,7 +265,6 @@ web/             Frontend (vanilla JS, no build step)
 tests/           Playwright + Node test suite (classified in test-all.sh)
 testdata/        Fixtures (test.manuscript + init script)
 debug/           User-facing debugging scripts (nuke_database.sh, connect_db.sh)
-old/             Archived one-shot tools (see old/README.md)
 install.sh       One-liner installer
 Makefile         Dev workflow targets
 test-all.sh      Test runner (fast/slow/all/js-only)

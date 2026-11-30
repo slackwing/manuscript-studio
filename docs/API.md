@@ -18,7 +18,7 @@ Response bodies are JSON unless noted.
 Body: `{"username": "...", "password": "..."}`. The manuscript is no longer
 chosen at login time — see `GET /api/session` for the user's accessible
 manuscripts and the `?manuscript_id=N` URL convention.
-Response 200: `{"username", "csrf_token", "last_manuscript_name", "manuscripts": [{name, manuscript_id}, ...]}` + `Set-Cookie: session_token=...`. The client lands on `last_manuscript_name` if it's still in `manuscripts`, else the first entry.
+Response 200: `{"username", "csrf_token", "manuscripts": [{name, manuscript_id}, ...]}` + `Set-Cookie: session_token=...`. The client lands on the home page.
 Response 401: `Invalid credentials` (same body for any failure mode — timing-safe, no enumeration).
 Response 400: `Invalid request body` / `Missing required fields`.
 
@@ -30,16 +30,14 @@ Response 400: `Invalid request body` / `Missing required fields`.
 Clears the session cookie. Returns 204.
 
 ### `GET /api/session`
-Response 200: `{"username", "csrf_token", "last_manuscript_name", "accessible_manuscripts": [{name, manuscript_id}, ...]}`. Refreshes the session's expiry if it's in the last quarter of TTL.
+Response 200: `{"username", "csrf_token", "accessible_manuscripts": [{name, manuscript_id}, ...]}`. Refreshes the session's expiry if it's in the last quarter of TTL.
 Response 401: when the cookie is missing/invalid/expired.
 
-### `POST /api/session/last-manuscript`
-Body: `{"manuscript_name": "..."}`. Records the user's most recently opened manuscript so the next login lands on the same one. Returns 204 on success, 403 if the user lacks access to the named manuscript, 400 on missing field.
-
-All per-manuscript endpoints below return **404 Not Found** when the calling user lacks `manuscript_access` to the requested manuscript (whether by direct `manuscript_id` or transitively via `migration_id`/`sentence_id`/`annotation_id`). 404 is used uniformly so the response doesn't leak whether the id exists.
-
-### `GET /api/migrations?manuscript_id=N`
-Returns all completed migrations for that manuscript, newest first. Pending/running/error rows are excluded.
+Who may call each route is declared in one table, `api/routes.go`. A
+per-manuscript route answers **404** when the caller holds no role on the
+manuscript (reached by `manuscript_id`, `migration_id` or `sentence_id` —
+the response doesn't leak whether the id exists) and **403** when the caller
+has a role but not the action the route needs (`internal/perm/roles.json`).
 
 ### `GET /api/migrations/latest?manuscript_id=N`
 Most recent **completed** migration for that manuscript.

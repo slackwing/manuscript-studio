@@ -31,12 +31,6 @@ type RoleHandlers struct {
 	Config       *config.Config
 }
 
-// HandleGetRolesJSON serves the embedded roles.json verbatim (any session).
-func (h *RoleHandlers) HandleGetRolesJSON(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(perm.RolesJSON())
-}
-
 // bestRoleRank: a member's most senior role (People default sort).
 func bestRoleRank(roles []string) int {
 	best := 1 << 30

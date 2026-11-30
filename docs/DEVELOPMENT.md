@@ -83,9 +83,9 @@ curl http://127.0.0.1:5001/readyz             # readiness probe (checks DB + rep
 
 ## One-off CLI tools
 
-### Archived backfills
+### Retired backfills
 
-Earlier one-shot tools (`backfill-prev-sentence`, `backfill-raw-text`) have moved to `old/cmd/`. They were run during the deploys that landed schemas 005 and 006/007 respectively, and aren't expected to run again. See `old/README.md`.
+The one-shot tools `backfill-prev-sentence` and `backfill-raw-text` ran during the deploys that landed schemas 005 and 006/007; they are deleted (git history has them).
 
 ## Code-review remediation
 
