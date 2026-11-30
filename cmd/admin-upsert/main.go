@@ -37,10 +37,10 @@ func main() {
 	}
 
 	upsertUser := `
-		INSERT INTO "user" (username, password_hash, role)
-		VALUES ($1, $2, 'author')
+		INSERT INTO "user" (username, password_hash, role, site_admin)
+		VALUES ($1, $2, 'author', true)
 		ON CONFLICT (username) DO UPDATE
-		    SET password_hash = EXCLUDED.password_hash
+		    SET password_hash = EXCLUDED.password_hash, site_admin = true
 	`
 	if _, err := pool.Exec(ctx, upsertUser, cfg.Auth.AdminUsername, hash); err != nil {
 		log.Fatalf("Failed to upsert admin user: %v", err)

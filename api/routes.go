@@ -24,7 +24,7 @@ const (
 	// kindSession: a logged-in user (+ CSRF on writes). The handler scopes
 	// the data to that user; `checks` names any further check it makes.
 	kindSession
-	// kindSiteAdmin: a session whose user is an admin somewhere.
+	// kindSiteAdmin: a session whose user is a site admin (user.site_admin).
 	kindSiteAdmin
 	// kindManuscript: a session holding `action` on the manuscript reached
 	// through `from` — resolved and checked before the handler runs.
@@ -194,7 +194,7 @@ func (s *Server) mountAPI(r chi.Router, limited func(http.Handler) http.Handler)
 		case kindSession:
 			mws = sessionMW
 		case kindSiteAdmin:
-			mws = append(append(mws, sessionMW...), s.taskTypeHandlers.RequireEditor)
+			mws = append(append(mws, sessionMW...), s.taskTypeHandlers.RequireSiteAdmin)
 		case kindManuscript:
 			mws = append(append(mws, sessionMW...), handlers.Need(db, rt.policy.action, rt.policy.from))
 		case kindSystem:

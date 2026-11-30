@@ -245,9 +245,17 @@ func (h *AuthHandlers) HandleGetSession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// A site admin may change what every user shares (the task types); the
+	// settings page hides those controls from everyone else.
+	siteAdmin, err := h.DB.IsSiteAdmin(ctx, session.Username)
+	if err != nil {
+		serverError(w, r, "Failed to check site admin", err)
+		return
+	}
 	writeJSON(w, r, 0, map[string]interface{}{
 		"username":               session.Username,
 		"csrf_token":             session.CSRFToken,
 		"accessible_manuscripts": options,
+		"site_admin":             siteAdmin,
 	})
 }

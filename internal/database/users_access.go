@@ -100,3 +100,14 @@ func (db *DB) GetMigrationIDForSentence(ctx context.Context, sentenceID string) 
 	}
 	return mid, nil
 }
+
+// IsSiteAdmin: may this user change what every user shares (the task
+// types)? user.site_admin (063); an unknown user is not.
+func (db *DB) IsSiteAdmin(ctx context.Context, username string) (bool, error) {
+	var admin bool
+	err := db.Pool.QueryRow(ctx, `SELECT site_admin FROM "user" WHERE username = $1`, username).Scan(&admin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return admin, err
+}

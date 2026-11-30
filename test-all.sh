@@ -129,6 +129,7 @@ SLOW_TESTS=(
   test-multiuser-roles
   test-pointer-no-text
   test-points-private
+  test-task-types-admin
   test-overlay-in-pane
   test-pagination-pins
   test-suggestion-modal-contract

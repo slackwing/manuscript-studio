@@ -11,6 +11,11 @@ const WriteSysSettings = {
   types: [],
 
   async init() {
+    // The task types are shared by every user: only a site admin edits
+    // them (the server refuses anyone else); the rest see them read-only.
+    const session = await whenSession();
+    this.canEdit = !!(session && session.site_admin);
+    if (!this.canEdit) document.querySelectorAll('#tt-input, #nt-input').forEach((el) => { el.hidden = true; });
     this.initPlugins().catch(() => {});
     this.wireInput('tt-input', true);
     this.wireInput('nt-input', false);
@@ -82,6 +87,15 @@ const WriteSysSettings = {
       const name = document.createElement('span');
       name.textContent = t.name;
       chip.appendChild(name);
+      if (!this.canEdit) { // read-only: the colour as a swatch, no arming, deleting or dragging
+        const swatch = document.createElement('span');
+        swatch.className = 'color-dot-current tt-swatch';
+        swatch.style.background = t.color && t.color !== 'gray' ? `var(--highlight-${t.color})` : '#c9c4b8';
+        chip.appendChild(swatch);
+        if (!t.is_task && t.scores_points) chip.title = 'Earns points';
+        root.appendChild(chip);
+        return;
+      }
       const dot = W.buildColorDot({
         colors: ['gray', 'yellow', 'green', 'blue', 'purple', 'red', 'orange'],
         current: t.color || 'gray',

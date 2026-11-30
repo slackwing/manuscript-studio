@@ -12,7 +12,7 @@ is always the truth. This page is the shape around it.
 |---------------------|--------|
 | `public()` | anyone (login, sign-up) |
 | `session(checks)` | a logged-in user; the handler scopes data to them and `checks` names anything further it verifies |
-| `siteAdmin()` | a session whose user is an admin of some manuscript |
+| `siteAdmin()` | a session whose user is a site admin (`user.site_admin`, changeset 063) — administering a manuscript is not enough |
 | `need(action, from)` | a session holding `action` (`internal/perm/roles.json`) on the manuscript reached through `from` (the query, a migration, a sentence, …) — checked before the handler runs |
 | `system()` | `Authorization: Bearer <system token>` (the admin API; rate-limited per token) |
 | `webhook()` | GitHub, by its signature |

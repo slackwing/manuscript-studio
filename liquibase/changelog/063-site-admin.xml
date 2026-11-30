@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 063: a SITE admin — who may change what every user shares (the task
+         types; Andrew, 2026-11-30: "only admins"). It was "an admin of any
+         manuscript", but whoever creates a manuscript administers it, so any
+         user could. The manuscript admins of today are promoted once (on prod:
+         the install admin and the owner's account); from now on admin-upsert
+         marks the install admin, and creating a manuscript grants nothing
+         site-wide. Additive: a column and a one-time backfill. -->
+    <changeSet id="063-site-admin" author="claude">
+        <sql>
+            ALTER TABLE "user" ADD COLUMN site_admin BOOLEAN NOT NULL DEFAULT false;
+            UPDATE "user" SET site_admin = true
+            WHERE username IN (SELECT DISTINCT username FROM role WHERE role = 'admin');
+        </sql>
+    </changeSet>
+</databaseChangeLog>

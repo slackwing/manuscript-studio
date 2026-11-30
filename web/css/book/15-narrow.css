@@ -164,12 +164,10 @@
              mobile UI comes later.) --- */
   #app-container { padding-top: calc(252px + var(--tabs-h, 0px)); }   /* 52 top bar + 200 second bar */
   .pagedjs_pages {
-    /* margin-top: the base rule's (60px + tabs) stays on phones too. This
-       override once set it to 0, but Paged.js's copy of book.css (it dropped
-       every screen @media block and re-asserted the base rules after all
-       sheets) put the margin back on every paginated page — so that is what
-       phones have shown. Kept as seen when Paged stopped getting book.css
-       (2026-11-30); whether to drop the gap is the owner's call. */
+    /* margin-top: the base rule's (60px + tabs) on phones too — a grey band
+       above the first page, by design (Andrew, 2026-11-30: "the gap seems
+       fine"). It began as an accident (this override set 0; Paged.js's old
+       copy of book.css put the margin back), and stays on purpose. */
     /* small top/bottom breathing room; the horizontal fit is handled by the
        scale + left-hug, so no big side padding. */
     padding: 10px 0 !important;

@@ -169,8 +169,8 @@ func (f *authzFixture) do(user, method, path, body string, csrf bool) (int, stri
 	return rec.Code, rec.Body.String()
 }
 
-// The book's content is behind see-manuscript; the outline behind
-// see-outline, statistics behind see-statistics. A pointer-only user
+// The book's content is behind see-manuscript, statistics behind
+// see-statistics (the outline is built in the browser from the text). A pointer-only user
 // (award-points only) reads none of it; a user with no role gets 404.
 func TestAuthz_BookReadsNeedTheirAction(t *testing.T) {
 	f := newAuthzFixture(t)
@@ -185,8 +185,6 @@ func TestAuthz_BookReadsNeedTheirAction(t *testing.T) {
 			map[string]int{"owner": 200, "reader": 200, "pointer": 403, "stranger": 404}},
 		{"suggestions", "GET", fmt.Sprintf("/api/migrations/%d/suggestions", mig), "",
 			map[string]int{"owner": 200, "reader": 200, "pointer": 403, "stranger": 404}},
-		{"outline", "GET", fmt.Sprintf("/api/migrations/%d/outline", mig), "",
-			map[string]int{"owner": 200, "beta": 200, "reader": 403, "pointer": 403, "stranger": 404}},
 		{"wordcount history", "GET", fmt.Sprintf("/api/manuscripts/%d/wordcount-history", ms), "",
 			map[string]int{"owner": 200, "beta": 403, "reader": 403, "pointer": 403, "stranger": 404}},
 		{"current sentence", "GET", "/api/sentences/" + sid + "/current", "",
@@ -255,20 +253,30 @@ func TestAuthz_EveryMutatingSessionRouteNeedsCSRF(t *testing.T) {
 
 // Task types are shared by every user: only a manuscript admin may change
 // them (until they become per-user). The guard runs before the body is read.
-func TestAuthz_TaskTypeChangesNeedAnAdmin(t *testing.T) {
+// Task types are shared by every user: a SITE admin changes them
+// (user.site_admin, 063) — administering a manuscript is not enough.
+func TestAuthz_TaskTypeChangesNeedASiteAdmin(t *testing.T) {
 	f := newAuthzFixture(t)
-	for _, c := range []struct{ method, path string }{
+	routes := []struct{ method, path string }{
 		{"POST", "/api/task-types"},
 		{"PUT", "/api/task-types/order"},
 		{"PUT", "/api/task-types/zz-authz/color"},
 		{"PUT", "/api/task-types/zz-authz/points"},
 		{"DELETE", "/api/task-types/zz-authz"},
-	} {
-		if got, body := f.do("reader", c.method, c.path, `{bad json`, true); got != http.StatusForbidden {
-			t.Errorf("reader %s %s → %d %q, want 403", c.method, c.path, got, strings.TrimSpace(body))
+	}
+	for _, c := range routes {
+		for _, user := range []string{"reader", "owner"} { // owner: a manuscript admin, not a site admin
+			if got, body := f.do(user, c.method, c.path, `{bad json`, true); got != http.StatusForbidden {
+				t.Errorf("%s %s %s → %d %q, want 403", user, c.method, c.path, got, strings.TrimSpace(body))
+			}
 		}
+	}
+	if _, err := f.db.Pool.Exec(f.ctx, `UPDATE "user" SET site_admin = true WHERE username = $1`, f.users["owner"].name); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range routes {
 		if got, body := f.do("owner", c.method, c.path, `{bad json`, true); got == http.StatusForbidden || got == http.StatusUnauthorized {
-			t.Errorf("admin %s %s → %d %q, want past the guard", c.method, c.path, got, strings.TrimSpace(body))
+			t.Errorf("site admin %s %s → %d %q, want past the guard", c.method, c.path, got, strings.TrimSpace(body))
 		}
 	}
 }

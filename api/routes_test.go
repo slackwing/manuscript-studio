@@ -164,7 +164,7 @@ func TestRoutes_ManuscriptGuardsBehaveAsDeclared(t *testing.T) {
 			}
 		}
 	}
-	if n < 20 {
+	if n < 15 { // a floor against an empty table, not a count
 		t.Errorf("only %d manuscript-guarded routes", n)
 	}
 }

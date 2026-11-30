@@ -24,18 +24,18 @@ type TaskTypeHandlers struct {
 
 var taskTypeName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
-// RequireEditor guards the task-type mutations. Task types are one table
-// shared by every user, so only a user who administers at least one
-// manuscript may change them. (Interim: per-user task types are the real
-// fix — MS 2.0 plan, Phase 3.)
-func (h *TaskTypeHandlers) RequireEditor(next http.Handler) http.Handler {
+// RequireSiteAdmin guards the task-type mutations. Task types are one
+// table shared by every user, so only a SITE admin (user.site_admin, 063)
+// may change them — not merely an admin of some manuscript, which anyone
+// who creates one is.
+func (h *TaskTypeHandlers) RequireSiteAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		session, err := auth.GetSession(r)
 		if err != nil {
 			httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 			return
 		}
-		ok, err := h.DB.HasRoleAnywhere(r.Context(), session.Username, "admin")
+		ok, err := h.DB.IsSiteAdmin(r.Context(), session.Username)
 		if err != nil {
 			serverError(w, r, "Failed to check permissions", err)
 			return
