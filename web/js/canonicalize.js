@@ -97,7 +97,20 @@ const WriteSysCanonicalize = (function () {
     return marker + canonicalizeBody(body, marker !== '');
   }
 
-  return { canonicalize };
+  // Em-dash glue (2026-10-11): two sentences meeting inside a paragraph join
+  // with NO space when the first ends on "—" or the second opens on one,
+  // ignoring surrounding whitespace. dashEdges is the per-sentence half (the
+  // renderer joins span by span). Twin of sentence.EmDashGlue (Go); both run
+  // tests/fixtures/emdash-glue-cases.json.
+  function dashEdges(text) {
+    const t = String(text || '').trim();
+    return { lead: t.startsWith('—'), trail: t.endsWith('—') };
+  }
+  function emDashGlue(prev, next) {
+    return dashEdges(prev).trail || dashEdges(next).lead;
+  }
+
+  return { canonicalize, dashEdges, emDashGlue };
 })();
 
 if (typeof window !== 'undefined') {

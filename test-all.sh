@@ -26,6 +26,7 @@ FAST_TESTS=(
   test-page-scripts
   test-tabs-units
   test-command-corpus-units
+  test-emdash-glue-units
   test-outline-units
   test-history-colours-units
   test-suggestion-store-units

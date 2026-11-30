@@ -2,6 +2,7 @@ package sentence
 
 import (
 	"strings"
+	"unicode"
 )
 
 // IsStructuralText reports whether a sentence stands on its own line with no
@@ -109,8 +110,11 @@ func ensureTrailingBlankLine(b *strings.Builder) {
 }
 
 // EmDashGlue reports whether two consecutive sentences in one paragraph meet
-// with NO space: the first ends on an em dash or the second opens on one.
+// with NO space: the first ends on an em dash or the second opens on one,
+// ignoring surrounding whitespace (Unicode, so an NBSP counts — the browser's
+// trim() does). Twin of WriteSysCanonicalize.emDashGlue; both run
+// tests/fixtures/emdash-glue-cases.json.
 func EmDashGlue(prev, next string) bool {
-	return strings.HasSuffix(strings.TrimRight(prev, " \t"), "—") ||
-		strings.HasPrefix(strings.TrimLeft(next, " \t"), "—")
+	return strings.HasSuffix(strings.TrimRightFunc(prev, unicode.IsSpace), "—") ||
+		strings.HasPrefix(strings.TrimLeftFunc(next, unicode.IsSpace), "—")
 }

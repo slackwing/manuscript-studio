@@ -1,0 +1,90 @@
+{
+ "_about": "Em-dash glue: do two sentences in one paragraph meet with NO space? Go sentence.EmDashGlue (TestEmDashGlue_SharedCorpus) and the browser's WriteSysCanonicalize.emDashGlue (tests/test-emdash-glue-units.js) both run every case. Whitespace around the dash is Unicode whitespace (an NBSP counts). Only the em dash U+2014 glues — not '-', the en dash or U+2015.",
+ "cases": [
+  {
+   "prev": "He said",
+   "next": "—he sounded",
+   "glue": true
+  },
+  {
+   "prev": "sounded—",
+   "next": "Then",
+   "glue": true
+  },
+  {
+   "prev": "A.",
+   "next": "B.",
+   "glue": false
+  },
+  {
+   "prev": "It ended — ",
+   "next": "And",
+   "glue": true
+  },
+  {
+   "prev": "It ended",
+   "next": "  —and",
+   "glue": true
+  },
+  {
+   "prev": "x— ",
+   "next": "Then",
+   "glue": true
+  },
+  {
+   "prev": "x",
+   "next": " —y",
+   "glue": true
+  },
+  {
+   "prev": "x—\t",
+   "next": "y",
+   "glue": true
+  },
+  {
+   "prev": "x",
+   "next": "\t—y",
+   "glue": true
+  },
+  {
+   "prev": "x—\n",
+   "next": "y",
+   "glue": true
+  },
+  {
+   "prev": "",
+   "next": "",
+   "glue": false
+  },
+  {
+   "prev": "—",
+   "next": "—",
+   "glue": true
+  },
+  {
+   "prev": "a-",
+   "next": "b",
+   "glue": false
+  },
+  {
+   "prev": "a–",
+   "next": "b",
+   "glue": false
+  },
+  {
+   "prev": "a―",
+   "next": "b",
+   "glue": false
+  },
+  {
+   "prev": "mid—dash inside",
+   "next": "next",
+   "glue": false
+  },
+  {
+   "prev": "prev",
+   "next": "next — with dash later",
+   "glue": false
+  }
+ ]
+}

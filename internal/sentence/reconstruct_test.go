@@ -1,6 +1,7 @@
 package sentence
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -157,5 +158,34 @@ func TestReconstructEmDashGlue(t *testing.T) {
 	rows := NewTokenizer().TokenizeWithMarkers(file)
 	if len(rows) != 1 || rows[0] != "He said—he sounded composed all of a sudden—Then he left." {
 		t.Errorf("after migration = %q", rows)
+	}
+}
+
+// The em-dash glue rule's shared corpus: the browser's
+// WriteSysCanonicalize.emDashGlue runs the same cases
+// (tests/test-emdash-glue-units.js). They differed at an NBSP or a newline
+// beside the dash — the preview glued, the push kept a space.
+func TestEmDashGlue_SharedCorpus(t *testing.T) {
+	raw, err := os.ReadFile("../../tests/fixtures/emdash-glue-cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var corpus struct {
+		Cases []struct {
+			Prev string `json:"prev"`
+			Next string `json:"next"`
+			Glue bool   `json:"glue"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &corpus); err != nil {
+		t.Fatal(err)
+	}
+	if len(corpus.Cases) == 0 {
+		t.Fatal("empty corpus")
+	}
+	for _, c := range corpus.Cases {
+		if got := EmDashGlue(c.Prev, c.Next); got != c.Glue {
+			t.Errorf("EmDashGlue(%q, %q) = %v, want %v", c.Prev, c.Next, got, c.Glue)
+		}
 	}
 }

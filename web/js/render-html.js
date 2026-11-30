@@ -94,10 +94,7 @@ const WriteSysRenderHTML = {
       if (openP === null) openP = { cls: cls || '', spans: [span], glue: [glue || null] };
       else { openP.spans.push(span); openP.glue.push(glue || null); }
     };
-    const dashGlue = (text) => {
-      const t = String(text || '').trim();
-      return { lead: t.startsWith('—'), trail: t.endsWith('—') };
-    };
+    const dashGlue = (text) => window.WriteSysCanonicalize.dashEdges(text);
 
     const cmdLib = window.WriteSysCommand;
     // v3 multi-user: the RENDERED suggestion per sentence is the winner

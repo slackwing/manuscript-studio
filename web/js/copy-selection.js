@@ -30,7 +30,7 @@ window.WriteSysCopySelection = {
       if (!body) continue;
       // One space between sentences — none at an em-dash glue (the book's
       // and the push's rule: "said" + "—he…—" + "Then" → "said—he…—Then").
-      const glued = out.endsWith('—') || body.startsWith('—');
+      const glued = window.WriteSysCanonicalize.emDashGlue(out, body);
       out += out === '' ? body : (lead || (glued ? '' : ' ')) + body;
     }
     return out;
