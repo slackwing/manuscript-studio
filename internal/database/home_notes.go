@@ -260,11 +260,15 @@ func (db *DB) ListPinnedDailyNotes(ctx context.Context, username string, manuscr
 
 // ListRecentNotesForUser (NOTE_UI_PLAN.md phase 2): the notes a user may
 // PLACE somewhere — live notes they own, plus live notes others placed on
-// (or linked to) a manuscript the user holds a role on — minus the ones
-// they hid, optionally filtered by text. The picker's feed. Order: the
-// viewer's last 3 touched (focused / created / updated — note_touch, 058)
-// newest touch first, then the rest newest-updated first.
-func (db *DB) ListRecentNotesForUser(ctx context.Context, username, q string, limit int) ([]HomeNote, error) {
+// (or linked to) one of othersVisible, the manuscripts on which the caller
+// decided the user may see others' notes — minus the ones they hid,
+// optionally filtered by text. The picker's feed. Order: the viewer's last
+// 3 touched (focused / created / updated — note_touch, 058) newest touch
+// first, then the rest newest-updated first.
+func (db *DB) ListRecentNotesForUser(ctx context.Context, username, q string, limit int, othersVisible []int) ([]HomeNote, error) {
+	if othersVisible == nil {
+		othersVisible = []int{}
+	}
 	rows, err := db.Pool.Query(ctx, homeNoteSelect+`, n.user_id,
 		       (SELECT mg.manuscript_id FROM sentence s JOIN migration mg ON mg.migration_id = s.migration_id
 		        WHERE s.sentence_id = place.sentence_id) AS placed_manuscript_id`+homeNoteFrom+`
@@ -274,15 +278,13 @@ func (db *DB) ListRecentNotesForUser(ctx context.Context, username, q string, li
 		       OR EXISTS (SELECT 1 FROM note_sentence ns
 		                  JOIN sentence s ON s.sentence_id = ns.sentence_id
 		                  JOIN migration mg ON mg.migration_id = s.migration_id
-		                  JOIN role r ON r.manuscript_id = mg.manuscript_id AND r.username = $1
-		                  WHERE ns.note_id = n.note_id)
-		       OR (n.manuscript_id IS NOT NULL
-		           AND EXISTS (SELECT 1 FROM role r WHERE r.manuscript_id = n.manuscript_id AND r.username = $1)))
+		                  WHERE ns.note_id = n.note_id AND mg.manuscript_id = ANY($4::int[]))
+		       OR n.manuscript_id = ANY($4::int[]))
 		  AND ($2 = '' OR n.body ILIKE '%' || $2 || '%' OR n.default_body ILIKE '%' || $2 || '%')
 		ORDER BY (SELECT t.touched_at FROM note_touch t WHERE t.note_id = n.note_id AND t.username = $1) DESC NULLS LAST,
 		         n.updated_at DESC
 		LIMIT $3
-	`, username, q, limit)
+	`, username, q, limit, othersVisible)
 	if err != nil {
 		return nil, fmt.Errorf("list recent notes: %w", err)
 	}

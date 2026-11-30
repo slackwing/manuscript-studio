@@ -17,6 +17,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/ratelimit"
 )
 
 type SignupHandlers struct {
@@ -24,6 +25,7 @@ type SignupHandlers struct {
 	SessionStore *auth.SessionStore
 	Config       *config.Config
 	IsProduction bool
+	Failures     *ratelimit.Failures // wrong invite codes per client address
 }
 
 var (
@@ -42,6 +44,15 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
+	}
+	// Invite codes are guessable only by trying: a client address gets a few
+	// wrong codes, then one a minute.
+	addr := []string{"addr:" + ratelimit.HostOnly(r.RemoteAddr)}
+	if h.Failures != nil {
+		if blocked, wait := h.Failures.Blocked(addr...); blocked {
+			tooManyAttempts(w, wait)
+			return
+		}
 	}
 	req.Username = strings.ToLower(strings.TrimSpace(req.Username))
 	req.Email = strings.TrimSpace(req.Email)
@@ -74,6 +85,9 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Username is taken", http.StatusConflict)
 		return
 	case err == database.ErrInviteInvalid:
+		if h.Failures != nil {
+			h.Failures.Fail(addr...)
+		}
 		http.Error(w, "Invalid invite code", http.StatusForbidden)
 		return
 	case err != nil:

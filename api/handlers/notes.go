@@ -14,6 +14,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
 	"github.com/slackwing/manuscript-studio/internal/models"
+	"github.com/slackwing/manuscript-studio/internal/perm"
 )
 
 type NoteHandlers struct {
@@ -175,60 +176,6 @@ func (h *NoteHandlers) requireNoteWithAction(w http.ResponseWriter, r *http.Requ
 	return nil
 }
 
-func (h *NoteHandlers) HandleGetNotesByCommit(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	commitHash := chi.URLParam(r, "commit_hash")
-	if commitHash == "" {
-		http.Error(w, "commit_hash is required", http.StatusBadRequest)
-		return
-	}
-
-	session, err := auth.GetSession(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// v3 multi-user notes: everyone's notes when the caller may see them.
-	notes, err := h.notesByCommitForViewer(ctx, commitHash, session.Username)
-	if err != nil {
-		log.Printf("notes: list by commit %s: %v", commitHash, err)
-		http.Error(w, "Failed to get notes", http.StatusInternalServerError)
-		return
-	}
-	h.fillManuscriptNames(ctx, notes)
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"notes": notes,
-	})
-}
-
-// manuscriptIDForSentence: sentence → migration → manuscript (0 = unknown).
-func manuscriptIDForSentence(ctx context.Context, db *database.DB, sentenceID string) (int, error) {
-	migrationID, err := db.GetMigrationIDForSentence(ctx, sentenceID)
-	if err != nil || migrationID == 0 {
-		return 0, err
-	}
-	mig, err := db.GetMigrationByID(ctx, migrationID)
-	if err != nil || mig == nil {
-		return 0, err
-	}
-	return mig.ManuscriptID, nil
-}
-
-// notesByCommitForViewer: all users' notes when the viewer holds
-// see-others-notes on the commit's manuscript, own-only otherwise.
-func (h *NoteHandlers) notesByCommitForViewer(ctx context.Context, commitHash, viewer string) ([]models.Note, error) {
-	mid, err := h.DB.GetManuscriptIDForCommit(ctx, commitHash)
-	if err == nil && mid != 0 {
-		if seeOthers, err := userHasAction(ctx, h.DB, viewer, mid, "see-others-notes"); err == nil && seeOthers {
-			return h.DB.GetAllNotesByCommit(ctx, commitHash, viewer)
-		}
-	}
-	return h.DB.GetNotesByCommit(ctx, commitHash, viewer)
-}
-
 func (h *NoteHandlers) fillManuscriptNames(ctx context.Context, notes []models.Note) {
 	fillNoteManuscriptNames(ctx, h.DB, h.Config, notes)
 }
@@ -253,10 +200,23 @@ func fillNoteManuscriptNames(ctx context.Context, db *database.DB, cfg *config.C
 	}
 }
 
+// manuscriptIDForSentence: sentence → migration → manuscript (0 = unknown).
+func manuscriptIDForSentence(ctx context.Context, db *database.DB, sentenceID string) (int, error) {
+	migrationID, err := db.GetMigrationIDForSentence(ctx, sentenceID)
+	if err != nil || migrationID == 0 {
+		return 0, err
+	}
+	mig, err := db.GetMigrationByID(ctx, migrationID)
+	if err != nil || mig == nil {
+		return 0, err
+	}
+	return mig.ManuscriptID, nil
+}
+
 func (h *NoteHandlers) HandleGetNotesBySentence(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	sentenceID := chi.URLParam(r, "sentence_id")
-	if !requireManuscriptAccessForSentence(w, r, h.DB, h.Config, sentenceID) {
+	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
 		return
 	}
 
@@ -271,7 +231,7 @@ func (h *NoteHandlers) HandleGetNotesBySentence(w http.ResponseWriter, r *http.R
 	mid, merr := manuscriptIDForSentence(ctx, h.DB, sentenceID)
 	seeOthers := false
 	if merr == nil && mid != 0 {
-		seeOthers, _ = userHasAction(ctx, h.DB, session.Username, mid, "see-others-notes")
+		seeOthers, _ = userHasAction(ctx, h.DB, session.Username, mid, perm.SeeOthersNotes)
 	}
 	if seeOthers {
 		notes, err = h.DB.GetAllNotesBySentence(ctx, sentenceID, session.Username)
@@ -498,7 +458,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// --- Sentence note ---
-	if !requireManuscriptAccessForSentence(w, r, h.DB, h.Config, req.SentenceID) {
+	if !requireActionForSentence(w, r, h.DB, req.SentenceID, perm.SeeManuscript) {
 		return
 	}
 
@@ -562,7 +522,7 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	existing := h.requireNoteWithAction(w, r, noteID, session.Username, "manage-others-notes")
+	existing := h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes)
 	if existing == nil {
 		return
 	}
@@ -742,7 +702,7 @@ func (h *NoteHandlers) HandleCompleteNote(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if h.requireNoteWithAction(w, r, noteID, session.Username, "manage-others-notes") == nil {
+	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes) == nil {
 		return
 	}
 
@@ -781,7 +741,7 @@ func (h *NoteHandlers) setPinned(w http.ResponseWriter, r *http.Request, pinned 
 		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
-	note := h.requireNoteWithAction(w, r, noteID, session.Username, "manage-others-notes")
+	note := h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes)
 	if note == nil {
 		return
 	}
@@ -833,7 +793,7 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 		mid = *note.ManuscriptID
 	}
 	if mid != 0 {
-		if !requireAction(w, r, h.DB, mid, "award-points") {
+		if !requireAction(w, r, h.DB, mid, perm.AwardPoints) {
 			return
 		}
 	} else {
@@ -894,7 +854,7 @@ func (h *NoteHandlers) HandleGetNotePlacements(w http.ResponseWriter, r *http.Re
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if h.requireNoteWithAction(w, r, noteID, session.Username, "see-others-notes") == nil {
+	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.SeeOthersNotes) == nil {
 		return
 	}
 	p, err := h.DB.GetNotePlacements(r.Context(), noteID)
@@ -943,7 +903,7 @@ func (h *NoteHandlers) HandleAttachSentence(w http.ResponseWriter, r *http.Reque
 	if note == nil {
 		return
 	}
-	if !requireManuscriptAccessForSentence(w, r, h.DB, h.Config, sentenceID) {
+	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
 		return
 	}
 	if err := h.DB.AttachNoteToSentence(ctx, noteID, sentenceID); err != nil {
@@ -1040,7 +1000,7 @@ func (h *NoteHandlers) HandleGetTagsForNote(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if h.requireNoteWithAction(w, r, noteID, session.Username, "see-others-notes") == nil {
+	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.SeeOthersNotes) == nil {
 		return
 	}
 
@@ -1091,7 +1051,7 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if h.requireNoteWithAction(w, r, noteID, session.Username, "manage-others-notes") == nil {
+	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes) == nil {
 		return
 	}
 
@@ -1145,7 +1105,7 @@ func (h *NoteHandlers) HandleRemoveTagFromNote(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	if h.requireNoteWithAction(w, r, noteID, session.Username, "manage-others-notes") == nil {
+	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes) == nil {
 		return
 	}
 
@@ -1211,7 +1171,7 @@ func (h *NoteHandlers) handleHideUnhide(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	// Visibility gate doubles as the hide gate.
-	if h.requireNoteWithAction(w, r, noteID, session.Username, "see-others-notes") == nil {
+	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.SeeOthersNotes) == nil {
 		return
 	}
 	if hide {

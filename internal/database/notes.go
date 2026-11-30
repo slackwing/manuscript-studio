@@ -101,95 +101,52 @@ func scanNoteHidden(row pgx.Row) (models.Note, error) {
 	return a, err
 }
 
-func (db *DB) GetNotesByCommit(ctx context.Context, commitHash, username string) ([]models.Note, error) {
-	// hidden (note_hide) is viewer-relative and applies to your OWN notes
-	// too — the eye hides any note from your view (2026-10-18).
-	// One row per PLACEMENT: a note on two of the commit's sentences ships
-	// twice, each row carrying its own sentence_id and position, so the
-	// margin's per-sentence filter needs no knowledge of placements.
+// GetNotesByMigration returns the active notes placed on a migration's
+// sentences, in (sentence ordinal, position) order, with tags. includeOthers
+// decides whose: every user's (the caller holds see-others-notes) or only the
+// viewer's. hidden (note_hide) is viewer-relative and applies to the viewer's
+// own notes too — the frontend dims and demotes hidden notes rather than
+// losing them.
+//
+// One row per PLACEMENT: a note on two of the migration's sentences ships
+// twice, each row with its own sentence_id and position, so the margin's
+// per-sentence filter needs no knowledge of placements. Keyed by migration,
+// not commit hash: manuscripts that share a repository share commit hashes.
+func (db *DB) GetNotesByMigration(ctx context.Context, migrationID int, viewer string, includeOthers bool) ([]models.Note, error) {
 	query := `
 		SELECT ` + placementColumns + `,
 		       EXISTS(SELECT 1 FROM note_hide h WHERE h.note_id = a.note_id AND h.username = $2) AS hidden
 		FROM note a
 		JOIN note_sentence ns ON ns.note_id = a.note_id
 		JOIN sentence s ON s.sentence_id = ns.sentence_id
-		WHERE s.commit_hash = $1
-		  AND a.user_id = $2
+		WHERE s.migration_id = $1
+		  AND ($3 OR a.user_id = $2)
 		  AND a.deleted_at IS NULL
 		  AND a.completed_at IS NULL
 		ORDER BY s.ordinal, ns.position
 	`
-
-	rows, err := db.Pool.Query(ctx, query, commitHash, username)
+	rows, err := db.Pool.Query(ctx, query, migrationID, viewer, includeOthers)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query notes by commit: %w", err)
-	}
-	defer rows.Close()
-
-	var notes []models.Note
-	for rows.Next() {
-		a, err := scanNoteHidden(rows)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan note: %w", err)
-		}
-		notes = append(notes, a)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error iterating notes: %w", err)
-	}
-
-	// Tags are needed for the in-memory note cache the frontend reads
-	// per-sentence-click. Loading them here keeps clicks free of network
-	// roundtrips. Per-note query — N+1 in shape, but the manuscript
-	// has at most a few hundred notes and each tag list is tiny.
-	for i := range notes {
-		tags, err := db.GetTagsForNote(ctx, notes[i].NoteID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get tags for note %d: %w", notes[i].NoteID, err)
-		}
-		notes[i].Tags = tags
-	}
-
-	return notes, nil
-}
-
-// GetAllNotesByCommit is the multi-user twin of GetNotesByCommit (v3):
-// EVERY user's active notes on the commit, with the viewer-relative Hidden
-// flag from note_hide. Hidden notes still ship — the frontend dims and
-// demotes them rather than losing them.
-func (db *DB) GetAllNotesByCommit(ctx context.Context, commitHash, viewer string) ([]models.Note, error) {
-	query := `
-		SELECT ` + placementColumns + `,
-		       EXISTS(SELECT 1 FROM note_hide h WHERE h.note_id = a.note_id AND h.username = $2) AS hidden
-		FROM note a
-		JOIN note_sentence ns ON ns.note_id = a.note_id
-		JOIN sentence s ON s.sentence_id = ns.sentence_id
-		WHERE s.commit_hash = $1
-		  AND a.deleted_at IS NULL
-		  AND a.completed_at IS NULL
-		ORDER BY s.ordinal, ns.position
-	`
-	rows, err := db.Pool.Query(ctx, query, commitHash, viewer)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query all notes by commit: %w", err)
+		return nil, fmt.Errorf("query notes by migration: %w", err)
 	}
 	defer rows.Close()
 	var notes []models.Note
 	for rows.Next() {
 		a, err := scanNoteHidden(rows)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan note: %w", err)
+			return nil, fmt.Errorf("scan note: %w", err)
 		}
 		notes = append(notes, a)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error iterating notes: %w", err)
+		return nil, fmt.Errorf("iterate notes: %w", err)
 	}
+	// Tags ride along for the frontend's per-sentence cache (clicks stay off
+	// the network). N+1 in shape; a manuscript holds a few hundred notes.
 	for i := range notes {
 		tags, err := db.GetTagsForNote(ctx, notes[i].NoteID)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get tags for note %d: %w", notes[i].NoteID, err)
+			return nil, fmt.Errorf("get tags for note %d: %w", notes[i].NoteID, err)
 		}
 		notes[i].Tags = tags
 	}
@@ -1015,20 +972,4 @@ func (db *DB) SetNoteManuscript(ctx context.Context, noteID int, manuscriptID *i
 		return fmt.Errorf("failed to set note manuscript: %w", err)
 	}
 	return nil
-}
-
-// GetManuscriptIDForCommit resolves the manuscript a commit's migration
-// belongs to (0 = unknown). Used by the multi-user notes read path.
-func (db *DB) GetManuscriptIDForCommit(ctx context.Context, commitHash string) (int, error) {
-	var mid int
-	err := db.Pool.QueryRow(ctx,
-		`SELECT manuscript_id FROM migration WHERE commit_hash = $1 ORDER BY migration_id DESC LIMIT 1`,
-		commitHash).Scan(&mid)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, fmt.Errorf("manuscript for commit: %w", err)
-	}
-	return mid, nil
 }

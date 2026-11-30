@@ -49,8 +49,10 @@ const WriteSysSettings = {
     });
   },
 
+  // The one token getter (auth.js): the localStorage copy is the one a
+  // re-login refreshes, so it must win over the page-load sessionStorage copy.
   csrf() {
-    return sessionStorage.getItem('csrf_token') || localStorage.getItem('csrf_token') || '';
+    return getCSRFToken() || '';
   },
 
   wireInput(id, isTask) {

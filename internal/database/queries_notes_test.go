@@ -11,11 +11,12 @@ import (
 )
 
 // #30: user/deleted/completed filters plus (sentence ordinal, position) order,
-// with tags loaded.
-func TestGetNotesByCommit_FiltersAndOrders(t *testing.T) {
+// with tags loaded; others' notes only when asked for; scoped to the
+// migration, never to a commit hash another manuscript may share.
+func TestGetNotesByMigration_FiltersAndOrders(t *testing.T) {
 	f := newITFixture(t)
 	other := f.newUser(t)
-	_, sids := f.makeDoneMigration(t, "commit-30", "First sentence.", "Second sentence.")
+	migID, sids := f.makeDoneMigration(t, "commit-30", "First sentence.", "Second sentence.")
 
 	// Two active notes on the SECOND sentence (created first, so ordinal must
 	// drive the ordering, not creation time), one on the first.
@@ -38,9 +39,14 @@ func TestGetNotesByCommit_FiltersAndOrders(t *testing.T) {
 		t.Fatalf("tag: %v", err)
 	}
 
-	notes, err := f.db.GetNotesByCommit(f.ctx, "commit-30", f.username)
+	// Another manuscript on the SAME commit hash: its notes must not leak in.
+	otherMs := f.newManuscript(t, f.repoPath+"-shared")
+	_, otherSids := f.makeDoneMigrationFor(t, otherMs.ManuscriptID, "commit-30", "Elsewhere.")
+	f.createNote(t, otherSids[0], "same commit, other manuscript")
+
+	notes, err := f.db.GetNotesByMigration(f.ctx, migID, f.username, false)
 	if err != nil {
-		t.Fatalf("GetNotesByCommit: %v", err)
+		t.Fatalf("GetNotesByMigration: %v", err)
 	}
 	if len(notes) != 3 {
 		t.Fatalf("got %d notes, want 3 (mine + active only)", len(notes))
@@ -53,6 +59,13 @@ func TestGetNotesByCommit_FiltersAndOrders(t *testing.T) {
 	}
 	if len(notes[0].Tags) != 1 || notes[0].Tags[0].TagName != "tag-30" {
 		t.Errorf("tags not loaded: %+v", notes[0].Tags)
+	}
+	all, err := f.db.GetNotesByMigration(f.ctx, migID, f.username, true)
+	if err != nil {
+		t.Fatalf("GetNotesByMigration(others): %v", err)
+	}
+	if len(all) != 4 {
+		t.Errorf("with others: got %d notes, want 4 (three of mine + the other user's)", len(all))
 	}
 }
 

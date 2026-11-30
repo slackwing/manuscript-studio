@@ -226,36 +226,31 @@ func GetSession(r *http.Request) (*Session, error) {
 	return session, nil
 }
 
-// CSRFMiddleware rejects state-changing requests without a matching X-CSRF-Token.
-func CSRFMiddleware(store *SessionStore) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Skip only the safe methods — an allowlist of mutating verbs
-			// would silently exempt a future PATCH route from CSRF checks.
-			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
-				cookie, err := r.Cookie("session_token")
-				if err != nil {
-					http.Error(w, "Unauthorized", http.StatusUnauthorized)
-					return
-				}
-				session, valid := store.Get(cookie.Value)
-				if !valid {
-					http.Error(w, "Unauthorized", http.StatusUnauthorized)
-					return
-				}
-				csrfToken := r.Header.Get("X-CSRF-Token")
-				if csrfToken == "" {
-					http.Error(w, "CSRF token missing", http.StatusForbidden)
-					return
-				}
-				if subtle.ConstantTimeCompare([]byte(csrfToken), []byte(session.CSRFToken)) != 1 {
-					http.Error(w, "CSRF token invalid", http.StatusForbidden)
-					return
-				}
+// RequireCSRF rejects a state-changing request whose X-CSRF-Token does not
+// match its session's. Mounted on the session route group right after
+// Middleware, so every mutating session route is covered by construction —
+// a handler cannot forget it. Only the safe methods pass without a token: an
+// allowlist of mutating verbs would silently exempt a future one.
+func RequireCSRF(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+			session, err := GetSession(r)
+			if err != nil {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
 			}
-			next.ServeHTTP(w, r)
-		})
-	}
+			token := r.Header.Get("X-CSRF-Token")
+			if token == "" {
+				http.Error(w, "CSRF token missing", http.StatusForbidden)
+				return
+			}
+			if subtle.ConstantTimeCompare([]byte(token), []byte(session.CSRFToken)) != 1 {
+				http.Error(w, "CSRF token invalid", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func ValidateCSRFToken(r *http.Request, store *SessionStore, providedToken string) bool {

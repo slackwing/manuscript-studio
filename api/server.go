@@ -66,12 +66,14 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 			SessionStore: sessionStore,
 			Config:       cfg,
 			IsProduction: cfg.Server.Env == "production",
+			Failures:     ratelimit.NewFailures(5, time.Minute),
 		},
 		authHandlers: &handlers.AuthHandlers{
 			DB:           dbWrapper,
 			SessionStore: sessionStore,
 			IsProduction: cfg.Server.Env == "production",
 			Config:       cfg,
+			Failures:     handlers.LoginFailures(),
 		},
 		migrationHandlers: &handlers.MigrationHandlers{
 			DB:     dbWrapper,
@@ -328,6 +330,7 @@ func (s *Server) setupRouter() {
 
 		r.Group(func(r chi.Router) {
 			r.Use(auth.Middleware(s.sessionStore))
+			r.Use(auth.RequireCSRF) // every mutating session route, by construction
 			r.Post("/logout", s.authHandlers.HandleLogout)
 			r.Get("/session", s.authHandlers.HandleGetSession)
 			r.Post("/session/last-manuscript", s.authHandlers.HandleSetLastManuscript)
@@ -410,7 +413,6 @@ func (s *Server) setupRouter() {
 			r.Get("/notes/recent", s.homeHandlers.HandleRecentNotes) // the picker's feed (NOTE_UI_PLAN.md)
 			r.Get("/notes/id/{note_id}", s.noteHandlers.HandleGetNoteByID)
 			r.Get("/notes/sentence/{sentence_id}", s.noteHandlers.HandleGetNotesBySentence)
-			r.Get("/notes/{commit_hash}", s.noteHandlers.HandleGetNotesByCommit)
 			r.Post("/notes", s.noteHandlers.HandleCreateNote)
 			r.Put("/notes/{note_id}", s.noteHandlers.HandleUpdateNote)
 			r.Put("/notes/{note_id}/reorder", s.noteHandlers.HandleReorderNote)
@@ -432,11 +434,14 @@ func (s *Server) setupRouter() {
 
 			// Task types (031/032): the settings page's dimension list.
 			r.Get("/task-types", s.taskTypeHandlers.HandleList)
-			r.Post("/task-types", s.taskTypeHandlers.HandleCreate)
-			r.Put("/task-types/order", s.taskTypeHandlers.HandleReorder)
-			r.Put("/task-types/{name}/color", s.taskTypeHandlers.HandleSetColor)
-			r.Put("/task-types/{name}/points", s.taskTypeHandlers.HandleSetScoresPoints)
-			r.Delete("/task-types/{name}", s.taskTypeHandlers.HandleDelete)
+			r.Group(func(r chi.Router) {
+				r.Use(s.taskTypeHandlers.RequireEditor) // shared by all users
+				r.Post("/task-types", s.taskTypeHandlers.HandleCreate)
+				r.Put("/task-types/order", s.taskTypeHandlers.HandleReorder)
+				r.Put("/task-types/{name}/color", s.taskTypeHandlers.HandleSetColor)
+				r.Put("/task-types/{name}/points", s.taskTypeHandlers.HandleSetScoresPoints)
+				r.Delete("/task-types/{name}", s.taskTypeHandlers.HandleDelete)
+			})
 			// Marker symbols (settings "Markers" section).
 			r.Get("/marker-symbols", s.markerHandlers.HandleList)
 			r.Put("/marker-symbols/{slug}", s.markerHandlers.HandleSet)

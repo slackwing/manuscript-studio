@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/sentence"
 )
 
@@ -82,16 +84,30 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 		return
 	}
 	var req struct {
-		Mode           string `json:"mode"`
+		Mode              string `json:"mode"`
 		SourceVariationID int    `json:"source_variation_id"`
-		SketchID       string `json:"sketch_id"`
-		Text           string `json:"text"`
-		ManuscriptID   int    `json:"manuscript_id"`
-		ScratchpadID   int    `json:"scratchpad_id"`
+		SketchID          string `json:"sketch_id"`
+		Text              string `json:"text"`
+		ManuscriptID      int    `json:"manuscript_id"`
+		ScratchpadID      int    `json:"scratchpad_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid body", http.StatusBadRequest)
 		return
+	}
+	// A sketch is homed only in the caller's own pad; another user's pad
+	// answers like a missing one.
+	if req.ScratchpadID > 0 {
+		pad, perr := h.DB.GetScratchpad(r.Context(), req.ScratchpadID)
+		if perr != nil {
+			log.Printf("create sketch: load pad %d: %v", req.ScratchpadID, perr)
+			http.Error(w, "Failed to load scratchpad", http.StatusInternalServerError)
+			return
+		}
+		if pad == nil || pad.UserID != session.Username {
+			http.Error(w, "Scratchpad not found", http.StatusNotFound)
+			return
+		}
 	}
 	var ctxOut *database.VariationContext
 	var err error
@@ -109,7 +125,7 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 			http.Error(w, "manuscript_id, scratchpad_id and text required", http.StatusBadRequest)
 			return
 		}
-		if !requireManuscriptAccess(w, r, h.DB, h.Config, req.ManuscriptID) {
+		if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
 			return
 		}
 		ctxOut, err = h.DB.CreatePlacedSketchFromSelection(r.Context(), session.Username, req.ManuscriptID,
@@ -376,7 +392,7 @@ func (h *VariationHandlers) HandleLinkSketch(w http.ResponseWriter, r *http.Requ
 	}
 	name := ""
 	if req.ManuscriptID != 0 {
-		if !requireManuscriptAccess(w, r, h.DB, h.Config, req.ManuscriptID) {
+		if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
 			return
 		}
 		name = h.manuscriptDisplayName(r, req.ManuscriptID)
@@ -412,7 +428,7 @@ func (h *VariationHandlers) HandlePlacePlan(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "manuscript_id and text required", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, req.ManuscriptID) {
+	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
 		return
 	}
 	ctx := r.Context()
@@ -588,7 +604,7 @@ func (h *VariationHandlers) HandleCanonizeVariation(w http.ResponseWriter, r *ht
 		http.Error(w, "manuscript_id required", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, req.ManuscriptID) {
+	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
 		return
 	}
 	out, err := h.DB.CanonizeVariation(r.Context(), session.Username, id, req.ManuscriptID,

@@ -24,6 +24,31 @@ type TaskTypeHandlers struct {
 
 var taskTypeName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
+// RequireEditor guards the task-type mutations. Task types are one table
+// shared by every user, so only a user who administers at least one
+// manuscript may change them. (Interim: per-user task types are the real
+// fix — MS 2.0 plan, Phase 3.)
+func (h *TaskTypeHandlers) RequireEditor(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		session, err := auth.GetSession(r)
+		if err != nil {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		ok, err := h.DB.HasRoleAnywhere(r.Context(), session.Username, "admin")
+		if err != nil {
+			log.Printf("task types: role check for %s: %v", session.Username, err)
+			http.Error(w, "Failed to check permissions", http.StatusInternalServerError)
+			return
+		}
+		if !ok {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func validTaskTypeColor(c string) bool {
 	switch c {
 	case "gray", "yellow", "green", "blue", "purple", "red", "orange":
@@ -51,10 +76,6 @@ func (h *TaskTypeHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 // Live names are skipped silently (idempotent); a soft-deleted name is
 // revived into the requested category.
 func (h *TaskTypeHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	var body struct {
 		Names  []string `json:"names"`
 		IsTask *bool    `json:"is_task"`
@@ -84,10 +105,6 @@ func (h *TaskTypeHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) 
 // HandleDelete: DELETE /api/task-types/{name} — soft delete. The row (and
 // any note carrying the value) survives; the type just stops being offered.
 func (h *TaskTypeHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	name := chi.URLParam(r, "name")
 	ok, err := h.DB.DeleteTaskType(r.Context(), name)
 	if err != nil {
@@ -106,10 +123,6 @@ func (h *TaskTypeHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) 
 // rewrites the manual order (settings-page drag). The client sends every
 // live name, both categories concatenated.
 func (h *TaskTypeHandlers) HandleReorder(w http.ResponseWriter, r *http.Request) {
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	var body struct {
 		Names []string `json:"names"`
 	}
@@ -129,10 +142,6 @@ func (h *TaskTypeHandlers) HandleReorder(w http.ResponseWriter, r *http.Request)
 // HandleSetScoresPoints: PUT /api/task-types/{name}/points
 // {"scores_points": bool} — whether a non-task type's notes earn points (051).
 func (h *TaskTypeHandlers) HandleSetScoresPoints(w http.ResponseWriter, r *http.Request) {
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	name := chi.URLParam(r, "name")
 	var body struct {
 		ScoresPoints *bool `json:"scores_points"`
@@ -155,10 +164,6 @@ func (h *TaskTypeHandlers) HandleSetScoresPoints(w http.ResponseWriter, r *http.
 }
 
 func (h *TaskTypeHandlers) HandleSetColor(w http.ResponseWriter, r *http.Request) {
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	name := chi.URLParam(r, "name")
 	var body struct {
 		Color string `json:"color"`

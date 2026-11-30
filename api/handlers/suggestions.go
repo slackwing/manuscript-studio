@@ -19,6 +19,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/database"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/models"
+	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/segman"
 	"github.com/slackwing/manuscript-studio/internal/sentence"
 )
@@ -57,7 +58,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	manuscriptID, ok := requireManuscriptAccessForMigration(w, r, h.DB, h.Config, migrationID)
+	manuscriptID, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeManuscript)
 	if !ok {
 		return
 	}
@@ -70,7 +71,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 
 	// v3 multi-user view: everyone's suggestions when the caller may see
 	// them; own-only otherwise (the reader experience).
-	seeOthers, err := userHasAction(ctx, h.DB, session.Username, manuscriptID, "see-others-edits")
+	seeOthers, err := userHasAction(ctx, h.DB, session.Username, manuscriptID, perm.SeeOthersEdits)
 	if err != nil {
 		http.Error(w, "Failed to check permissions", http.StatusInternalServerError)
 		return
@@ -92,7 +93,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 	// v3.1 (review round 2): accept/reject CHANGES the manuscript, so it is
 	// author/editor territory even for one's own suggestion — readers and
 	// beta-readers file suggestions and wait for review.
-	canReview, err := userHasAction(ctx, h.DB, session.Username, manuscriptID, "manage-suggestions")
+	canReview, err := userHasAction(ctx, h.DB, session.Username, manuscriptID, perm.ManageSuggestions)
 	if err != nil {
 		http.Error(w, "Failed to check permissions", http.StatusInternalServerError)
 		return
@@ -153,7 +154,7 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
-	if !requireAction(w, r, h.DB, migration.ManuscriptID, "manage-suggestions") {
+	if !requireAction(w, r, h.DB, migration.ManuscriptID, perm.ManageSuggestions) {
 		return
 	}
 	found, err := h.DB.SetSuggestionReview(ctx, target, req.Username, req.Status, session.Username)
@@ -189,7 +190,7 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
-	if !requireAction(w, r, h.DB, mig.ManuscriptID, "manage-suggestions") {
+	if !requireAction(w, r, h.DB, mig.ManuscriptID, perm.ManageSuggestions) {
 		return
 	}
 	session, err := auth.GetSession(r)
@@ -238,7 +239,7 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 		http.Error(w, "sentence_id required", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccessForSentence(w, r, h.DB, h.Config, sentenceID) {
+	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
 		return
 	}
 
@@ -315,7 +316,7 @@ func (h *SuggestionHandlers) HandleDeleteSuggestion(w http.ResponseWriter, r *ht
 		http.Error(w, "sentence_id required", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccessForSentence(w, r, h.DB, h.Config, sentenceID) {
+	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
 		return
 	}
 
@@ -432,7 +433,7 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	sentenceID := chi.URLParam(r, "sentence_id")
-	if !requireManuscriptAccessForSentence(w, r, h.DB, h.Config, sentenceID) {
+	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
 		return
 	}
 	migrationID, err := h.DB.GetMigrationIDForSentence(ctx, sentenceID)
@@ -507,7 +508,7 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
+	if !requireAction(w, r, h.DB, manuscriptID, perm.SeeManuscript) {
 		return
 	}
 	session, err := auth.GetSession(r)
@@ -516,8 +517,10 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// The migration named in the path must be this manuscript's — the access
+	// check above was for the manuscript id, not for the migration id.
 	migration, err := h.DB.GetMigrationByID(ctx, migrationID)
-	if err != nil || migration == nil {
+	if err != nil || migration == nil || migration.ManuscriptID != manuscriptID {
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
@@ -609,7 +612,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	}
 	// v3: the Push/Commit button is a real permission — same action for
 	// github and local storage (PERMISSIONS_PLAN §2).
-	if !requireAction(w, r, h.DB, manuscriptID, "commit-and-push-suggestions") {
+	if !requireAction(w, r, h.DB, manuscriptID, perm.CommitAndPushSuggestions) {
 		return
 	}
 
@@ -924,7 +927,6 @@ func canonicalSuggestionsBranch(commitHash, username string) string {
 	return fmt.Sprintf("suggestions-%s-%s", commitShort, sanitizeBranchComponent(username))
 }
 
-
 // HandleSuggestionHistory: GET /api/suggestion-history?limit=N — recent
 // accept/reject verdicts across the caller's manuscripts (the settings
 // page's suggested-edit history). Visibility mirrors the live suggestion
@@ -952,7 +954,7 @@ func (h *SuggestionHandlers) HandleSuggestionHistory(w http.ResponseWriter, r *h
 		names[o.ManuscriptID] = o.DisplayName
 		canSee := false
 		for _, a := range o.Actions {
-			if a == "see-others-edits" {
+			if a == perm.SeeOthersEdits {
 				canSee = true
 				break
 			}

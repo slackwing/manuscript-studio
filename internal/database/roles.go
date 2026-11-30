@@ -41,6 +41,26 @@ func (db *DB) GetRolesForUser(ctx context.Context, username string, manuscriptID
 	return out, rows.Err()
 }
 
+// ListRolesByManuscript returns every role the user holds, grouped by
+// manuscript.
+func (db *DB) ListRolesByManuscript(ctx context.Context, username string) (map[int][]string, error) {
+	rows, err := db.Pool.Query(ctx, `SELECT manuscript_id, role FROM role WHERE username = $1`, username)
+	if err != nil {
+		return nil, fmt.Errorf("list roles by manuscript: %w", err)
+	}
+	defer rows.Close()
+	out := map[int][]string{}
+	for rows.Next() {
+		var id int
+		var role string
+		if err := rows.Scan(&id, &role); err != nil {
+			return nil, fmt.Errorf("scan role: %w", err)
+		}
+		out[id] = append(out[id], role)
+	}
+	return out, rows.Err()
+}
+
 // HasAnyRole is the visibility/login gate.
 func (db *DB) HasAnyRole(ctx context.Context, username string, manuscriptID int) (bool, error) {
 	var exists bool

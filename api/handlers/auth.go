@@ -3,8 +3,10 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
 	"github.com/slackwing/manuscript-studio/internal/perm"
+	"github.com/slackwing/manuscript-studio/internal/ratelimit"
 )
 
 type AuthHandlers struct {
@@ -19,6 +22,27 @@ type AuthHandlers struct {
 	SessionStore *auth.SessionStore
 	IsProduction bool
 	Config       *config.Config
+	// Failures throttles wrong-password attempts per account and per client
+	// address (nil = unthrottled; NewServer always sets it).
+	Failures *ratelimit.Failures
+}
+
+// LoginFailures is the production throttle for /api/login: eight wrong
+// passwords in a burst per account and per client address, then one a
+// minute. Successful logins spend nothing.
+func LoginFailures() *ratelimit.Failures { return ratelimit.NewFailures(8, time.Minute) }
+
+// loginKeys: the throttle keys for one attempt — the account (any address)
+// and the client address (any account).
+func loginKeys(r *http.Request, username string) []string {
+	return []string{"user:" + strings.ToLower(username), "addr:" + ratelimit.HostOnly(r.RemoteAddr)}
+}
+
+// tooManyAttempts answers 429 with Retry-After.
+func tooManyAttempts(w http.ResponseWriter, wait time.Duration) {
+	secs := int(wait.Seconds()) + 1
+	w.Header().Set("Retry-After", strconv.Itoa(secs))
+	http.Error(w, fmt.Sprintf("Too many failed attempts. Try again in %d seconds.", secs), http.StatusTooManyRequests)
 }
 
 type LoginRequest struct {
@@ -83,6 +107,13 @@ func (h *AuthHandlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
 		return
 	}
+	keys := loginKeys(r, req.Username)
+	if h.Failures != nil {
+		if blocked, wait := h.Failures.Blocked(keys...); blocked {
+			tooManyAttempts(w, wait)
+			return
+		}
+	}
 
 	user, err := h.DB.GetUserByUsername(ctx, req.Username)
 	if err != nil {
@@ -97,6 +128,9 @@ func (h *AuthHandlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	passwordValid := auth.VerifyPassword(req.Password, hashToCompare)
 	if user == nil || !passwordValid {
+		if h.Failures != nil {
+			h.Failures.Fail(keys...)
+		}
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 		return
 	}

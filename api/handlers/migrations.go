@@ -13,6 +13,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
 	"github.com/slackwing/manuscript-studio/internal/models"
+	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/sentence"
 )
 
@@ -114,7 +115,7 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	if _, ok := requireManuscriptAccessForMigration(w, r, h.DB, h.Config, migrationID); !ok {
+	if _, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeManuscript); !ok {
 		return
 	}
 
@@ -145,14 +146,15 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 	}
 	// v3 multi-user notes: everyone's notes ride along when the caller may
 	// see them (hidden flags are viewer-relative).
-	var notes []models.Note
-	if seeOthers, aerr := userHasAction(ctx, h.DB, session.Username, migration.ManuscriptID, "see-others-notes"); aerr == nil && seeOthers {
-		notes, err = h.DB.GetAllNotesByCommit(ctx, migration.CommitHash, session.Username)
-	} else {
-		notes, err = h.DB.GetNotesByCommit(ctx, migration.CommitHash, session.Username)
-	}
+	seeOthers, err := userHasAction(ctx, h.DB, session.Username, migration.ManuscriptID, perm.SeeOthersNotes)
 	if err != nil {
-		log.Printf("migrations: get notes for commit %s: %v", migration.CommitHash, err)
+		log.Printf("migrations: roles for %s on manuscript %d: %v", session.Username, migration.ManuscriptID, err)
+		http.Error(w, "Failed to get notes", http.StatusInternalServerError)
+		return
+	}
+	notes, err := h.DB.GetNotesByMigration(ctx, migration.MigrationID, session.Username, seeOthers)
+	if err != nil {
+		log.Printf("migrations: get notes for migration %d: %v", migration.MigrationID, err)
 		http.Error(w, "Failed to get notes", http.StatusInternalServerError)
 		return
 	}
@@ -176,7 +178,7 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"commit_hash": migration.CommitHash,
 		"sentences":   sentenceInfos,
-		"notes": notes,
+		"notes":       notes,
 		"settings":    settings.Values,
 	})
 }
@@ -204,7 +206,7 @@ func (h *MigrationHandlers) HandleGetSentenceHistory(w http.ResponseWriter, r *h
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	if _, ok := requireManuscriptAccessForMigration(w, r, h.DB, h.Config, migrationID); !ok {
+	if _, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeManuscript); !ok {
 		return
 	}
 
@@ -288,7 +290,7 @@ func (h *MigrationHandlers) HandleGetOutline(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	if _, ok := requireManuscriptAccessForMigration(w, r, h.DB, h.Config, migrationID); !ok {
+	if _, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeOutline); !ok {
 		return
 	}
 
@@ -322,7 +324,7 @@ func (h *MigrationHandlers) HandleGetWordcountHistory(w http.ResponseWriter, r *
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
+	if !requireAction(w, r, h.DB, manuscriptID, perm.SeeStatistics) {
 		return
 	}
 	rows, err := h.DB.ListWordcountHistory(r.Context(), manuscriptID)
@@ -395,7 +397,7 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
 		return
 	}
-	if !requireAction(w, r, h.DB, manuscriptID, "manage-manuscript") {
+	if !requireAction(w, r, h.DB, manuscriptID, perm.ManageManuscript) {
 		return
 	}
 	var body struct {

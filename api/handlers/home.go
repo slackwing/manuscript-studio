@@ -13,6 +13,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/scratchpad"
 )
@@ -280,6 +281,11 @@ func (h *HomeHandlers) HandleDailyTasks(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "manuscript_id required", http.StatusBadRequest)
 		return
 	}
+	// A pointer's own tasks need only a role on the manuscript; a user with
+	// none must not learn the manuscript's name.
+	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
+		return
+	}
 	// The board (049: one function shared with the points stamp and
 	// backfill): pins first (048), then the day's date-seeded pick under
 	// the rules — pins overrule them but count against them.
@@ -340,7 +346,15 @@ func (h *HomeHandlers) HandleRecentNotes(w http.ResponseWriter, r *http.Request)
 		limit = v
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	rows, err := h.DB.ListRecentNotesForUser(ctx, session.Username, q, limit)
+	// Others' notes come only from manuscripts where the viewer holds
+	// see-others-notes (a role row alone is not enough).
+	visible, err := manuscriptsWithAction(ctx, h.DB, session.Username, perm.SeeOthersNotes)
+	if err != nil {
+		log.Printf("recent notes: roles for %s: %v", session.Username, err)
+		http.Error(w, "Failed to list notes", http.StatusInternalServerError)
+		return
+	}
+	rows, err := h.DB.ListRecentNotesForUser(ctx, session.Username, q, limit, visible)
 	if err != nil {
 		log.Printf("recent notes: %v", err)
 		http.Error(w, "Failed to list notes", http.StatusInternalServerError)

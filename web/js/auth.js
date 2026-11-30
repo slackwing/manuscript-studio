@@ -23,9 +23,13 @@ async function checkAuth() {
 
 async function logout() {
   try {
+    // Every mutating session route requires the CSRF header (server
+    // middleware), logout included — a forged logout is a nuisance, and one
+    // rule for all routes is the point.
     await fetch('api/logout', {
       method: 'POST',
-      credentials: 'include'
+      credentials: 'include',
+      headers: { 'X-CSRF-Token': getCSRFToken() || '' }
     });
   } catch (error) {
     console.error('Logout failed:', error);

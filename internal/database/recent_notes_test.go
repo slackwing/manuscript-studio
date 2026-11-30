@@ -21,6 +21,10 @@ func TestListRecentNotesForUser(t *testing.T) {
 		f.pool.Exec(f.ctx, `DELETE FROM note WHERE user_id = $1`, other)
 		f.pool.Exec(f.ctx, `DELETE FROM "user" WHERE username = $1`, other)
 	})
+	// The caller decides where others' notes are visible (the handler passes
+	// the manuscripts on which the viewer holds see-others-notes); an author
+	// does on this one.
+	visible := []int{f.manuscriptID}
 	mine := f.createNote(t, sids[0], "mine on the book")
 	pad, err := f.db.CreateScratchpad(f.ctx, f.username, "Recent pad")
 	if err != nil {
@@ -42,7 +46,7 @@ func TestListRecentNotesForUser(t *testing.T) {
 	f.pool.Exec(f.ctx, `UPDATE note SET updated_at = now() - interval '2 minutes' WHERE note_id = $1`, minePad.NoteID)
 	f.pool.Exec(f.ctx, `UPDATE note SET updated_at = now() - interval '1 minute' WHERE note_id = $1`, theirs)
 
-	got, err := f.db.ListRecentNotesForUser(f.ctx, f.username, "", 50)
+	got, err := f.db.ListRecentNotesForUser(f.ctx, f.username, "", 50, visible)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -67,6 +71,16 @@ func TestListRecentNotesForUser(t *testing.T) {
 	if len(order) != 3 || order[0] != theirs || order[1] != minePad.NoteID || order[2] != mine.NoteID {
 		t.Fatalf("newest first: got %v", order)
 	}
+	// Without see-others-notes anywhere, only the viewer's own notes remain.
+	if own, err := f.db.ListRecentNotesForUser(f.ctx, f.username, "", 50, nil); err != nil {
+		t.Fatalf("list own: %v", err)
+	} else {
+		for _, h := range own {
+			if h.NoteID == theirs {
+				t.Fatalf("another user's note must not be listed without see-others-notes")
+			}
+		}
+	}
 	if ids[theirs].Owner != other || ids[mine.NoteID].Owner != f.username {
 		t.Fatalf("owner column: %q / %q", ids[theirs].Owner, ids[mine.NoteID].Owner)
 	}
@@ -83,7 +97,7 @@ func TestListRecentNotesForUser(t *testing.T) {
 	// touch first; someone else's touch moves nothing for me; the 4th touch
 	// evicts the oldest, which falls back into the updated_at order.
 	orderOf := func() []int {
-		got, err := f.db.ListRecentNotesForUser(f.ctx, f.username, "", 50)
+		got, err := f.db.ListRecentNotesForUser(f.ctx, f.username, "", 50, visible)
 		if err != nil {
 			t.Fatalf("list: %v", err)
 		}
@@ -139,12 +153,12 @@ func TestListRecentNotesForUser(t *testing.T) {
 		t.Fatalf("a deleted note must not take a slot")
 	}
 	// Search narrows by text, case-insensitively.
-	got, err = f.db.ListRecentNotesForUser(f.ctx, f.username, "IN A PAD", 50)
+	got, err = f.db.ListRecentNotesForUser(f.ctx, f.username, "IN A PAD", 50, visible)
 	if err != nil || len(got) != 1 || got[0].NoteID != minePad.NoteID {
 		t.Fatalf("search: %v (%v)", got, err)
 	}
 	// Limit.
-	got, _ = f.db.ListRecentNotesForUser(f.ctx, f.username, "", 1)
+	got, _ = f.db.ListRecentNotesForUser(f.ctx, f.username, "", 1, visible)
 	if len(got) != 1 {
 		t.Fatalf("limit 1: %d", len(got))
 	}

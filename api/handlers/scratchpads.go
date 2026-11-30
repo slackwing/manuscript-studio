@@ -14,6 +14,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
 	"github.com/slackwing/manuscript-studio/internal/models"
+	"github.com/slackwing/manuscript-studio/internal/perm"
 )
 
 // Scratchpads (SCRATCHPAD_PLAN.md): DB-only, USER-owned working material —
@@ -156,7 +157,7 @@ func (h *ScratchpadHandlers) HandleLinkScratchpad(w http.ResponseWriter, r *http
 
 	var manuscriptID *int
 	if req.ManuscriptID != 0 {
-		if !requireManuscriptAccess(w, r, h.DB, h.Config, req.ManuscriptID) {
+		if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
 			return
 		}
 		mid := req.ManuscriptID

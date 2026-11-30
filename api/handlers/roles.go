@@ -59,7 +59,7 @@ func (h *RoleHandlers) HandleGetPeople(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
+	if !requireAction(w, r, h.DB, manuscriptID, perm.SeeManuscript) {
 		return
 	}
 	session, _ := auth.GetSession(r)
