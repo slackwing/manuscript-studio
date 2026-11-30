@@ -6,7 +6,7 @@
 // and Shift does nothing.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const { TEST_URL, TEST_USERNAME, loginAsTestUser, cleanupTestNotes } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, loginAsTestUser, cleanupTestNotes, tabFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,8 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---- settings toggle → on ----
   await page.evaluate(() => window.WriteSysTabs.openSettings());
-  await page.waitForSelector('#ms-tab-panels iframe[src*="settings"].active', { timeout: 15000 });
-  const sf = page.frames().find((f) => f.url().includes('settings.html'));
+  const sf = await tabFrame(page, '#ms-tab-panels iframe[src*="settings"].active', 15000);
   await sf.waitForSelector('#pl-mantras', { timeout: 15000 });
   check('settings: a Plug-ins section with the mantras switch, off', !(await sf.$eval('#pl-mantras', (b) => b.checked)));
   await sf.click('#pl-mantras');
@@ -77,8 +76,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---- the board page: fixed title, no delete, no rules, the mantra notes only ----
   await page.click(`#home-root .card-board[data-board-id="${boardId}"]`);
-  await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
-  const bf = page.frames().find((f) => f.url().includes(`board_id=${boardId}`));
+  const bf = await tabFrame(page, '#ms-tab-panels iframe[src*="view=board"].active', 15000);
   await bf.waitForSelector('.board-page.board-system [data-note-grid] .note-tile', { timeout: 20000 });
   const bp = await bf.evaluate(() => ({
     title: (document.querySelector('.board-page h2.board-title') || {}).textContent,

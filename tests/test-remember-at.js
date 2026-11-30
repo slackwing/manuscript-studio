@@ -4,7 +4,7 @@
 // shell) scrolls back to the sentence and reselects it. An explicit
 // ?scroll_to= still wins; a #note-sentence= deep link owns the scroll.
 const { chromium } = require('playwright');
-const { TEST_URL, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination } = require('./test-utils');
+const { TEST_URL, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, tabFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -67,8 +67,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.goto(HOME_URL);
   await page.waitForSelector('#ms-tabs, .card-ghost', { timeout: 20000 });
   await page.evaluate((id) => window.WriteSysTabs.openManuscript(id, 'Test'), TEST_MANUSCRIPT_ID);
-  await page.waitForSelector(`#ms-tab-panels iframe[src*="manuscript_id=${TEST_MANUSCRIPT_ID}"].active`, { timeout: 15000 });
-  let frame = page.frames().find((f) => f.url().includes('manuscript_id=' + TEST_MANUSCRIPT_ID));
+  let frame = await tabFrame(page, `#ms-tab-panels iframe[src*="manuscript_id=${TEST_MANUSCRIPT_ID}"].active`, 15000);
   await frame.waitForFunction(() => document.querySelectorAll('.pagedjs_page').length > 0, null, { timeout: 60000 });
   await waitRestored(frame, sid); // the memory lands it on sid first
   const fsid = ids[Math.floor(ids.length * 0.5)];
@@ -89,8 +88,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('shell: a click in the panel puts #tab=m<id>&at=<sid> on the shell URL', shellHash === `#tab=m${TEST_MANUSCRIPT_ID}&at=${fsid}`, `${shellHash} ${JSON.stringify(panelClick)}`);
 
   await page.reload();
-  await page.waitForSelector(`#ms-tab-panels iframe[src*="manuscript_id=${TEST_MANUSCRIPT_ID}"].active`, { timeout: 20000 });
-  frame = page.frames().find((f) => f.url().includes('manuscript_id=' + TEST_MANUSCRIPT_ID));
+  frame = await tabFrame(page, `#ms-tab-panels iframe[src*="manuscript_id=${TEST_MANUSCRIPT_ID}"].active`, 20000);
   check('shell refresh: the panel loads with the spot in its own hash', /#at=/.test(frame.url()), frame.url().slice(-40));
   await frame.waitForFunction(() => document.querySelectorAll('.pagedjs_page').length > 0, null, { timeout: 60000 });
   await waitRestored(frame, fsid);

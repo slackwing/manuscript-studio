@@ -6,7 +6,7 @@
 // drag between bars; the last right tab leaving (drag or ×) collapses the
 // split; the layout survives reload; the divider drags and persists.
 const { chromium } = require('playwright');
-const { TEST_URL, loginAsTestUser, cleanupTestAnnotations } = require('./test-utils');
+const { TEST_URL, loginAsTestUser, cleanupTestAnnotations, tabFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 
 (async () => {
@@ -189,8 +189,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   // (Panels are lazy — pad A has no frame since the reload until activated;
   // pad B's frame + sentinel from before the reload are gone, re-arm both.)
   await page.evaluate((k) => document.querySelector(`.ms-tab[data-key="${k}"]`).click(), keyA);
-  await page.waitForSelector(`#ms-tab-panels iframe[src*="scratchpad_id=${pads.a}"].active`, { timeout: 15000 });
-  const frameA = page.frames().find((f) => f.url().includes('scratchpad_id=' + pads.a));
+  const frameA = await tabFrame(page, `#ms-tab-panels iframe[src*="scratchpad_id=${pads.a}"].active`, 15000);
   const frameB2 = page.frames().find((f) => f.url().includes('scratchpad_id=' + pads.b));
   await frameB2.waitForSelector('.spm-editor .ProseMirror', { timeout: 20000 });
   await frameB2.evaluate(() => { window.__sentinelB = 'alive'; });

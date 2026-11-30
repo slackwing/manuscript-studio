@@ -4,7 +4,7 @@
 // while saves fail) comes back from the pad's draft on the next open and is
 // saved then.
 const { chromium } = require('playwright');
-const { TEST_URL, TEST_USERNAME, loginAsTestUser } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, loginAsTestUser, tabFrame } = require('./test-utils');
 const { execSync } = require('child_process');
 // Bare values (-At), not psql's table.
 const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
@@ -39,8 +39,7 @@ const until = async (fn, ms = 10000) => {
     await page.click(`.card-scratchpad[data-scratchpad-id="${padA}"]`);
     await page.waitForSelector('.spm-overlay .spm-editor .ProseMirror', { timeout: 15000 });
     await page.click('#spm-pin');
-    await page.waitForSelector('#ms-tab-panels iframe[src*="pad.html"].active', { timeout: 15000 });
-    const frame = page.frames().find((f) => f.url().includes('pad.html'));
+    const frame = await tabFrame(page, '#ms-tab-panels iframe[src*="pad.html"].active', 15000);
     await frame.waitForSelector('.spm-editor .ProseMirror', { timeout: 20000 });
 
     const failPut = (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 500, body: '{}' }) : route.continue());
