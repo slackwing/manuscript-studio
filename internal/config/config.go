@@ -255,7 +255,7 @@ func Load() (*Config, error) {
 		config.Server.Host = "0.0.0.0"
 	}
 	if config.Server.Env == "" {
-		config.Server.Env = "development"
+		config.Server.Env = EnvDevelopment
 	}
 	if config.Database.Port == 0 {
 		config.Database.Port = 5432
@@ -306,6 +306,15 @@ func Load() (*Config, error) {
 // Validate enforces invariants the YAML schema can't. Structural checks
 // (manuscript paths inside repos_dir) always run; secret-quality checks
 // run only in production, since dev intentionally uses weak secrets.
+// The two environments server.env may name.
+const (
+	EnvProduction  = "production"
+	EnvDevelopment = "development"
+)
+
+// IsProduction: secrets validated, Secure cookies, HSTS, JSON logs.
+func (c *Config) IsProduction() bool { return c.Server.Env == EnvProduction }
+
 func (c *Config) Validate() error {
 	if err := c.ValidateManuscriptPaths(); err != nil {
 		return err
@@ -321,7 +330,12 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	if c.Server.Env != "production" {
+	// A typo ("prod", "Production") used to mean development, silently: no
+	// secret checks, no Secure cookies, no HSTS (Go review F10).
+	if c.Server.Env != EnvProduction && c.Server.Env != EnvDevelopment {
+		return fmt.Errorf("server.env %q: must be %q or %q", c.Server.Env, EnvProduction, EnvDevelopment)
+	}
+	if !c.IsProduction() {
 		return nil
 	}
 

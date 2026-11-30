@@ -26,7 +26,7 @@ func main() {
 	// JSON in production (log aggregators); text in dev (readable). Stdlib
 	// `log` is routed through slog so existing log.Printf calls keep working.
 	var handler slog.Handler
-	if cfg.Server.Env == "production" {
+	if cfg.IsProduction() {
 		handler = slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})
 	} else {
 		handler = slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug})

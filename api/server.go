@@ -74,13 +74,13 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 			DB:           dbWrapper,
 			SessionStore: sessionStore,
 			Config:       cfg,
-			IsProduction: cfg.Server.Env == "production",
+			IsProduction: cfg.IsProduction(),
 			Failures:     ratelimit.NewFailures(5, time.Minute),
 		},
 		authHandlers: &handlers.AuthHandlers{
 			DB:           dbWrapper,
 			SessionStore: sessionStore,
-			IsProduction: cfg.Server.Env == "production",
+			IsProduction: cfg.IsProduction(),
 			Config:       cfg,
 			Failures:     handlers.LoginFailures(),
 		},
@@ -240,7 +240,7 @@ func (s *Server) setupRouter() {
 	})
 
 	// HSTS is prod-only; dev runs over plain http://localhost.
-	if s.config.Server.Env == "production" {
+	if s.config.IsProduction() {
 		r.Use(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

@@ -251,3 +251,17 @@ func TestValidateManuscriptPaths_GitRepos(t *testing.T) {
 		t.Fatal("empty git_repos name must be rejected")
 	}
 }
+
+// A misspelt environment is refused, not taken for development (which
+// would have skipped the secret checks and dropped Secure cookies and HSTS).
+func TestValidate_UnknownEnvIsRefused(t *testing.T) {
+	for _, env := range []string{"prod", "Production", "staging"} {
+		c := &Config{Server: ServerConfig{Env: env}}
+		if err := c.Validate(); err == nil {
+			t.Errorf("server.env %q was accepted", env)
+		}
+	}
+	if !(&Config{Server: ServerConfig{Env: EnvProduction}}).IsProduction() {
+		t.Error("IsProduction is false for production")
+	}
+}
