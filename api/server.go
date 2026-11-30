@@ -18,6 +18,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/jobs"
 	"github.com/slackwing/manuscript-studio/internal/logctx"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
@@ -317,7 +318,7 @@ func (s *Server) setupRouter() {
 		// branches are covered, and root-clean the path before joining as
 		// defense-in-depth.
 		if containsDotDot(path) {
-			http.Error(w, "invalid URL path", http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "invalid URL path")
 			return
 		}
 		if path == "/" {

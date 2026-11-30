@@ -74,7 +74,10 @@ disagree, fix one of them in the same change.
    owns credentials, the CSRF header, JSON and the error shape (`ApiError`
    with `.status` and `.data`); the session guard's fetch hook owns 401 and
    CSRF resync under it. `tests/test-one-transport.js` fails on a `fetch(`
-   anywhere else. A check that each call site must remember will be forgotten.
+   anywhere else. The server answers every error one way too:
+   `internal/httperr` writes `{"error": <words a person can read>,
+   "code": <what a client branches on>, …}`; `api/errors_shape_test.go`
+   fails on an `http.Error`. A check that each call site must remember will be forgotten.
    *Why:* six hand-rolled guard styles left four routes open; thirteen CSRF
    getters, one of them reversed; seven ways to call the server, and the
    call sites that had to check `response.ok` themselves often didn't.

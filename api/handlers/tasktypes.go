@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 // Task types (031/032/033): the first task dimension. Two categories —
@@ -31,7 +32,7 @@ func (h *TaskTypeHandlers) RequireEditor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		session, err := auth.GetSession(r)
 		if err != nil {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 			return
 		}
 		ok, err := h.DB.HasRoleAnywhere(r.Context(), session.Username, "admin")
@@ -40,7 +41,7 @@ func (h *TaskTypeHandlers) RequireEditor(next http.Handler) http.Handler {
 			return
 		}
 		if !ok {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			httperr.Write(w, http.StatusForbidden, "Forbidden")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -77,12 +78,12 @@ func (h *TaskTypeHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) 
 		IsTask *bool    `json:"is_task"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Names) == 0 {
-		http.Error(w, "names required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "names required")
 		return
 	}
 	for _, n := range body.Names {
 		if !taskTypeName.MatchString(n) {
-			http.Error(w, "task type names are lowercase slugs (a-z, 0-9, -): "+n, http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "task type names are lowercase slugs (a-z, 0-9, -): "+n)
 			return
 		}
 	}
@@ -107,7 +108,7 @@ func (h *TaskTypeHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -121,7 +122,7 @@ func (h *TaskTypeHandlers) HandleReorder(w http.ResponseWriter, r *http.Request)
 		Names []string `json:"names"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Names) == 0 {
-		http.Error(w, "names required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "names required")
 		return
 	}
 	if err := h.DB.SetTaskTypeOrder(r.Context(), body.Names); err != nil {
@@ -140,7 +141,7 @@ func (h *TaskTypeHandlers) HandleSetScoresPoints(w http.ResponseWriter, r *http.
 		ScoresPoints *bool `json:"scores_points"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ScoresPoints == nil {
-		http.Error(w, "scores_points (bool) required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "scores_points (bool) required")
 		return
 	}
 	ok, err := h.DB.SetTaskTypeScoresPoints(r.Context(), name, *body.ScoresPoints)
@@ -149,7 +150,7 @@ func (h *TaskTypeHandlers) HandleSetScoresPoints(w http.ResponseWriter, r *http.
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -161,7 +162,7 @@ func (h *TaskTypeHandlers) HandleSetColor(w http.ResponseWriter, r *http.Request
 		Color string `json:"color"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !validTaskTypeColor(body.Color) {
-		http.Error(w, "color must be gray or a note color", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "color must be gray or a note color")
 		return
 	}
 	ok, err := h.DB.SetTaskTypeColor(r.Context(), name, body.Color)
@@ -170,7 +171,7 @@ func (h *TaskTypeHandlers) HandleSetColor(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -13,6 +13,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/ratelimit"
 )
@@ -42,7 +43,7 @@ func loginKeys(r *http.Request, username string) []string {
 func tooManyAttempts(w http.ResponseWriter, wait time.Duration) {
 	secs := int(wait.Seconds()) + 1
 	w.Header().Set("Retry-After", strconv.Itoa(secs))
-	http.Error(w, fmt.Sprintf("Too many failed attempts. Try again in %d seconds.", secs), http.StatusTooManyRequests)
+	httperr.Write(w, http.StatusTooManyRequests, fmt.Sprintf("Too many failed attempts. Try again in %d seconds.", secs))
 }
 
 type LoginRequest struct {
@@ -102,7 +103,7 @@ func (h *AuthHandlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Username == "" || req.Password == "" {
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 	keys := loginKeys(r, req.Username)
@@ -116,7 +117,7 @@ func (h *AuthHandlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	user, err := h.DB.GetUserByUsername(ctx, req.Username)
 	if err != nil {
 		log.Printf("Database error during login: %v", err)
-		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Invalid credentials")
 		return
 	}
 
@@ -129,7 +130,7 @@ func (h *AuthHandlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		if h.Failures != nil {
 			h.Failures.Fail(keys...)
 		}
-		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Invalid credentials")
 		return
 	}
 
@@ -227,13 +228,13 @@ func (h *AuthHandlers) HandleLogout(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandlers) HandleGetSession(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("session_token")
 	if err != nil {
-		http.Error(w, "Not logged in", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Not logged in")
 		return
 	}
 
 	session, valid := h.SessionStore.Get(cookie.Value)
 	if !valid {
-		http.Error(w, "Invalid session", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Invalid session")
 		return
 	}
 

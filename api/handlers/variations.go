@@ -16,6 +16,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/sentence"
 )
@@ -32,7 +33,7 @@ type VariationHandlers struct {
 func (h *VariationHandlers) requireSession(w http.ResponseWriter, r *http.Request) (*auth.Session, bool) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return nil, false
 	}
 	return session, true
@@ -42,7 +43,7 @@ func (h *VariationHandlers) requireSession(w http.ResponseWriter, r *http.Reques
 func writeVariationError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, database.ErrNotOwner):
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 	case errors.Is(err, database.ErrVariationFrozen),
 		errors.Is(err, database.ErrVariationSuperseded),
 		errors.Is(err, database.ErrVariationCanon),
@@ -51,7 +52,7 @@ func writeVariationError(w http.ResponseWriter, r *http.Request, err error) {
 		errors.Is(err, database.ErrAlreadyCanonized),
 		errors.Is(err, database.ErrSketchCanonized),
 		errors.Is(err, database.ErrVariationNoLetter):
-		http.Error(w, err.Error(), http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, err.Error())
 	default:
 		serverError(w, r, "Internal error", err)
 	}
@@ -96,7 +97,7 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 			return
 		}
 		if pad == nil || pad.UserID != session.Username {
-			http.Error(w, "Scratchpad not found", http.StatusNotFound)
+			httperr.Write(w, http.StatusNotFound, "Scratchpad not found")
 			return
 		}
 	}
@@ -107,18 +108,18 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 		ctxOut, err = h.DB.CreateSketch(r.Context(), session.Username, optScratchpadID(req.ScratchpadID))
 	case "variation", "sketch": // "sketch" kept for any in-flight old client
 		if req.SourceVariationID <= 0 {
-			http.Error(w, "source_variation_id required", http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "source_variation_id required")
 			return
 		}
 		ctxOut, err = h.DB.CreateVariationFrom(r.Context(), session.Username, req.SourceVariationID, optScratchpadID(req.ScratchpadID))
 	case "text": // next-letter variation seeded with raw text ("sketch from placed text")
 		if req.SketchID == "" {
-			http.Error(w, "sketch_id required", http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "sketch_id required")
 			return
 		}
 		ctxOut, err = h.DB.CreateVariationFromText(r.Context(), session.Username, req.SketchID, req.Text, optScratchpadID(req.ScratchpadID))
 	default:
-		http.Error(w, "mode must be new, variation or text (from a selection: POST /api/sketches/from-selection)", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "mode must be new, variation or text (from a selection: POST /api/sketches/from-selection)")
 		return
 	}
 	if err != nil {
@@ -228,7 +229,7 @@ func (h *VariationHandlers) HandleRestoreVariation(w http.ResponseWriter, r *htt
 func (h *VariationHandlers) variationID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	id, err := strconv.Atoi(chi.URLParam(r, "variation_id"))
 	if err != nil || id <= 0 {
-		http.Error(w, "Invalid variation_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid variation_id")
 		return 0, false
 	}
 	return id, true
@@ -324,7 +325,7 @@ func (h *VariationHandlers) HandleSetVariationState(w http.ResponseWriter, r *ht
 		return
 	}
 	if req.State != "draft" && req.State != "frozen" && req.State != "superseded" {
-		http.Error(w, "state must be draft, frozen or superseded", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "state must be draft, frozen or superseded")
 		return
 	}
 	if err := h.DB.SetVariationState(r.Context(), session.Username, id, req.State); err != nil {
@@ -418,7 +419,7 @@ func regionPlan(ctx context.Context, db *database.DB, user string, manuscriptID 
 // the client holds), one suggestion per changed sentence, and the canonize.
 // A failure anywhere leaves the book as it was (pad review F4: the client
 // used to send N suggestion PUTs, then the canonize — a failure at k left k
-// sentences replaced). "unsupported-layout" answers 409 with the status: the
+// sentences replaced). "unsupported-layout" answers 409 with that code: the
 // client plans those legacy shapes itself.
 func (h *VariationHandlers) HandlePlaceVariation(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
@@ -433,7 +434,7 @@ func (h *VariationHandlers) HandlePlaceVariation(w http.ResponseWriter, r *http.
 		ManuscriptID int `json:"manuscript_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ManuscriptID <= 0 {
-		http.Error(w, "manuscript_id required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "manuscript_id required")
 		return
 	}
 	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
@@ -447,7 +448,7 @@ func (h *VariationHandlers) HandlePlaceVariation(w http.ResponseWriter, r *http.
 	}
 	text := strings.TrimRight(vc.Variation.Text, " \t\n")
 	if strings.TrimSpace(text) == "" {
-		http.Error(w, "the variation is empty", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "the variation is empty")
 		return
 	}
 	name := h.manuscriptDisplayName(r, req.ManuscriptID)
@@ -477,20 +478,20 @@ func (h *VariationHandlers) HandlePlaceVariation(w http.ResponseWriter, r *http.
 	var stale staleWriteError
 	switch {
 	case errors.Is(err, errNoMigration):
-		http.Error(w, "No migration for manuscript", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "No migration for manuscript")
 		return
 	case errors.As(err, &stale):
-		writeJSON(w, r, http.StatusConflict, stale.body())
+		stale.write(w)
 		return
 	case errors.Is(err, errSentenceNotFound):
-		writeJSON(w, r, http.StatusConflict, map[string]interface{}{"error": "stale", "hint": "the manuscript changed — please refresh"})
+		httperr.WriteCode(w, http.StatusConflict, "stale", "The manuscript changed — please refresh.", nil)
 		return
 	case err != nil:
 		writeVariationError(w, r, err)
 		return
 	}
-	if status != "ok" {
-		writeJSON(w, r, http.StatusConflict, map[string]interface{}{"status": status})
+	if status != "ok" { // "unsupported-layout": the client plans those shapes itself
+		httperr.WriteCode(w, http.StatusConflict, status, "This region's layout can't be placed in one step.", nil)
 		return
 	}
 	// Derived, best-effort (as after any suggestion write): note defaults.
@@ -538,11 +539,11 @@ func (h *VariationHandlers) HandleCanonizeVariation(w http.ResponseWriter, r *ht
 		Text       *string `json:"text"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ManuscriptID <= 0 {
-		http.Error(w, "manuscript_id required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "manuscript_id required")
 		return
 	}
 	if (req.SentenceID == "") != (req.Text == nil) {
-		http.Error(w, "sentence_id and text go together", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "sentence_id and text go together")
 		return
 	}
 	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
@@ -566,10 +567,10 @@ func (h *VariationHandlers) HandleCanonizeVariation(w http.ResponseWriter, r *ht
 	var stale staleWriteError
 	switch {
 	case errors.As(err, &stale):
-		writeJSON(w, r, http.StatusConflict, stale.body())
+		stale.write(w)
 		return
 	case errors.Is(err, errSentenceNotFound):
-		http.Error(w, "Sentence not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Sentence not found")
 		return
 	case err != nil:
 		writeVariationError(w, r, err)
@@ -630,7 +631,7 @@ func (h *VariationHandlers) HandleCreateSketchFromSelection(w http.ResponseWrite
 		return
 	}
 	if req.ManuscriptID <= 0 || strings.TrimSpace(req.Text) == "" || req.FirstID == "" || req.LastID == "" {
-		http.Error(w, "manuscript_id, text, first_sentence_id and last_sentence_id required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "manuscript_id, text, first_sentence_id and last_sentence_id required")
 		return
 	}
 	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
@@ -644,7 +645,7 @@ func (h *VariationHandlers) HandleCreateSketchFromSelection(w http.ResponseWrite
 			return
 		}
 		if pad == nil || pad.UserID != session.Username {
-			http.Error(w, "Scratchpad not found", http.StatusNotFound)
+			httperr.Write(w, http.StatusNotFound, "Scratchpad not found")
 			return
 		}
 	}
@@ -691,10 +692,10 @@ func (h *VariationHandlers) HandleCreateSketchFromSelection(w http.ResponseWrite
 	var stale staleWriteError
 	switch {
 	case errors.As(err, &stale):
-		writeJSON(w, r, http.StatusConflict, stale.body())
+		stale.write(w)
 		return
 	case errors.Is(err, errSentenceNotFound):
-		http.Error(w, "Sentence not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Sentence not found")
 		return
 	case err != nil:
 		writeVariationError(w, r, err)

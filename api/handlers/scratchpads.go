@@ -14,6 +14,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 )
@@ -41,7 +42,7 @@ var allowedImageTypes = map[string]bool{
 func (h *ScratchpadHandlers) requireSession(w http.ResponseWriter, r *http.Request) (*auth.Session, bool) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return nil, false
 	}
 	return session, true
@@ -52,7 +53,7 @@ func (h *ScratchpadHandlers) requireSession(w http.ResponseWriter, r *http.Reque
 func (h *ScratchpadHandlers) requireOwnedScratchpad(w http.ResponseWriter, r *http.Request, username string) (*models.Scratchpad, bool) {
 	id, err := strconv.Atoi(chi.URLParam(r, "scratchpad_id"))
 	if err != nil {
-		http.Error(w, "Invalid scratchpad_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid scratchpad_id")
 		return nil, false
 	}
 	s, err := h.DB.GetScratchpad(r.Context(), id)
@@ -61,7 +62,7 @@ func (h *ScratchpadHandlers) requireOwnedScratchpad(w http.ResponseWriter, r *ht
 		return nil, false
 	}
 	if s == nil || s.UserID != username {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return nil, false
 	}
 	return s, true
@@ -183,11 +184,11 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 		BaseRevision *int `json:"base_revision"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxScratchpadDocBytes)).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 	if len(req.Doc) == 0 {
-		http.Error(w, "doc is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "doc is required")
 		return
 	}
 	// The doc must at least be valid JSON with a doc type; PM enforces the
@@ -196,7 +197,7 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(req.Doc, &probe); err != nil || probe.Type != "doc" {
-		http.Error(w, "doc must be a ProseMirror doc", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "doc must be a ProseMirror doc")
 		return
 	}
 	title := req.Title
@@ -207,7 +208,7 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 	if errors.Is(err, database.ErrScratchpadChanged) {
 		// Another editor (or the server) wrote this pad since this one
 		// loaded it: never overwrite that silently.
-		writeJSON(w, r, http.StatusConflict, map[string]interface{}{"error": "changed", "revision": s.Revision})
+		httperr.WriteCode(w, http.StatusConflict, "changed", "This pad changed elsewhere — reload it.", map[string]any{"revision": s.Revision})
 		return
 	}
 	if err != nil {
@@ -263,27 +264,27 @@ func (h *ScratchpadHandlers) HandleUploadImage(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err := r.ParseMultipartForm(maxScratchpadImageBytes); err != nil {
-		http.Error(w, "Invalid multipart form", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid multipart form")
 		return
 	}
 	file, header, err := r.FormFile("image")
 	if err != nil {
-		http.Error(w, "image file is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "image file is required")
 		return
 	}
 	defer file.Close()
 	contentType := header.Header.Get("Content-Type")
 	if !allowedImageTypes[contentType] {
-		http.Error(w, "Unsupported image type (png/jpeg/gif/webp)", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Unsupported image type (png/jpeg/gif/webp)")
 		return
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maxScratchpadImageBytes+1))
 	if err != nil || len(data) == 0 {
-		http.Error(w, "Failed to read image", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Failed to read image")
 		return
 	}
 	if len(data) > maxScratchpadImageBytes {
-		http.Error(w, "Image too large (10MB max)", http.StatusRequestEntityTooLarge)
+		httperr.Write(w, http.StatusRequestEntityTooLarge, "Image too large (10MB max)")
 		return
 	}
 	buf := make([]byte, 16)
@@ -313,7 +314,7 @@ func (h *ScratchpadHandlers) HandleGetImage(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if userID == "" || userID != session.Username {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.Header().Set("Content-Type", contentType)

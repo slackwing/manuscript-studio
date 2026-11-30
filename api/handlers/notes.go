@@ -13,6 +13,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 )
@@ -84,11 +85,11 @@ func (h *NoteHandlers) requireOwnedNote(w http.ResponseWriter, r *http.Request,
 		return nil
 	}
 	if existing == nil {
-		http.Error(w, "Note not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Note not found")
 		return nil
 	}
 	if existing.UserID != username {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Forbidden")
 		return nil
 	}
 	// A note placed in a manuscript additionally requires access to that
@@ -115,7 +116,7 @@ func (h *NoteHandlers) requireAccessToAPlacedManuscript(w http.ResponseWriter, r
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return false
 	}
 	for _, mid := range mids {
@@ -123,7 +124,7 @@ func (h *NoteHandlers) requireAccessToAPlacedManuscript(w http.ResponseWriter, r
 			return true
 		}
 	}
-	http.Error(w, "Forbidden", http.StatusForbidden)
+	httperr.Write(w, http.StatusForbidden, "Forbidden")
 	return false
 }
 
@@ -140,7 +141,7 @@ func (h *NoteHandlers) requireNoteWithAction(w http.ResponseWriter, r *http.Requ
 		return nil
 	}
 	if existing == nil {
-		http.Error(w, "Note not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Note not found")
 		return nil
 	}
 	if existing.UserID == username {
@@ -160,7 +161,7 @@ func (h *NoteHandlers) requireNoteWithAction(w http.ResponseWriter, r *http.Requ
 		mids = []int{*existing.ManuscriptID}
 	}
 	if len(mids) == 0 {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Forbidden")
 		return nil
 	}
 	for _, mid := range mids {
@@ -168,7 +169,7 @@ func (h *NoteHandlers) requireNoteWithAction(w http.ResponseWriter, r *http.Requ
 			return existing
 		}
 	}
-	http.Error(w, "Forbidden", http.StatusForbidden)
+	httperr.Write(w, http.StatusForbidden, "Forbidden")
 	return nil
 }
 
@@ -215,7 +216,7 @@ func (h *NoteHandlers) HandleGetNotesBySentence(w http.ResponseWriter, r *http.R
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -249,12 +250,12 @@ func (h *NoteHandlers) HandleGetNoteByID(w http.ResponseWriter, r *http.Request)
 	ctx := r.Context()
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	note := h.requireOwnedNote(w, r, noteID, session.Username)
@@ -286,12 +287,12 @@ func (h *NoteHandlers) HandleLinkNoteManuscript(w http.ResponseWriter, r *http.R
 	ctx := r.Context()
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var req struct {
@@ -337,13 +338,13 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if req.Color == "" {
-		http.Error(w, "Missing required field: color", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Missing required field: color")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -367,7 +368,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if s == nil || s.UserID != session.Username {
-			http.Error(w, "Not found", http.StatusNotFound) // don't leak existence
+			httperr.Write(w, http.StatusNotFound, "Not found") // don't leak existence
 			return
 		}
 		note := &models.Note{
@@ -473,13 +474,13 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 	noteIDStr := chi.URLParam(r, "note_id")
 	noteID, err := strconv.Atoi(noteIDStr)
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -496,7 +497,7 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 	// v3: managers may retag/retask/reprioritize others' notes, but the
 	// note's WORDS belong to its owner (PERMISSIONS_PLAN §5).
 	if existing.UserID != session.Username && req.Body != nil {
-		http.Error(w, "only the note's owner can edit its text", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "only the note's owner can edit its text")
 		return
 	}
 
@@ -522,7 +523,7 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 		existing.Blocked = *req.Blocked
 	}
 	if !validPriority(existing.Priority) || !validImpact(existing.Impact) {
-		http.Error(w, "invalid priority or impact", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid priority or impact")
 		return
 	}
 
@@ -542,7 +543,7 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if updated == nil {
-		http.Error(w, "Note not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Note not found")
 		return
 	}
 	existing.Color, existing.Body, existing.Priority = updated.Color, updated.Body, updated.Priority
@@ -562,13 +563,13 @@ func (h *NoteHandlers) HandleReorderNote(w http.ResponseWriter, r *http.Request)
 	noteIDStr := chi.URLParam(r, "note_id")
 	noteID, err := strconv.Atoi(noteIDStr)
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -594,13 +595,13 @@ func (h *NoteHandlers) HandleDeleteNote(w http.ResponseWriter, r *http.Request) 
 	noteIDStr := chi.URLParam(r, "note_id")
 	noteID, err := strconv.Atoi(noteIDStr)
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -611,7 +612,7 @@ func (h *NoteHandlers) HandleDeleteNote(w http.ResponseWriter, r *http.Request) 
 	// A sketch's note lives and dies with its sketch — and sketches never
 	// die. Deleting it would strand the widget's square (026).
 	if note.SketchID != nil {
-		http.Error(w, "sketch notes cannot be deleted", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "sketch notes cannot be deleted")
 		return
 	}
 
@@ -628,13 +629,13 @@ func (h *NoteHandlers) HandleCompleteNote(w http.ResponseWriter, r *http.Request
 	noteIDStr := chi.URLParam(r, "note_id")
 	noteID, err := strconv.Atoi(noteIDStr)
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -664,12 +665,12 @@ func (h *NoteHandlers) HandleUnpinNote(w http.ResponseWriter, r *http.Request) {
 func (h *NoteHandlers) setPinned(w http.ResponseWriter, r *http.Request, pinned bool) {
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	note := h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes)
@@ -677,7 +678,7 @@ func (h *NoteHandlers) setPinned(w http.ResponseWriter, r *http.Request, pinned 
 		return
 	}
 	if note.UserID != session.Username {
-		http.Error(w, "Only the note's owner can pin it", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Only the note's owner can pin it")
 		return
 	}
 	if err := h.DB.SetNotePinned(r.Context(), noteID, pinned); err != nil {
@@ -695,12 +696,12 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 	ctx := r.Context()
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	// v3: scoring is the POINTER surface (award-points) — ownership does
@@ -711,7 +712,7 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if note == nil {
-		http.Error(w, "Note not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Note not found")
 		return
 	}
 	// The manuscript whose pointer role is needed: the one the note is placed
@@ -729,7 +730,7 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 	} else {
 		isPointer, perr := h.DB.HasRoleAnywhere(ctx, session.Username, "pointer")
 		if perr != nil || !isPointer {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			httperr.Write(w, http.StatusForbidden, "Forbidden")
 			return
 		}
 	}
@@ -739,14 +740,14 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if !scores {
-		http.Error(w, "this note's type doesn't earn points", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "this note's type doesn't earn points")
 		return
 	}
 	var body struct {
 		Points int `json:"points"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Points < 1 || body.Points > 99 {
-		http.Error(w, "points must be 1-99", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "points must be 1-99")
 		return
 	}
 	// 049: stamp whether the task is on its OWNER's daily board right now
@@ -774,12 +775,12 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 func (h *NoteHandlers) HandleGetNotePlacements(w http.ResponseWriter, r *http.Request) {
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.SeeOthersNotes) == nil {
@@ -812,13 +813,13 @@ func (h *NoteHandlers) HandleAttachSentence(w http.ResponseWriter, r *http.Reque
 	ctx := r.Context()
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	sentenceID := chi.URLParam(r, "sentence_id")
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	note := h.requireOwnedNote(w, r, noteID, session.Username)
@@ -848,13 +849,13 @@ func (h *NoteHandlers) HandleDetachSentence(w http.ResponseWriter, r *http.Reque
 	ctx := r.Context()
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	sentenceID := chi.URLParam(r, "sentence_id")
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if h.requireOwnedNote(w, r, noteID, session.Username) == nil {
@@ -866,7 +867,7 @@ func (h *NoteHandlers) HandleDetachSentence(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if !ok {
-		http.Error(w, "Note is not placed on that sentence", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Note is not placed on that sentence")
 		return
 	}
 	p, err := h.DB.GetNotePlacements(ctx, noteID)
@@ -882,7 +883,7 @@ func (h *NoteHandlers) HandleDetachSentence(w http.ResponseWriter, r *http.Reque
 func (h *NoteHandlers) HandleTagCounts(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	counts, err := h.DB.ListTagCounts(r.Context(), session.Username)
@@ -898,13 +899,13 @@ func (h *NoteHandlers) HandleGetTagsForNote(w http.ResponseWriter, r *http.Reque
 	noteIDStr := chi.URLParam(r, "note_id")
 	noteID, err := strconv.Atoi(noteIDStr)
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.SeeOthersNotes) == nil {
@@ -930,13 +931,13 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 	noteIDStr := chi.URLParam(r, "note_id")
 	noteID, err := strconv.Atoi(noteIDStr)
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -945,7 +946,7 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if req.TagName == "" {
-		http.Error(w, "tag_name is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "tag_name is required")
 		return
 	}
 
@@ -977,19 +978,19 @@ func (h *NoteHandlers) HandleRemoveTagFromNote(w http.ResponseWriter, r *http.Re
 	noteIDStr := chi.URLParam(r, "note_id")
 	noteID, err := strconv.Atoi(noteIDStr)
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	tagIDStr := chi.URLParam(r, "tag_id")
 	tagID, err := strconv.Atoi(tagIDStr)
 	if err != nil {
-		http.Error(w, "Invalid tag_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid tag_id")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -1014,12 +1015,12 @@ func (h *NoteHandlers) HandleRemoveTagFromNote(w http.ResponseWriter, r *http.Re
 func (h *NoteHandlers) HandleTouchNote(w http.ResponseWriter, r *http.Request) {
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if err := h.DB.TouchNote(r.Context(), session.Username, noteID); err != nil {
@@ -1040,12 +1041,12 @@ func (h *NoteHandlers) HandleUnhideNote(w http.ResponseWriter, r *http.Request) 
 func (h *NoteHandlers) handleHideUnhide(w http.ResponseWriter, r *http.Request, hide bool) {
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	// Visibility gate doubles as the hide gate.

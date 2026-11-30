@@ -124,6 +124,7 @@ FAST_TESTS=(
 
 SLOW_TESTS=(
   test-multiuser-roles
+  test-login-errors
   test-load-error
   test-render-passes
   test-margin-bars

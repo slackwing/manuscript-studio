@@ -150,7 +150,7 @@ const WriteSysImportDocx = {
       await WriteSysHttp.put(`api/sentences/${encodeURIComponent(sentenceId)}/suggestion`, { text: suggested });
     } catch (e) {
       if (e.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
-      throw e.status ? new Error(`suggestion rejected (${e.status}): ${e.body.slice(0, 200)}`) : e;
+      throw e.status ? new Error(`suggestion rejected (${e.status}): ${e.message.slice(0, 200)}`) : e;
     }
 
     // A stale suggest-edit draft must not auto-restore over the insert.

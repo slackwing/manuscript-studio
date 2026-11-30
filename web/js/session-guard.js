@@ -116,8 +116,11 @@
           credentials: 'include',
           body: JSON.stringify({ username: user.value, password: pass.value }),
         });
-        if (!resp.ok) throw new Error((await resp.text()) || 'Login failed');
-        const data = await resp.json();
+        // Its own fetch (it IS the 401 path): errors are {"error": message}.
+        const text = await resp.text();
+        let data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch (_) { /* not JSON */ }
+        if (!resp.ok) throw new Error(data.error || 'Login failed');
         if (data.csrf_token) localStorage.setItem('csrf_token', data.csrf_token); // localStorage: SHARED across tabs (sessionStorage skew caused save-403 data loss)
         localStorage.setItem('ms_last_username', user.value);
         close(true);

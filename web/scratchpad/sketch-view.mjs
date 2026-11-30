@@ -776,7 +776,7 @@ export class SketchView {
         await window.WriteSysHttp.post(`api/variations/${variationId}/place`, { manuscript_id: sn.linked_manuscript_id });
       } catch (e) {
         const d = e.data || {};
-        if (e.status !== 409 || d.status !== 'unsupported-layout') throw new Error(d.hint || e.message);
+        if (e.status !== 409 || d.code !== 'unsupported-layout') throw e;
         await this.placeLegacyLayout(variationId);
       }
       delete bookData.cache[sn.linked_manuscript_id]; // region content changed

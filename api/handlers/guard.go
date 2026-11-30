@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 // Resource names where a request's manuscript comes from — the URL piece
@@ -67,7 +68,7 @@ func Need(db *database.DB, action string, from Resource) func(http.Handler) http
 			var d denial
 			switch {
 			case errors.As(err, &d):
-				http.Error(w, d.msg, d.status)
+				httperr.Write(w, d.status, d.msg)
 				return
 			case err != nil:
 				serverError(w, r, "Failed to resolve the manuscript", err)

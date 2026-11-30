@@ -260,12 +260,19 @@
             : JSON.stringify({ username, password })
         });
 
+        // Errors are JSON {"error": message} (internal/httperr); this page
+        // has no session yet, so it reads them itself instead of loading
+        // the app's transport.
+        const text = await response.text();
+        let data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch (_) { /* not JSON */ }
         if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(errorText || (signup ? 'Sign-up failed' : 'Login failed'));
+          throw new Error(data.error || (signup ? 'Sign-up failed' : 'Login failed'));
         }
-
-        const data = await response.json();
+        if (!data.csrf_token && data.message) {
+          // Signed up, but no session could be made: log in by hand.
+          throw new Error(data.message);
+        }
         if (data.csrf_token) {
           localStorage.setItem('csrf_token', data.csrf_token); // localStorage: SHARED across tabs (sessionStorage skew caused save-403 data loss)
         }

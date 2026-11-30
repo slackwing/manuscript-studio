@@ -18,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/slackwing/manuscript-studio/internal/auth"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 type mintedAPIToken struct {
@@ -39,31 +40,31 @@ func (h *AdminHandlers) HandleCreateAPIToken(w http.ResponseWriter, r *http.Requ
 	}
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Username == "" || req.Name == "" {
-		http.Error(w, "username and name are required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "username and name are required")
 		return
 	}
 	if len(req.Name) > 100 {
-		http.Error(w, "name is at most 100 characters", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "name is at most 100 characters")
 		return
 	}
 	if len(req.Scopes) == 0 {
-		http.Error(w, "scopes are required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "scopes are required")
 		return
 	}
 	for _, s := range req.Scopes {
 		if !auth.KnownScopes[s] {
-			http.Error(w, "unknown scope "+s, http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "unknown scope "+s)
 			return
 		}
 	}
 	if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) {
-		http.Error(w, "expires_at must be in the future", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "expires_at must be in the future")
 		return
 	}
 
 	t, token, err := h.APITokens.Create(r.Context(), req.Username, req.Name, req.Scopes, req.ExpiresAt)
 	if errors.Is(err, auth.ErrUnknownUser) {
-		http.Error(w, "User not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "User not found")
 		return
 	}
 	if err != nil {
@@ -89,7 +90,7 @@ func (h *AdminHandlers) HandleListAPITokens(w http.ResponseWriter, r *http.Reque
 func (h *AdminHandlers) HandleRevokeAPIToken(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(chi.URLParam(r, "token_id"))
 	if err != nil {
-		http.Error(w, "Invalid token_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid token_id")
 		return
 	}
 	ok, err := h.APITokens.Revoke(r.Context(), id)
@@ -98,7 +99,7 @@ func (h *AdminHandlers) HandleRevokeAPIToken(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if !ok {
-		http.Error(w, "No such live token", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "No such live token")
 		return
 	}
 	log.Printf("api-tokens: revoked token %d", id)

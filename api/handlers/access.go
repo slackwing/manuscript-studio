@@ -7,6 +7,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 )
 
@@ -38,7 +39,7 @@ func requireAction(w http.ResponseWriter, r *http.Request,
 ) bool {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return false
 	}
 	roles, err := db.GetRolesForUser(r.Context(), session.Username, manuscriptID)
@@ -47,11 +48,11 @@ func requireAction(w http.ResponseWriter, r *http.Request,
 		return false
 	}
 	if len(roles) == 0 {
-		http.Error(w, "Manuscript not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found")
 		return false
 	}
 	if action != anyRole && !perm.Can(roles, action) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Forbidden")
 		return false
 	}
 	return true
@@ -68,7 +69,7 @@ func requireActionForMigration(w http.ResponseWriter, r *http.Request,
 		return 0, false
 	}
 	if migration == nil {
-		http.Error(w, "Migration not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Migration not found")
 		return 0, false
 	}
 	if !requireAction(w, r, db, migration.ManuscriptID, action) {
@@ -88,7 +89,7 @@ func requireActionForSentence(w http.ResponseWriter, r *http.Request,
 		return false
 	}
 	if migrationID == 0 {
-		http.Error(w, "Sentence not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Sentence not found")
 		return false
 	}
 	_, ok := requireActionForMigration(w, r, db, migrationID, action)

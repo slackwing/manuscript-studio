@@ -22,6 +22,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 )
 
@@ -49,7 +50,7 @@ func bestRoleRank(roles []string) int {
 func (h *RoleHandlers) HandleGetPeople(w http.ResponseWriter, r *http.Request) {
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 	session, _ := auth.GetSession(r)
@@ -104,15 +105,15 @@ type roleChangeRequest struct {
 func (h *RoleHandlers) roleChangePrelude(w http.ResponseWriter, r *http.Request) (manuscriptID int, req roleChangeRequest, ok bool) {
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return 0, req, false
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Username == "" || req.Role == "" {
-		http.Error(w, "username and role are required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "username and role are required")
 		return 0, req, false
 	}
 	if !perm.ValidRole(req.Role) {
-		http.Error(w, "unknown role", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "unknown role")
 		return 0, req, false
 	}
 	// The generalized scheme: granting/revoking role X needs manage-role-X.
@@ -134,7 +135,7 @@ func (h *RoleHandlers) HandleGrantRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user == nil {
-		http.Error(w, "No such user", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "No such user")
 		return
 	}
 	if err := h.DB.GrantRole(r.Context(), req.Username, manuscriptID, req.Role); err != nil {
@@ -152,7 +153,7 @@ func (h *RoleHandlers) HandleRevokeRole(w http.ResponseWriter, r *http.Request) 
 	}
 	err := h.DB.RevokeRole(r.Context(), req.Username, manuscriptID, req.Role)
 	if errors.Is(err, database.ErrLastAdmin) {
-		http.Error(w, "Cannot remove the last admin of a manuscript", http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, "Cannot remove the last admin of a manuscript")
 		return
 	}
 	if err != nil {

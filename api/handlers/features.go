@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 // Plug-in features (settings → Plug-ins), per user, stored as user_pref
@@ -51,7 +52,7 @@ func FeaturesOf(r *http.Request, db *database.DB, username string) map[string]in
 func (h *FeatureHandlers) session(w http.ResponseWriter, r *http.Request, csrf bool) (string, bool) {
 	s, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return "", false
 	}
 	return s.Username, true
@@ -74,7 +75,7 @@ func (h *FeatureHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 	}
 	name := chi.URLParam(r, "name")
 	if !Features[name] {
-		http.Error(w, "Unknown feature", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Unknown feature")
 		return
 	}
 	var req struct {

@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 // Marker symbols (settings "Markers" section): per-user slug → shape map
@@ -38,7 +39,7 @@ var markerSymbols = map[string]bool{
 func (h *MarkerHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	markers, err := h.DB.ListMarkerSymbols(r.Context(), session.Username)
@@ -59,7 +60,7 @@ func (h *MarkerHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 func (h *MarkerHandlers) HandleSetDisplay(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var body struct {
@@ -86,12 +87,12 @@ func (h *MarkerHandlers) HandleSetDisplay(w http.ResponseWriter, r *http.Request
 func (h *MarkerHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	slug := chi.URLParam(r, "slug")
 	if !markerSlugRe.MatchString(slug) {
-		http.Error(w, "Bad slug", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Bad slug")
 		return
 	}
 	var body struct {
@@ -102,11 +103,11 @@ func (h *MarkerHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Symbol != nil && !markerSymbols[*body.Symbol] {
-		http.Error(w, "Bad symbol", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Bad symbol")
 		return
 	}
 	if body.Attention != nil && (*body.Attention < -99 || *body.Attention > 99) {
-		http.Error(w, "Bad attention", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Bad attention")
 		return
 	}
 	if err := h.DB.UpsertMarkerSymbol(r.Context(), session.Username, slug, body.Symbol, body.Attention); err != nil {
@@ -120,12 +121,12 @@ func (h *MarkerHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 func (h *MarkerHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	slug := chi.URLParam(r, "slug")
 	if !markerSlugRe.MatchString(slug) {
-		http.Error(w, "Bad slug", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Bad slug")
 		return
 	}
 	if _, err := h.DB.DeleteMarkerSymbol(r.Context(), session.Username, slug); err != nil {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -204,12 +205,12 @@ func Middleware(store *SessionStore) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie("session_token")
 			if err != nil {
-				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 				return
 			}
 			session, valid := store.Get(cookie.Value)
 			if !valid {
-				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 				return
 			}
 			ctx := context.WithValue(r.Context(), sessionContextKey, session)
@@ -236,16 +237,16 @@ func RequireCSRF(next http.Handler) http.Handler {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
 			session, err := GetSession(r)
 			if err != nil {
-				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 				return
 			}
 			token := r.Header.Get("X-CSRF-Token")
 			if token == "" {
-				http.Error(w, "CSRF token missing", http.StatusForbidden)
+				httperr.Write(w, http.StatusForbidden, "CSRF token missing")
 				return
 			}
 			if subtle.ConstantTimeCompare([]byte(token), []byte(session.CSRFToken)) != 1 {
-				http.Error(w, "CSRF token invalid", http.StatusForbidden)
+				httperr.Write(w, http.StatusForbidden, "CSRF token invalid")
 				return
 			}
 		}

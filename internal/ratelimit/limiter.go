@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"golang.org/x/time/rate"
 )
 
@@ -108,7 +109,7 @@ func (l *Limiter) Middleware(keyFn func(*http.Request) string) func(http.Handler
 					retryAfterSec = 1
 				}
 				w.Header().Set("Retry-After", strconv.Itoa(retryAfterSec))
-				http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+				httperr.Write(w, http.StatusTooManyRequests, "rate limit exceeded")
 				return
 			}
 			next.ServeHTTP(w, r)

@@ -61,6 +61,9 @@ confidence score.
   wordcount cron — all under one context `Server.Shutdown` cancels.
 - **The browser calls the server one way** — `WriteSysHttp`
   (`web/js/auth.js`): credentials, CSRF on writes, JSON, `ApiError`.
+- **Errors have one shape** — `internal/httperr`: JSON `{"error": message,
+  "code": reason?, …extras}`; `code` is what clients branch on (`stale`,
+  `changed`, `unsupported-layout`), `error` is what they show.
 
 ## 2. Request topology
 

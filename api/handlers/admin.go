@@ -16,6 +16,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
@@ -73,7 +74,7 @@ func (p *GitHubWebhookPayload) modifiedPaths() map[string]bool {
 func (h *AdminHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(w, "Failed to read request body", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Failed to read request body")
 		return
 	}
 
@@ -83,13 +84,13 @@ func (h *AdminHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	if !h.validateGitHubSignature(body, signature, h.Config.Auth.WebhookSecret) {
 		log.Printf("webhook signature rejected: ip=%s sig_present=%t body_len=%d",
 			r.RemoteAddr, signature != "", len(body))
-		http.Error(w, "Invalid signature", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Invalid signature")
 		return
 	}
 
 	var payload GitHubWebhookPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
-		http.Error(w, "Invalid payload", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 
@@ -106,7 +107,7 @@ func (h *AdminHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	// signature check gates who can call us, not what a compromised or
 	// misconfigured sender puts in head_commit.id.
 	if err := migrations.ValidateCommitRef(payload.HeadCommit.ID); err != nil {
-		http.Error(w, "Invalid head_commit id: "+err.Error(), http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid head_commit id: "+err.Error())
 		return
 	}
 
@@ -169,7 +170,7 @@ func (h *AdminHandlers) HandleSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if m == nil {
-		http.Error(w, "Manuscript not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found")
 		return
 	}
 
@@ -179,7 +180,7 @@ func (h *AdminHandlers) HandleSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := migrations.ValidateCommitRef(commitHash); err != nil {
-		http.Error(w, "Invalid commit_hash: "+err.Error(), http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid commit_hash: "+err.Error())
 		return
 	}
 
@@ -220,11 +221,11 @@ func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if req.Username == "" || req.Password == "" {
-		http.Error(w, "username and password are required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "username and password are required")
 		return
 	}
 	if err := auth.ValidatePassword(req.Password); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if req.Role == "" {
@@ -270,7 +271,7 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if req.Username == "" || req.ManuscriptName == "" {
-		http.Error(w, "username and manuscript_name are required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "username and manuscript_name are required")
 		return
 	}
 	if len(req.Roles) == 0 {
@@ -278,7 +279,7 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 	}
 	for _, role := range req.Roles {
 		if !perm.ValidRole(role) {
-			http.Error(w, "unknown role "+role, http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "unknown role "+role)
 			return
 		}
 	}
@@ -289,7 +290,7 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if m == nil {
-		http.Error(w, "Manuscript not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found")
 		return
 	}
 	// All the roles or none: a half-granted user is a state nobody asked for.
@@ -369,7 +370,7 @@ func (h *AdminHandlers) startMigration(ctx context.Context, w http.ResponseWrite
 	migrationID, err := h.Jobs.Enqueue(ctx, m, commitHash)
 	if err != nil {
 		if errors.Is(err, database.ErrMigrationInProgress) {
-			http.Error(w, "migration for this commit is already pending or completed", http.StatusConflict)
+			httperr.Write(w, http.StatusConflict, "migration for this commit is already pending or completed")
 			return
 		}
 		serverErrorCtx(ctx, w, "failed to start migration", err)

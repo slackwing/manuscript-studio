@@ -11,6 +11,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/sentence"
@@ -31,13 +32,13 @@ func (h *MigrationHandlers) HandleGetLatestMigration(w http.ResponseWriter, r *h
 
 	manuscriptIDStr := r.URL.Query().Get("manuscript_id")
 	if manuscriptIDStr == "" {
-		http.Error(w, "manuscript_id is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "manuscript_id is required")
 		return
 	}
 
 	manuscriptID, err := strconv.Atoi(manuscriptIDStr)
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 
@@ -47,7 +48,7 @@ func (h *MigrationHandlers) HandleGetLatestMigration(w http.ResponseWriter, r *h
 		return
 	}
 	if migration == nil {
-		http.Error(w, "No migrations found for this manuscript", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "No migrations found for this manuscript")
 		return
 	}
 
@@ -77,7 +78,7 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 	migrationIDStr := chi.URLParam(r, "migration_id")
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
-		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
 		return
 	}
 
@@ -87,7 +88,7 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 		return
 	}
 	if migration == nil {
-		http.Error(w, "Migration not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Migration not found")
 		return
 	}
 
@@ -107,7 +108,7 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	// v3 multi-user notes: everyone's notes ride along when the caller may
@@ -166,7 +167,7 @@ func (h *MigrationHandlers) HandleGetSentenceHistory(w http.ResponseWriter, r *h
 	migrationIDStr := chi.URLParam(r, "migration_id")
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
-		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
 		return
 	}
 
@@ -246,7 +247,7 @@ func (h *MigrationHandlers) HandleGetOutline(w http.ResponseWriter, r *http.Requ
 	migrationIDStr := chi.URLParam(r, "migration_id")
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
-		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
 		return
 	}
 
@@ -275,7 +276,7 @@ func (h *MigrationHandlers) HandleGetOutline(w http.ResponseWriter, r *http.Requ
 func (h *MigrationHandlers) HandleGetWordcountHistory(w http.ResponseWriter, r *http.Request) {
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 	rows, err := h.DB.ListWordcountHistory(r.Context(), manuscriptID)
@@ -291,7 +292,7 @@ func (h *MigrationHandlers) HandleGetWordcountHistory(w http.ResponseWriter, r *
 		return
 	}
 	if m == nil {
-		http.Error(w, "Manuscript not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found")
 		return
 	}
 	newAccepted, err := h.DB.AcceptedNewWords(r.Context(), manuscriptID)
@@ -327,7 +328,7 @@ func dateString(t *time.Time) *string {
 func (h *MigrationHandlers) HandleGetManuscriptMeta(w http.ResponseWriter, r *http.Request) {
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 	m, err := h.DB.GetManuscriptByID(r.Context(), manuscriptID)
@@ -336,7 +337,7 @@ func (h *MigrationHandlers) HandleGetManuscriptMeta(w http.ResponseWriter, r *ht
 		return
 	}
 	if m == nil {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	writeJSON(w, r, 0, m)
@@ -348,7 +349,7 @@ func (h *MigrationHandlers) HandleGetManuscriptMeta(w http.ResponseWriter, r *ht
 func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r *http.Request) {
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 	var body struct {
@@ -360,13 +361,13 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 		return
 	}
 	if body.Birthday == nil && body.WordGoal == nil && body.DisplayName == nil {
-		http.Error(w, "Nothing to update", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Nothing to update")
 		return
 	}
 	if body.DisplayName != nil {
 		trimmed := strings.TrimSpace(*body.DisplayName)
 		if trimmed == "" {
-			http.Error(w, "display_name cannot be empty", http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "display_name cannot be empty")
 			return
 		}
 		body.DisplayName = &trimmed
@@ -375,13 +376,13 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 	if body.Birthday != nil {
 		t, err := time.Parse("2006-01-02", *body.Birthday)
 		if err != nil {
-			http.Error(w, "birthday must be YYYY-MM-DD", http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "birthday must be YYYY-MM-DD")
 			return
 		}
 		birthday = &t
 	}
 	if body.WordGoal != nil && *body.WordGoal < 1 {
-		http.Error(w, "word_goal must be positive", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "word_goal must be positive")
 		return
 	}
 	m, err := h.DB.UpdateManuscriptMeta(r.Context(), manuscriptID, birthday, body.WordGoal, body.DisplayName)
@@ -390,7 +391,7 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 		return
 	}
 	if m == nil {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	writeJSON(w, r, 0, struct {

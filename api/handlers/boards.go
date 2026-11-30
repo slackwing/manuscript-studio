@@ -16,6 +16,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/models"
 )
 
@@ -80,7 +81,7 @@ func homeNoteOf(n database.HomeNote, nameOf func(int) string) homeNote {
 func (h *BoardHandlers) session(w http.ResponseWriter, r *http.Request, csrf bool) (string, bool) {
 	s, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return "", false
 	}
 	return s.Username, true
@@ -90,7 +91,7 @@ func (h *BoardHandlers) session(w http.ResponseWriter, r *http.Request, csrf boo
 func (h *BoardHandlers) own(w http.ResponseWriter, r *http.Request, username string) *database.Board {
 	id, err := strconv.Atoi(chi.URLParam(r, "board_id"))
 	if err != nil {
-		http.Error(w, "Invalid board_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid board_id")
 		return nil
 	}
 	b, err := h.DB.GetBoard(r.Context(), username, id)
@@ -99,7 +100,7 @@ func (h *BoardHandlers) own(w http.ResponseWriter, r *http.Request, username str
 		return nil
 	}
 	if b == nil {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return nil
 	}
 	return b
@@ -161,7 +162,7 @@ func (h *BoardHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
 		name = *req.Name
 	}
 	if !h.manuscriptsAllowed(r, username, req.ManuscriptIDs) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Forbidden")
 		return
 	}
 	b, err := h.DB.CreateBoard(r.Context(), username, name, req.ManuscriptIDs)
@@ -242,19 +243,19 @@ func (h *BoardHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	// A system board (061) keeps its name and scope; only its sort is the user's.
 	if b.IsSystem() && (req.Name != nil || req.ManuscriptIDs != nil) {
-		http.Error(w, "A system board cannot be renamed or rescoped", http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, "A system board cannot be renamed or rescoped")
 		return
 	}
 	if req.Name != nil && *req.Name == "" {
-		http.Error(w, "A board needs a name", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "A board needs a name")
 		return
 	}
 	if !h.manuscriptsAllowed(r, username, req.ManuscriptIDs) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Forbidden")
 		return
 	}
 	if req.Sort != nil && !database.BoardSorts[*req.Sort] {
-		http.Error(w, "sort must be recent or manuscript", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "sort must be recent or manuscript")
 		return
 	}
 	updated, err := h.DB.UpdateBoard(r.Context(), username, b.BoardID, req.Name, req.ManuscriptIDs, req.Sort)
@@ -276,7 +277,7 @@ func (h *BoardHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if b.IsSystem() {
-		http.Error(w, "A system board goes with its feature (settings → plug-ins)", http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, "A system board goes with its feature (settings → plug-ins)")
 		return
 	}
 	if _, err := h.DB.DeleteBoard(r.Context(), username, b.BoardID); err != nil {
@@ -317,7 +318,7 @@ func (h *BoardHandlers) HandleCreateRule(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if b.IsSystem() {
-		http.Error(w, "A system board has no rules of its own", http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, "A system board has no rules of its own")
 		return
 	}
 	var rule database.DailyRule
@@ -325,31 +326,31 @@ func (h *BoardHandlers) HandleCreateRule(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if rule.MaxPerDay < -1 || rule.MaxPerDay > 999 {
-		http.Error(w, "max_per_day must be -1..999", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "max_per_day must be -1..999")
 		return
 	}
 	if rule.Priority != nil && !validRulePriority(*rule.Priority) {
-		http.Error(w, "invalid priority", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid priority")
 		return
 	}
 	if rule.Impact != nil && !validRuleImpact(*rule.Impact) {
-		http.Error(w, "invalid impact", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid impact")
 		return
 	}
 	if rule.Color != nil && !validRuleColor(*rule.Color) {
-		http.Error(w, "invalid color", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid color")
 		return
 	}
 	if rule.TaskType == nil && rule.Priority == nil && rule.Impact == nil &&
 		rule.Color == nil && rule.Blocked == nil && len(rule.Tags) == 0 {
-		http.Error(w, "a rule needs at least one selector", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "a rule needs at least one selector")
 		return
 	}
 	id := b.BoardID
 	rule.BoardID = &id
 	if err := h.DB.CreateDailyRule(r.Context(), username, rule); err != nil {
 		log.Printf("boards: create rule on %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to create rule (unknown task type?)", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Failed to create rule (unknown task type?)")
 		return
 	}
 	h.HandleListRules(w, r)
@@ -367,7 +368,7 @@ func (h *BoardHandlers) HandleDeleteRule(w http.ResponseWriter, r *http.Request)
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "rule_id"))
 	if err != nil {
-		http.Error(w, "Invalid rule_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid rule_id")
 		return
 	}
 	okDel, err := h.DB.DeleteBoardRule(r.Context(), username, b.BoardID, id)
@@ -376,7 +377,7 @@ func (h *BoardHandlers) HandleDeleteRule(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if !okDel {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -415,11 +416,11 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 		}
 	}
 	if req.Priority != "" && !validPriority(req.Priority) {
-		http.Error(w, "invalid priority", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid priority")
 		return
 	}
 	if req.Impact != "" && !validImpact(req.Impact) {
-		http.Error(w, "invalid impact", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid impact")
 		return
 	}
 	ctx := r.Context()

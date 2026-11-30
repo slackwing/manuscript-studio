@@ -13,7 +13,8 @@
  *   2. Directly insert a "newer" done migration for the same manuscript,
  *      which makes the test manuscript's migration stale.
  *   3. PUT a suggestion using the stale sentence_id via the API.
- *   4. Assert 409 with body {error: "stale", latest_id, sentence_id, hint}.
+ *   4. Assert 409 with body {code: "stale", error: <a refresh message>, latest_id, sentence_id}
+ *      (the API's one error shape, internal/httperr).
  *   5. Clean up the fake migration.
  */
 
@@ -104,12 +105,13 @@ function psql(sql) {
     }, { apiBase: API_BASE_URL, sid: target.id, csrf: csrfToken, cookie: cookieHeader });
 
     assert(put.status === 409, `PUT returns 409 when sentence is on a non-latest migration (got ${put.status})`);
-    assert(put.parsed && put.parsed.error === 'stale',
-      `Body carries error="stale" (got ${put.parsed && put.parsed.error})`);
+    assert(put.parsed && put.parsed.code === 'stale',
+      `Body carries code="stale" (got ${put.parsed && put.parsed.code})`);
     assert(put.parsed && typeof put.parsed.latest_id === 'number' && put.parsed.latest_id > target.currentMigrationID,
       `Body carries latest_id > current (got ${put.parsed && put.parsed.latest_id}, current ${target.currentMigrationID})`);
-    assert(put.parsed && put.parsed.hint && put.parsed.hint.includes('refresh'),
-      `Body carries a refresh hint`);
+    assert(put.parsed && typeof put.parsed.error === 'string' && put.parsed.error.includes('refresh'),
+      `Body's error tells the user to refresh (got ${put.parsed && put.parsed.error})`);
+    assert(put.parsed && put.parsed.sentence_id === target.id, 'Body names the sentence');
 
     const stored = psql(`SELECT COUNT(*) FROM suggested_change WHERE sentence_id='${target.id}' AND user_id='${TEST_USERNAME}'`);
     assert(stored === '0', `No suggested_change row created (count: ${stored})`);

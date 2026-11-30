@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -21,8 +22,9 @@ func TestServerError_LogsThroughTheRequestLogger(t *testing.T) {
 	r = r.WithContext(logctx.WithLogger(r.Context(), l))
 	rec := httptest.NewRecorder()
 	serverError(rec, r, "Failed to load thing", errors.New("connection reset"))
-	if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != "Failed to load thing" {
-		t.Errorf("response %d %q", rec.Code, rec.Body.String())
+	var body map[string]any
+	if rec.Code != http.StatusInternalServerError || json.Unmarshal(rec.Body.Bytes(), &body) != nil || body["error"] != "Failed to load thing" {
+		t.Errorf("response %d %q, want 500 {\"error\": \"Failed to load thing\"}", rec.Code, rec.Body.String())
 	}
 	out := buf.String()
 	for _, want := range []string{"Failed to load thing", "connection reset", "rq-1", "level=ERROR"} {

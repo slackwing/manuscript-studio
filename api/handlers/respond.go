@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/logctx"
 )
 
@@ -13,14 +14,14 @@ import (
 // nobody logged is how the silent-save bugs hid (CLAUDE.md principle 7).
 func serverError(w http.ResponseWriter, r *http.Request, msg string, err error) {
 	logctx.LoggerFrom(r.Context()).Error(msg, "err", err)
-	http.Error(w, msg, http.StatusInternalServerError)
+	httperr.Write(w, http.StatusInternalServerError, msg)
 }
 
 // serverErrorCtx is serverError for helpers that hold the request's context
 // rather than the request.
 func serverErrorCtx(ctx context.Context, w http.ResponseWriter, msg string, err error) {
 	logctx.LoggerFrom(ctx).Error(msg, "err", err)
-	http.Error(w, msg, http.StatusInternalServerError)
+	httperr.Write(w, http.StatusInternalServerError, msg)
 }
 
 // writeJSON answers v as JSON with status (0 means 200). A failure to
@@ -44,7 +45,7 @@ func writeJSONCtx(ctx context.Context, w http.ResponseWriter, status int, v any)
 // "Invalid request body" and returns false; callers return at once.
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid request body")
 		return false
 	}
 	return true

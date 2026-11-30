@@ -17,6 +17,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/repos"
 )
@@ -54,7 +55,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 	ctx := r.Context()
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -70,11 +71,11 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 	}
 	body.DisplayName = strings.TrimSpace(body.DisplayName)
 	if body.DisplayName == "" {
-		http.Error(w, "display_name is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "display_name is required")
 		return
 	}
 	if body.Storage != "" && body.Storage != models.StorageLocal {
-		http.Error(w, "only storage \"local\" is supported (github-mode creation is not built yet)", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "only storage \"local\" is supported (github-mode creation is not built yet)")
 		return
 	}
 	name := strings.TrimSpace(body.Name)
@@ -82,20 +83,20 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		name = slugify(body.DisplayName)
 	}
 	if err := h.Config.ValidateLocalName(name); err != nil {
-		http.Error(w, "invalid name: "+err.Error(), http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid name: "+err.Error())
 		return
 	}
 	var birthday *time.Time
 	if body.Birthday != nil && *body.Birthday != "" {
 		t, err := time.Parse("2006-01-02", *body.Birthday)
 		if err != nil {
-			http.Error(w, "birthday must be YYYY-MM-DD", http.StatusBadRequest)
+			httperr.Write(w, http.StatusBadRequest, "birthday must be YYYY-MM-DD")
 			return
 		}
 		birthday = &t
 	}
 	if body.WordGoal != nil && *body.WordGoal < 1 {
-		http.Error(w, "word_goal must be positive", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "word_goal must be positive")
 		return
 	}
 
@@ -146,7 +147,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 			}
 		}
 		if errors.Is(err, database.ErrDuplicateManuscriptName) {
-			http.Error(w, fmt.Sprintf("a manuscript named %q already exists", name), http.StatusConflict)
+			httperr.Write(w, http.StatusConflict, fmt.Sprintf("a manuscript named %q already exists", name))
 			return
 		}
 		serverError(w, r, "Failed to create manuscript", err)

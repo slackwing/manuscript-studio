@@ -2,6 +2,7 @@ package auth
 
 import (
 	"crypto/subtle"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"net/http"
 )
 
@@ -21,7 +22,7 @@ func RequireSystemToken(token string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !SystemTokenOK(r, token) {
-				http.Error(w, "Forbidden", http.StatusForbidden)
+				httperr.Write(w, http.StatusForbidden, "Forbidden")
 				return
 			}
 			next.ServeHTTP(w, r)

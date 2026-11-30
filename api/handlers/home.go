@@ -11,6 +11,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/scratchpad"
@@ -94,7 +95,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -238,12 +239,12 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 func (h *HomeHandlers) HandleManuscriptOpened(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 	if err := h.DB.UpsertManuscriptOpened(r.Context(), session.Username, manuscriptID); err != nil {
@@ -262,12 +263,12 @@ func (h *HomeHandlers) HandleDailyTasks(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	manuscriptID, err := strconv.Atoi(r.URL.Query().Get("manuscript_id"))
 	if err != nil {
-		http.Error(w, "manuscript_id required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "manuscript_id required")
 		return
 	}
 	// A pointer's own tasks need only a role on the manuscript; a user with
@@ -321,7 +322,7 @@ func (h *HomeHandlers) HandleDailyTasks(w http.ResponseWriter, r *http.Request) 
 func (h *HomeHandlers) HandleRecentNotes(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	ctx := r.Context()
@@ -390,7 +391,7 @@ func (h *HomeHandlers) HandleRecentNotes(w http.ResponseWriter, r *http.Request)
 func (h *HomeHandlers) HandleDailyPoints(w http.ResponseWriter, r *http.Request) {
 	username, err := auth.Username(r) // cookie session, or an API token on /api/v1
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	loc := h.Config.WordcountHistory.Location()

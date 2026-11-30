@@ -10,6 +10,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 // Note actions (settings page): an audit table of the user's last N note
@@ -29,7 +30,7 @@ var actionDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 func (h *NoteActionHandlers) HandleSetDate(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var body struct {
@@ -38,7 +39,7 @@ func (h *NoteActionHandlers) HandleSetDate(w http.ResponseWriter, r *http.Reques
 		Date string `json:"date"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID <= 0 || !actionDate.MatchString(body.Date) {
-		http.Error(w, "kind, id and date (YYYY-MM-DD) required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "kind, id and date (YYYY-MM-DD) required")
 		return
 	}
 	tz := h.Config.WordcountHistory.Location().String()
@@ -48,7 +49,7 @@ func (h *NoteActionHandlers) HandleSetDate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -59,7 +60,7 @@ func (h *NoteActionHandlers) HandleSetDate(w http.ResponseWriter, r *http.Reques
 func (h *NoteActionHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	actions, err := h.DB.ListNoteActions(r.Context(), session.Username, 20)
@@ -76,12 +77,12 @@ func (h *NoteActionHandlers) HandleList(w http.ResponseWriter, r *http.Request) 
 func (h *NoteActionHandlers) HandleGetNote(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	noteID, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Bad note id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	n, err := h.DB.GetHomeNoteByID(r.Context(), session.Username, noteID)
@@ -90,7 +91,7 @@ func (h *NoteActionHandlers) HandleGetNote(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if n == nil {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	body := ""
@@ -117,12 +118,12 @@ func (h *NoteActionHandlers) HandleGetNote(w http.ResponseWriter, r *http.Reques
 func (h *NoteActionHandlers) HandleUnaward(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "event_id"))
 	if err != nil {
-		http.Error(w, "Invalid event id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid event id")
 		return
 	}
 	ok, err := h.DB.DeletePointEvent(r.Context(), id, session.Username)
@@ -131,7 +132,7 @@ func (h *NoteActionHandlers) HandleUnaward(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -143,19 +144,19 @@ func (h *NoteActionHandlers) HandleUnaward(w http.ResponseWriter, r *http.Reques
 func (h *NoteActionHandlers) HandleEditPoints(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "event_id"))
 	if err != nil {
-		http.Error(w, "Invalid event id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid event id")
 		return
 	}
 	var body struct {
 		Points int `json:"points"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Points < 1 || body.Points > 99 {
-		http.Error(w, "points (1-99) required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "points (1-99) required")
 		return
 	}
 	ok, err := h.DB.UpdatePointEvent(r.Context(), id, session.Username, body.Points)
@@ -164,7 +165,7 @@ func (h *NoteActionHandlers) HandleEditPoints(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -174,12 +175,12 @@ func (h *NoteActionHandlers) noteUndo(w http.ResponseWriter, r *http.Request,
 	verb string, undo func(username string, noteID int) (bool, error)) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "note_id"))
 	if err != nil {
-		http.Error(w, "Invalid note id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
 		return
 	}
 	ok, err := undo(session.Username, id)
@@ -188,7 +189,7 @@ func (h *NoteActionHandlers) noteUndo(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

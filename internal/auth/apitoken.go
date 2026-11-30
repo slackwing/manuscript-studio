@@ -22,6 +22,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 // APITokenPrefix starts every token, so a leaked one is recognizable
@@ -210,20 +211,20 @@ func TokenMiddleware(store APITokenLookup, scope string) func(http.Handler) http
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			secret := BearerAPIToken(r)
 			if secret == "" {
-				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 				return
 			}
 			t, err := store.Lookup(r.Context(), secret)
 			if err != nil {
-				http.Error(w, "Internal error", http.StatusInternalServerError)
+				httperr.Write(w, http.StatusInternalServerError, "Internal error")
 				return
 			}
 			if t == nil {
-				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 				return
 			}
 			if !t.HasScope(scope) {
-				http.Error(w, "Token lacks scope "+scope, http.StatusForbidden)
+				httperr.Write(w, http.StatusForbidden, "Token lacks scope "+scope)
 				return
 			}
 			_ = store.Touch(r.Context(), t.ID) // best effort; a failed touch doesn't fail the call

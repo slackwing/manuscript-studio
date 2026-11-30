@@ -417,7 +417,7 @@ const WriteSysImportScratchpad = {
           { manuscript_id: r.manuscriptId, sentence_id: target.sentenceId, text: suggested });
       } catch (e) {
         if (e.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
-        throw e.status ? new Error(`placing failed (${e.status}): ${e.body.slice(0, 200)}`) : e;
+        throw e.status ? new Error(`placing failed (${e.status}): ${e.message.slice(0, 200)}`) : e;
       }
 
       // Now that this sketch is canonized, offer to freeze all its variations

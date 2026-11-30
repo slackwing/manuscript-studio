@@ -15,6 +15,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/ratelimit"
 )
 
@@ -57,17 +58,17 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case !usernamePattern.MatchString(req.Username):
-		http.Error(w, "Username: 2-32 chars, lowercase letters/digits/-/_", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Username: 2-32 chars, lowercase letters/digits/-/_")
 		return
 	case !emailPattern.MatchString(req.Email):
-		http.Error(w, "A valid email is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "A valid email is required")
 		return
 	case req.InviteCode == "":
-		http.Error(w, "An invite code is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "An invite code is required")
 		return
 	}
 	if err := auth.ValidatePassword(req.Password); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -79,13 +80,13 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 	err = h.DB.CreateUserWithInvite(ctx, req.Username, hash, req.Email, req.InviteCode)
 	switch {
 	case err == database.ErrUsernameTaken:
-		http.Error(w, "Username is taken", http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, "Username is taken")
 		return
 	case err == database.ErrInviteInvalid:
 		if h.Failures != nil {
 			h.Failures.Fail(addr...)
 		}
-		http.Error(w, "Invalid invite code", http.StatusForbidden)
+		httperr.Write(w, http.StatusForbidden, "Invalid invite code")
 		return
 	case err != nil:
 		serverError(w, r, "Failed to create account", err)
@@ -95,7 +96,7 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 	// Straight into a session — same cookie shape as login.
 	token, err := h.SessionStore.Create(req.Username)
 	if err != nil {
-		http.Error(w, "Account created — please log in", http.StatusCreated)
+		writeJSON(w, r, http.StatusCreated, map[string]string{"message": "Account created — please log in"})
 		return
 	}
 	session, _ := h.SessionStore.Get(token)
@@ -140,7 +141,7 @@ func (h *SignupHandlers) HandleMintInvite(w http.ResponseWriter, r *http.Request
 // access-management autocomplete.
 func (h *SignupHandlers) HandleSearchUsers(w http.ResponseWriter, r *http.Request) {
 	if _, err := auth.GetSession(r); err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))

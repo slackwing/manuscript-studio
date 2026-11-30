@@ -17,6 +17,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
@@ -56,14 +57,14 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 	migrationIDStr := chi.URLParam(r, "migration_id")
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
-		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
 		return
 	}
 	manuscriptID := ManuscriptID(r) // resolved + authorized by the route guard
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -113,12 +114,12 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 	ctx := r.Context()
 	sentenceID := chi.URLParam(r, "sentence_id")
 	if sentenceID == "" {
-		http.Error(w, "sentence_id required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "sentence_id required")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var req struct {
@@ -126,11 +127,11 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 		Status   *string `json:"status"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Username == "" {
-		http.Error(w, "username is required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "username is required")
 		return
 	}
 	if req.Status != nil && *req.Status != models.ReviewAccepted && *req.Status != models.ReviewRejected {
-		http.Error(w, "status must be accepted, rejected, or null", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "status must be accepted, rejected, or null")
 		return
 	}
 	target, _, ok := h.writableSentence(ctx, w, sentenceID)
@@ -139,7 +140,7 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 	}
 	migrationID, err := h.DB.GetMigrationIDForSentence(ctx, target)
 	if err != nil || migrationID == 0 {
-		http.Error(w, "Sentence not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Sentence not found")
 		return
 	}
 	migration, err := h.DB.GetMigrationByID(ctx, migrationID)
@@ -148,12 +149,12 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 		return
 	}
 	if migration == nil {
-		http.Error(w, "Migration not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Migration not found")
 		return
 	}
 	found, err := h.DB.SetSuggestionReview(ctx, target, req.Username, req.Status, session.Username)
 	if errors.Is(err, database.ErrCompetingAccepted) {
-		http.Error(w, "Another suggestion on this sentence is already accepted — reject or clear it first.", http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, "Another suggestion on this sentence is already accepted — reject or clear it first.")
 		return
 	}
 	if err != nil {
@@ -161,7 +162,7 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 		return
 	}
 	if !found {
-		http.Error(w, "No such suggestion", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "No such suggestion")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -175,7 +176,7 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 	ctx := r.Context()
 	migrationID, err := strconv.Atoi(chi.URLParam(r, "migration_id"))
 	if err != nil {
-		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
 		return
 	}
 	mig, err := h.DB.GetMigrationByID(ctx, migrationID)
@@ -184,12 +185,12 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 		return
 	}
 	if mig == nil {
-		http.Error(w, "Migration not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Migration not found")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var body struct {
@@ -200,7 +201,7 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 		body.Scope = "own"
 	}
 	if body.Scope != "own" && body.Scope != "all" {
-		http.Error(w, "scope must be own or all", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "scope must be own or all")
 		return
 	}
 	n, err := h.DB.AcceptUncontested(ctx, migrationID, session.Username, body.Scope)
@@ -224,13 +225,13 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 
 	sentenceID := chi.URLParam(r, "sentence_id")
 	if sentenceID == "" {
-		http.Error(w, "sentence_id required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "sentence_id required")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -243,10 +244,10 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 	var stale staleWriteError
 	switch {
 	case errors.Is(err, errSentenceNotFound):
-		http.Error(w, "Sentence not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Sentence not found")
 		return
 	case errors.As(err, &stale):
-		writeJSON(w, r, http.StatusConflict, stale.body())
+		stale.write(w)
 		return
 	case errors.Is(err, context.Canceled):
 		return
@@ -305,13 +306,13 @@ func (h *SuggestionHandlers) HandleDeleteSuggestion(w http.ResponseWriter, r *ht
 
 	sentenceID := chi.URLParam(r, "sentence_id")
 	if sentenceID == "" {
-		http.Error(w, "sentence_id required", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "sentence_id required")
 		return
 	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -358,9 +359,9 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 	case err == nil:
 		return target, forwarded, true
 	case errors.Is(err, errSentenceNotFound):
-		http.Error(w, "Sentence not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Sentence not found")
 	case errors.As(err, &stale):
-		writeJSONCtx(ctx, w, http.StatusConflict, stale.body())
+		stale.write(w)
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		// the client went away while the write waited out a migration
 	default:
@@ -383,13 +384,12 @@ func (e staleWriteError) Error() string {
 	return fmt.Sprintf("sentence %s is gone from migration %d", e.sentenceID, e.latestID)
 }
 
-func (e staleWriteError) body() map[string]interface{} {
-	return map[string]interface{}{
-		"error":       "stale",
-		"latest_id":   e.latestID,
-		"sentence_id": e.sentenceID,
-		"hint":        "this sentence is gone from the updated manuscript — please refresh",
-	}
+// write answers 409 code "stale": the sentence is gone from the newer
+// migration latest_id.
+func (e staleWriteError) write(w http.ResponseWriter) {
+	httperr.WriteCode(w, http.StatusConflict, "stale",
+		"This sentence is gone from the updated manuscript — please refresh.",
+		map[string]any{"latest_id": e.latestID, "sentence_id": e.sentenceID})
 }
 
 // resolveWritable is the write-forwarding protocol without HTTP (see
@@ -450,7 +450,7 @@ func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *htt
 	sentenceID := chi.URLParam(r, "sentence_id")
 	migrationID, err := h.DB.GetMigrationIDForSentence(ctx, sentenceID)
 	if err != nil || migrationID == 0 {
-		http.Error(w, "Sentence not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Sentence not found")
 		return
 	}
 	m, err := h.DB.GetMigrationByID(ctx, migrationID)
@@ -459,7 +459,7 @@ func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *htt
 		return
 	}
 	if m == nil {
-		http.Error(w, "Migration not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Migration not found")
 		return
 	}
 	latest, err := h.DB.GetLatestMigration(ctx, m.ManuscriptID)
@@ -468,7 +468,7 @@ func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *htt
 		return
 	}
 	if latest == nil {
-		http.Error(w, "Manuscript has no migration yet", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Manuscript has no migration yet")
 		return
 	}
 	to := sentenceID
@@ -479,7 +479,7 @@ func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *htt
 		}
 	}
 	if to == "" {
-		http.Error(w, "No current counterpart", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "No current counterpart")
 		return
 	}
 	writeJSON(w, r, 0, map[string]string{"sentence_id": to})
@@ -518,18 +518,18 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 	manuscriptIDStr := chi.URLParam(r, "manuscript_id")
 	manuscriptID, err := strconv.Atoi(manuscriptIDStr)
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 	migrationIDStr := chi.URLParam(r, "migration_id")
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
-		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
 		return
 	}
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -537,7 +537,7 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 	// check above was for the manuscript id, not for the migration id.
 	migration, err := h.DB.GetMigrationByID(ctx, migrationID)
 	if err != nil || migration == nil || migration.ManuscriptID != manuscriptID {
-		http.Error(w, "Migration not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Migration not found")
 		return
 	}
 	manuscript, err := h.DB.GetManuscriptByID(ctx, manuscriptID)
@@ -546,12 +546,12 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 		return
 	}
 	if manuscript == nil {
-		http.Error(w, "Manuscript not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found")
 		return
 	}
 	gitRepo, err := repos.For(h.Config, manuscript)
 	if err != nil {
-		http.Error(w, "Manuscript not configured on this server", http.StatusNotImplemented)
+		httperr.Write(w, http.StatusNotImplemented, "Manuscript not configured on this server")
 		return
 	}
 
@@ -616,14 +616,14 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	manuscriptIDStr := chi.URLParam(r, "manuscript_id")
 	manuscriptID, err := strconv.Atoi(manuscriptIDStr)
 	if err != nil {
-		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid manuscript_id")
 		return
 	}
 
 	migrationIDStr := chi.URLParam(r, "migration_id")
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
-		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
 		return
 	}
 	// v3: the Push/Commit button is a real permission — same action for
@@ -631,7 +631,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -647,7 +647,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		pushBody.Scope = "all-accepted"
 	}
 	if pushBody.Scope != "all-accepted" && pushBody.Scope != "own-accepted" {
-		http.Error(w, "scope must be all-accepted or own-accepted", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "scope must be all-accepted or own-accepted")
 		return
 	}
 
@@ -658,16 +658,12 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		return
 	}
 	if latest == nil {
-		http.Error(w, "No migrations exist for this manuscript", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "No migrations exist for this manuscript")
 		return
 	}
 	if latest.MigrationID != migrationID {
-		writeJSON(w, r, http.StatusConflict, map[string]string{
-			"error":        "stale",
-			"latest_id":    strconv.Itoa(latest.MigrationID),
-			"requested_id": strconv.Itoa(migrationID),
-			"hint":         "manuscript has been updated — please refresh",
-		})
+		httperr.WriteCode(w, http.StatusConflict, "stale", "The manuscript has been updated — please refresh.",
+			map[string]any{"latest_id": latest.MigrationID, "requested_id": migrationID})
 		return
 	}
 
@@ -677,12 +673,12 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		return
 	}
 	if manuscript == nil {
-		http.Error(w, "Manuscript not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found")
 		return
 	}
 	gitRepo, err := repos.For(h.Config, manuscript)
 	if err != nil {
-		http.Error(w, "Manuscript not configured on this server", http.StatusNotImplemented)
+		httperr.Write(w, http.StatusNotImplemented, "Manuscript not configured on this server")
 		return
 	}
 
@@ -723,7 +719,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		suggestions = append(suggestions, s)
 	}
 	if len(suggestions) == 0 {
-		http.Error(w, "Nothing to push — an accepted edit pushes only once ALL suggested edits on its sentence are reviewed", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Nothing to push — an accepted edit pushes only once ALL suggested edits on its sentence are reviewed")
 		return
 	}
 	// Rebuild the WHOLE manuscript in canonical form from the migration's
@@ -767,7 +763,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		}
 	}
 	if applied == 0 {
-		http.Error(w, "No suggestions applied (none target a current sentence)", http.StatusConflict)
+		httperr.Write(w, http.StatusConflict, "No suggestions applied (none target a current sentence)")
 		return
 	}
 
@@ -864,10 +860,7 @@ func (h *SuggestionHandlers) commitLocalSuggestions(
 	// branch head so a second commit can't base on a superseded state.
 	if head != latest.CommitHash {
 		unlock()
-		writeJSONCtx(ctx, w, http.StatusConflict, map[string]string{
-			"error": "stale",
-			"hint":  "a commit is still migrating — please refresh",
-		})
+		httperr.WriteCode(w, http.StatusConflict, "stale", "A commit is still migrating — please refresh.", nil)
 		return
 	}
 
@@ -936,7 +929,7 @@ func (h *SuggestionHandlers) HandleSuggestionHistory(w http.ResponseWriter, r *h
 	ctx := r.Context()
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	limit := 20

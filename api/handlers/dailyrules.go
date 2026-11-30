@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/database"
+	"github.com/slackwing/manuscript-studio/internal/httperr"
 )
 
 // Daily-task rules (035): settings-managed caps on what the daily page
@@ -45,7 +46,7 @@ func validRuleColor(c string) bool {
 func (h *DailyRuleHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	rules, err := h.DB.ListDailyRules(r.Context(), session.Username)
@@ -61,7 +62,7 @@ func (h *DailyRuleHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 func (h *DailyRuleHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var rule database.DailyRule
@@ -69,29 +70,29 @@ func (h *DailyRuleHandlers) HandleCreate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if rule.MaxPerDay < -1 || rule.MaxPerDay > 16 {
-		http.Error(w, "max_per_day must be -1..16", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "max_per_day must be -1..16")
 		return
 	}
 	if rule.Priority != nil && !validRulePriority(*rule.Priority) {
-		http.Error(w, "invalid priority", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid priority")
 		return
 	}
 	if rule.Impact != nil && !validRuleImpact(*rule.Impact) {
-		http.Error(w, "invalid impact", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid impact")
 		return
 	}
 	if rule.Color != nil && !validRuleColor(*rule.Color) {
-		http.Error(w, "invalid color", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "invalid color")
 		return
 	}
 	if rule.TaskType == nil && rule.Priority == nil && rule.Impact == nil &&
 		rule.Color == nil && rule.Blocked == nil && len(rule.Tags) == 0 {
-		http.Error(w, "a rule needs at least one selector", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "a rule needs at least one selector")
 		return
 	}
 	if err := h.DB.CreateDailyRule(r.Context(), session.Username, rule); err != nil {
 		log.Printf("daily-rules: create: %v", err)
-		http.Error(w, "Failed to create rule (unknown task type?)", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Failed to create rule (unknown task type?)")
 		return
 	}
 	h.HandleList(w, r)
@@ -101,12 +102,12 @@ func (h *DailyRuleHandlers) HandleCreate(w http.ResponseWriter, r *http.Request)
 func (h *DailyRuleHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.GetSession(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "rule_id"))
 	if err != nil {
-		http.Error(w, "Invalid rule id", http.StatusBadRequest)
+		httperr.Write(w, http.StatusBadRequest, "Invalid rule id")
 		return
 	}
 	ok, err := h.DB.DeleteDailyRule(r.Context(), session.Username, id)
@@ -115,7 +116,7 @@ func (h *DailyRuleHandlers) HandleDelete(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if !ok {
-		http.Error(w, "Not found", http.StatusNotFound)
+		httperr.Write(w, http.StatusNotFound, "Not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

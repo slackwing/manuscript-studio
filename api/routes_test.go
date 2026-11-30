@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -111,10 +112,22 @@ func (f *authzFixture) fill(rt route) string {
 // The guard's own answers — a handler's 404 for an id it cannot find reads
 // differently, so a holder that gets past the guard is told apart.
 func guardDenied(code int, body string) bool {
-	body = strings.TrimSpace(body)
-	return (code == http.StatusNotFound && body == "Manuscript not found") ||
-		(code == http.StatusForbidden && body == "Forbidden") ||
+	msg := errorMessage(body)
+	return (code == http.StatusNotFound && msg == "Manuscript not found") ||
+		(code == http.StatusForbidden && msg == "Forbidden") ||
 		code == http.StatusUnauthorized
+}
+
+// errorMessage: the "error" of a JSON error body (internal/httperr), or ""
+// — a body that isn't one never reads as a guard's denial.
+func errorMessage(body string) string {
+	var e struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal([]byte(body), &e) != nil {
+		return ""
+	}
+	return e.Error
 }
 
 // Every manuscript guard, every fixture user: no role → 404, a role
@@ -137,7 +150,7 @@ func TestRoutes_ManuscriptGuardsBehaveAsDeclared(t *testing.T) {
 			code, body := f.do(user, rt.method, path, `{}`, true)
 			switch {
 			case len(roles) == 0:
-				if code != http.StatusNotFound || strings.TrimSpace(body) != "Manuscript not found" {
+				if code != http.StatusNotFound || errorMessage(body) != "Manuscript not found" {
 					t.Errorf("%s %s as %s (no role): %d %q, want 404 Manuscript not found", rt.method, rt.pattern, user, code, strings.TrimSpace(body))
 				}
 			case !allowed:
