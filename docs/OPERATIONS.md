@@ -34,6 +34,15 @@ Liquibase runs as part of the install, so a new changeset applies on
 deploy. One that rewrites data is rehearsed first on a full copy of prod
 (the data, not a dump of the schema).
 
+Before applying any pending changeset, the install snapshots the whole
+database (`debug/snapshot_db.sh`: every table as gzipped CSV, one
+consistent transaction) to `~/backups/ms-db-<stamp>/` on the VM, keeping
+the newest five; if the snapshot fails, nothing is applied. Changesets have
+no rollbacks — the snapshot is the way back: load it into a schema at the
+snapshot's changeset level (its `databasechangelog`), triggers off, then
+reset the sequences. It holds sessions and the owner's text: it stays on
+the VM.
+
 ## Inspecting prod (read only)
 
 - **Logs**: `docker logs --since 10m manuscript-studio-server` on the VM —

@@ -5,7 +5,7 @@
 #
 # SCRIPT_VERSION: bump on EVERY change to this file (CLAUDE.md N3).
 # Format: YYYY-MM-DD.N (N increments within the same day).
-SCRIPT_VERSION="2026-11-30.2"
+SCRIPT_VERSION="2026-11-30.3"
 
 set -euo pipefail
 
@@ -311,7 +311,7 @@ fi
 # Step 8: Run database migrations
 log_step "Running database migrations..."
 
-docker run --rm \
+LIQUIBASE=(docker run --rm \
     --network host \
     -e POSTGRES_HOST="$DB_HOST" \
     -e POSTGRES_PORT="$DB_PORT" \
@@ -322,8 +322,24 @@ docker run --rm \
     --changeLogFile=changelog/db.changelog-master.xml \
     --url="jdbc:postgresql://$DB_HOST:$DB_PORT/$DB_NAME" \
     --username="$DB_USER" \
-    --password="$DB_PASSWORD" \
-    update || {
+    --password="$DB_PASSWORD")
+
+# Changesets apply to the live database before the swap, and none has a
+# usable rollback: a pending one gets a whole-database snapshot first, the
+# way back if it goes wrong (infra review F7). Anything but Liquibase's
+# "is up to date" counts as pending — an unreadable status snapshots too.
+LB_STATUS=$("${LIQUIBASE[@]}" status 2>&1) || true
+if grep -q "is up to date" <<< "$LB_STATUS"; then
+    log_info "Schema is up to date"
+else
+    PENDING=$(grep -oE "[0-9]+ changesets? ha(s|ve) not been applied" <<< "$LB_STATUS" || echo "status unreadable")
+    log_info "Pending: $PENDING — snapshotting the database first"
+    PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGDATABASE="$DB_NAME" PGUSER="$DB_USER" PGPASSWORD="$DB_PASSWORD" \
+        bash "$SRC_DIR/debug/snapshot_db.sh" || \
+        log_error "Database snapshot failed — no changeset applied; the old server is still running."
+fi
+
+"${LIQUIBASE[@]}" update || {
     # Liquibase `update` exits 0 when the database is already up to date,
     # so a nonzero exit is always a real failure.
     log_error "Database migration failed. Fix the error above and re-run."
@@ -538,6 +554,6 @@ log_info "Container:      $CONTAINER_NAME"
 echo ""
 echo "Tools:"
 echo "  $SRC_DIR/debug/connect_db.sh        # psql shell against this DB"
-echo "  $SRC_DIR/debug/snapshot_notes.sh     # CSV snapshot of the note tables (before schema changes)"
+echo "  $SRC_DIR/debug/snapshot_db.sh        # whole-database CSV snapshot (taken automatically before changesets)"
 echo ""
 log_info "Installation complete!"

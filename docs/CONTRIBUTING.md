@@ -83,6 +83,12 @@ new changeset (H1):
 2. Apply it locally (`make db-reset && make db-migrate`) and add tests for
    it.
 3. A change that rewrites data is rehearsed on a full copy of prod first.
+4. **Expand, deploy, contract.** A changeset applies to the live database
+   while the old server is still serving, and a failed deploy restores the
+   old server on the NEW schema. So a changeset only adds (tables, nullable
+   or defaulted columns, backfills) and the code that needs it ships with
+   it; dropping or renaming what the old code reads waits for a later
+   deploy, once nothing reads it (054–057 did it this way).
 
 ## Vendored code
 
