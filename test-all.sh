@@ -28,6 +28,7 @@ FAST_TESTS=(
   test-command-corpus-units
   test-emdash-glue-units
   test-note-events-units
+  test-no-new-sleeps
   test-outline-units
   test-history-colours-units
   test-suggestion-store-units

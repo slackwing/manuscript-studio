@@ -124,7 +124,9 @@ disagree, fix one of them in the same change.
 12. **Tests are the spec and the safety net.** Pin a behaviour at the lowest
     layer that can express it: unit for pure logic, store tests for SQL,
     e2e for flows. Tests own their data, never wipe shared state, never
-    sleep on a timer, never depend on order. Before refactoring a subsystem,
+    sleep on a timer (wait for the response or the DOM state; the 351 old
+    `waitForTimeout`s are held to a falling baseline by
+    `tests/test-no-new-sleeps.js`), never depend on order. Before refactoring a subsystem,
     measure its coverage and add characterization tests.
 
 13. **Code explains itself; history lives in git.** Comments state invariants
