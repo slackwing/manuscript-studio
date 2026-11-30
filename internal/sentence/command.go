@@ -44,6 +44,10 @@ const (
 	CmdPlaceholder CommandKind = "placeholder"
 	CmdSketch      CommandKind = "sketch"
 	CmdEnd         CommandKind = "end"
+	// CmdFootnote: &footnote{text} — an inline note on its host sentence
+	// (FOOTNOTES_PLAN.md). Known in JS since footnotes shipped; Go parsed it
+	// as an unknown command until 2026-11-30 (tests/fixtures/command-cases.json).
+	CmdFootnote CommandKind = "footnote"
 )
 
 // blockCommandKinds are the commands that stand alone as their own sentence
@@ -78,7 +82,7 @@ var (
 	// slugPattern: a static slug is lowercase letters, digits, and dashes.
 	slugPattern = regexp.MustCompile(`^[a-z0-9-]+$`)
 	// commandNames matched at the start of a token.
-	commandNames = []CommandKind{CmdTitle, CmdPart, CmdChapter, CmdAnchor, CmdReference, CmdMeta, CmdPlaceholder, CmdSketch, CmdEnd}
+	commandNames = []CommandKind{CmdTitle, CmdPart, CmdChapter, CmdAnchor, CmdReference, CmdMeta, CmdPlaceholder, CmdSketch, CmdEnd, CmdFootnote}
 )
 
 // PlaceholderSpec is the interpreted argument list of a &placeholder command:

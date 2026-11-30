@@ -1,0 +1,290 @@
+{
+ "_about": "The &-command grammar as one table (CLAUDE.md principle 1): Go sentence.ParseCommand (TestParseCommand_SharedCorpus) and the browser's WriteSysCommand.parse (tests/test-command-corpus-units.js) both run every case. want null = not a command (prose).",
+ "cases": [
+  {
+   "input": "&footnote{a note}",
+   "want": {
+    "kind": "footnote",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "a note"
+    ],
+    "raw": "&footnote{a note}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&footnote#My Slug{x}",
+   "want": {
+    "kind": "footnote",
+    "slug": "My Slug",
+    "slugs": [
+     "My Slug"
+    ],
+    "args": [
+     "x"
+    ],
+    "raw": "&footnote#My Slug{x}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&footnote#x",
+   "want": null
+  },
+  {
+   "input": "&chapter#one{One}{desc}",
+   "want": {
+    "kind": "chapter",
+    "slug": "one",
+    "slugs": [
+     "one"
+    ],
+    "args": [
+     "One",
+     "desc"
+    ],
+    "raw": "&chapter#one{One}{desc}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&chapter of accidents",
+   "want": null
+  },
+  {
+   "input": "&marker#interesting",
+   "want": {
+    "kind": "marker",
+    "slug": "interesting",
+    "slugs": [
+     "interesting"
+    ],
+    "args": [],
+    "raw": "&marker#interesting",
+    "unknown": true
+   }
+  },
+  {
+   "input": "&marker#a#b{c}{d}",
+   "want": {
+    "kind": "marker",
+    "slug": "a",
+    "slugs": [
+     "a",
+     "b"
+    ],
+    "args": [
+     "c",
+     "d"
+    ],
+    "raw": "&marker#a#b{c}{d}",
+    "unknown": true
+   }
+  },
+  {
+   "input": "&end#keg",
+   "want": {
+    "kind": "end",
+    "slug": "keg",
+    "slugs": [
+     "keg"
+    ],
+    "args": [],
+    "raw": "&end#keg",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&end# nothing",
+   "want": null
+  },
+  {
+   "input": "&end of story",
+   "want": null
+  },
+  {
+   "input": "&anchor{Held}",
+   "want": {
+    "kind": "anchor",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "Held"
+    ],
+    "raw": "&anchor{Held}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&anchor{}",
+   "want": {
+    "kind": "anchor",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     ""
+    ],
+    "raw": "&anchor{}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "Smith & Sons",
+   "want": null
+  },
+  {
+   "input": "R&D",
+   "want": null
+  },
+  {
+   "input": "&title{T}",
+   "want": {
+    "kind": "title",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "T"
+    ],
+    "raw": "&title{T}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&meta{font}{x}",
+   "want": {
+    "kind": "meta",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "font",
+     "x"
+    ],
+    "raw": "&meta{font}{x}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&sketch#s1{label}",
+   "want": {
+    "kind": "sketch",
+    "slug": "s1",
+    "slugs": [
+     "s1"
+    ],
+    "args": [
+     "label"
+    ],
+    "raw": "&sketch#s1{label}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&snippet#s1{label}",
+   "want": {
+    "kind": "sketch",
+    "slug": "s1",
+    "slugs": [
+     "s1"
+    ],
+    "args": [
+     "label"
+    ],
+    "raw": "&snippet#s1{label}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&reference#ch1{see}",
+   "want": {
+    "kind": "reference",
+    "slug": "ch1",
+    "slugs": [
+     "ch1"
+    ],
+    "args": [
+     "see"
+    ],
+    "raw": "&reference#ch1{see}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&placeholder{paragraphs}{l}{The chase}",
+   "want": {
+    "kind": "placeholder",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "paragraphs",
+     "l",
+     "The chase"
+    ],
+    "raw": "&placeholder{paragraphs}{l}{The chase}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&part{One}",
+   "want": {
+    "kind": "part",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "One"
+    ],
+    "raw": "&part{One}",
+    "unknown": false
+   }
+  },
+  {
+   "input": "&fix{a}{b}",
+   "want": {
+    "kind": "fix",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "a",
+     "b"
+    ],
+    "raw": "&fix{a}{b}",
+    "unknown": true
+   }
+  },
+  {
+   "input": "&x{y}",
+   "want": {
+    "kind": "x",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "y"
+    ],
+    "raw": "&x{y}",
+    "unknown": true
+   }
+  },
+  {
+   "input": "&{nope}",
+   "want": null
+  },
+  {
+   "input": "&Title{caps}",
+   "want": null
+  },
+  {
+   "input": "&chapter{One} trailing",
+   "want": {
+    "kind": "chapter",
+    "slug": "",
+    "slugs": [],
+    "args": [
+     "One"
+    ],
+    "raw": "&chapter{One}",
+    "unknown": false
+   }
+  }
+ ]
+}

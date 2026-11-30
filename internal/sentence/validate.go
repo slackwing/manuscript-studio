@@ -36,7 +36,10 @@ func ValidateSentenceText(text string) error {
 			// An UNKNOWN command as its own sentence is fine — the generic
 			// grammar renders it invisibly; only known inline-only kinds
 			// (&reference) are wrong as a standalone sentence.
-			if !blockCommandKinds[cmd.Kind] && !cmd.Unknown {
+			// A footnote alone is tolerated as before (it parsed as unknown
+			// until Go knew it): segman attaches footnotes to their host on the
+			// same line, and a lone one must never fail a migration.
+			if !blockCommandKinds[cmd.Kind] && !cmd.Unknown && cmd.Kind != CmdFootnote {
 				return fmt.Errorf("only block commands (title/part/chapter/anchor/meta/placeholder/end) may be their own sentence, got &%s: %q", cmd.Kind, truncate(text))
 			}
 			if strings.ContainsAny(text, "\n\t") {
