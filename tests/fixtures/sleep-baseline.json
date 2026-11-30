@@ -77,7 +77,6 @@
   "test-tag-api.js": 2,
   "test-tags-ui.js": 7,
   "test-trailing-sketch-caret.js": 2,
-  "test-trash-deletion.js": 15,
   "test-typing-race-on-create.js": 1,
   "test-uncreated-type.js": 2,
   "test-xss-annotation.js": 3,

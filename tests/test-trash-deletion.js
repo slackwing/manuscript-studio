@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-utils');
+const { TEST_URL, cleanupTestAnnotations, loginAsTestUser, waitForPagination } = require('./test-utils');
 
 (async () => {
   console.log('=== Trash Can Deletion Test ===\n');
@@ -12,13 +12,16 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
   page.on('dialog', async d => { try { await d.dismiss(); } catch (e) {} });
 
   let failed = 0;
+  // Waits are for states, never timers (principle 12) — except Test 3,
+  // whose subject IS a timer (the confirming state resets after 2 s).
+  const settled = () => page.evaluate(() => window.WriteSysNoteWidget.settled());
 
   try {
     await loginAsTestUser(page);
     await page.goto(TEST_URL);
     await page.waitForSelector('.pagedjs_page', { timeout: 30000 });
     await page.waitForSelector('.sentence', { timeout: 5000 });
-    await page.waitForTimeout(2000);
+    await waitForPagination(page);
 
     // ===== Test 1: Trash appears inside a real sticky note =====
     console.log('Test 1: Trash appears inside a real sticky note...');
@@ -26,7 +29,6 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
     const sentenceId = await firstSentence.getAttribute('data-sentence-id');
     await firstSentence.click();
     await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
-    await page.waitForTimeout(500);
 
     // No trash on uncreated note
     const trashOnUncreated = await page.locator('.sticky-note.uncreated-note .note-trash').count();
@@ -42,15 +44,13 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
       for (let i = 0; i < 3; i++) {
         try {
           await page.locator('.sticky-note.uncreated-note .sticky-note-color-circle').first().hover({ force: true });
-          await page.waitForTimeout(400);
           await page.waitForSelector('.sticky-note.uncreated-note .sticky-note-palette.visible', { timeout: 2000 });
           await page.locator('.sticky-note.uncreated-note .color-circle[data-color="yellow"]').first().click({ force: true });
           await page.waitForSelector('.sticky-note:not(.uncreated-note) .note-trash', { timeout: 5000 });
-          await page.waitForTimeout(600);
+          await settled();
           return;
         } catch (e) {
           if (i === 2) throw e;
-          await page.waitForTimeout(500);
         }
       }
     }
@@ -59,7 +59,7 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
     // cursor over the fresh uncreated note's circle — its palette would
     // cover the real note's trash.
     await page.mouse.move(5, 5);
-    await page.waitForTimeout(350);
+    await page.waitForFunction(() => !document.querySelector('.sticky-note-palette.visible'), null, { timeout: 3000, polling: 100 });
 
     const trashOnReal = await page.locator('.sticky-note:not(.uncreated-note) .note-trash').count();
     if (trashOnReal >= 1) {
@@ -73,7 +73,11 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
     console.log('\nTest 2: First click shows confirmation state...');
     const trash = page.locator('.sticky-note:not(.uncreated-note) .note-trash').first();
     await trash.click();
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.sticky-note:not(.uncreated-note) .note-trash');
+      return !!el && el.classList.contains('confirming');
+    }, null, { timeout: 2000, polling: 50 }).catch(() => {});
+    const armedAt = Date.now();
 
     const isConfirming = await trash.evaluate(el => el.classList.contains('confirming'));
     if (isConfirming) {
@@ -85,7 +89,12 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
 
     // ===== Test 3: Confirming state auto-resets after ~2s =====
     console.log('\nTest 3: Confirming state auto-resets (no deletion) after timeout...');
-    await page.waitForTimeout(2200);
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.sticky-note:not(.uncreated-note) .note-trash');
+      return !!el && !el.classList.contains('confirming');
+    }, null, { timeout: 4000, polling: 100 }).catch(() => {});
+    const heldFor = Date.now() - armedAt;
+    if (heldFor < 1500) { console.log(`✗ the confirming state should hold ~2 s, cleared after ${heldFor} ms`); failed++; }
     const stillConfirming = await trash.evaluate(el => el.classList.contains('confirming'));
     // Sentences no longer carry .highlight-{color} as a passive default;
     // the annotation's continued existence is signalled by the surviving
@@ -100,10 +109,11 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
 
     // ===== Test 4: Two rapid clicks actually delete =====
     console.log('\nTest 4: Two clicks delete the annotation...');
+    const deleted = page.waitForResponse((r) => /\/api\/notes\/\d+$/.test(r.url()) && r.request().method() === 'DELETE', { timeout: 8000 });
     await trash.click();
-    await page.waitForTimeout(200);
     await trash.click();
-    await page.waitForTimeout(800);
+    await deleted;
+    await page.waitForSelector('.sticky-note:not(.uncreated-note)', { state: 'detached', timeout: 5000 }).catch(() => {});
 
     const realNoteCount = await page.locator('.sticky-note:not(.uncreated-note)').count();
     if (realNoteCount === 0) {
@@ -119,23 +129,20 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
     const secondSentenceId = await secondSentence.getAttribute('data-sentence-id');
     await secondSentence.click();
     await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
-    await page.waitForTimeout(500);
 
     // Create blue (retry as palette visibility can be flaky)
     let madeBlue = false;
     for (let i = 0; i < 3; i++) {
       try {
         await page.locator('.sticky-note.uncreated-note .sticky-note-color-circle').first().hover({ force: true });
-        await page.waitForTimeout(400);
         await page.waitForSelector('.sticky-note.uncreated-note .sticky-note-palette.visible', { timeout: 2000 });
         await page.locator('.sticky-note.uncreated-note .color-circle[data-color="blue"]').first().click({ force: true });
         await page.waitForSelector('.sticky-note:not(.uncreated-note).color-blue', { timeout: 5000 });
-        await page.waitForTimeout(600);
+        await settled();
         madeBlue = true;
         break;
       } catch (e) {
         if (i === 2) throw e;
-        await page.waitForTimeout(500);
       }
     }
 
@@ -151,7 +158,7 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser } = require('./test-ut
     // click blue again from inside — but the palette excluding the current
     // color is the very mechanism that prevents toggle. Verify that.
     await page.locator('.sticky-note:not(.uncreated-note) .sticky-note-color-circle').first().hover({ force: true });
-    await page.waitForTimeout(400);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note) .sticky-note-palette.visible', { timeout: 3000 });
     const palette = await page.locator('.sticky-note:not(.uncreated-note) .sticky-note-palette .color-circle[data-color="blue"]').count();
     if (palette === 0) {
       console.log('✓ Current color (blue) excluded from palette — no toggle possible');
