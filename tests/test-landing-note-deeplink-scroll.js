@@ -114,7 +114,7 @@ const LATENCY_MS = 300; // widgets must straggle in while the settle-scroll runs
     const h = host.getBoundingClientRect();
     const r = ref.getBoundingClientRect();
     return r.top >= h.top && r.bottom <= h.bottom;
-  }, noteId, { timeout: 15000 }).then(() => true).catch(() => false);
+  }, noteId, { timeout: 15000, polling: 100 }).then(() => true).catch(() => false); // rAF polling stalls in idle headless pages
   check('deep link scrolls TO the note (ref inside the viewport)', landed);
 
   // And it STAYS there: no late widget build may yank the view away.
