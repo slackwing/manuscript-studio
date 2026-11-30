@@ -114,6 +114,7 @@ func (s *Server) apiRoutes() []route {
 		{"DELETE", "/scratchpads/{scratchpad_id}", session(""), s.scratchpadHandlers.HandleDelete},
 		{"POST", "/scratchpads/{scratchpad_id}/opened", session(""), s.scratchpadHandlers.HandleOpened},
 		{"POST", "/sketches", session("owner of the pad; see-manuscript on the manuscript in the body"), s.variationHandlers.HandleCreateSketch},
+		{"POST", "/sketches/from-selection", session("owner of the pad; see-manuscript on the manuscript in the body"), s.variationHandlers.HandleCreateSketchFromSelection},
 		{"PUT", "/sketches/{sketch_id}/link", session("owner of the sketch; see-manuscript on the manuscript in the body"), s.variationHandlers.HandleLinkSketch},
 		{"POST", "/sketches/{sketch_id}/freeze-all", session(""), s.variationHandlers.HandleFreezeAllVariations},
 		{"GET", "/sketches/{sketch_id}/home", session(""), s.variationHandlers.HandleSketchHome},

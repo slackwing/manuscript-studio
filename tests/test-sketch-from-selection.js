@@ -7,7 +7,7 @@
 // the sketch icon; clicking it deep-links to the widget.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const {BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD, waitForPagination} = require('./test-utils');
+const {BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD, TEST_MANUSCRIPT_ID, waitForPagination} = require('./test-utils');
 const BASE = BASE_URL;
 const psql = (sql) => execSync(
   `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
@@ -95,6 +95,35 @@ const psql = (sql) => execSync(
     }));
   const hash = await page.evaluate(() => window.location.hash);
   check('deep-link hash carries the sketch', hash.includes(`sketch=${slug}`), hash);
+
+  // ---- one transaction: a failure writing the anchors leaves NOTHING —
+  // no sketch, no new pad, no half-wrapped selection.
+  {
+    const count = (sql) => parseInt(psql(sql), 10);
+    const sketches = () => count(`SELECT count(*) FROM sketch WHERE user_id='${TEST_USERNAME}'`);
+    const pads = () => count(`SELECT count(*) FROM scratchpad WHERE user_id='${TEST_USERNAME}'`);
+    const anchors = () => count(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}' AND text LIKE '%&end#%'`);
+    const before = { s: sketches(), p: pads(), a: anchors() };
+    const fn = 'ms2_fail_sug_' + TEST_USERNAME.replace(/[^a-z0-9]/gi, '');
+    // A single-quoted body: the shell would expand a $$ dollar-quote.
+    psql(`CREATE FUNCTION ${fn}() RETURNS trigger AS 'BEGIN IF NEW.user_id = ''${TEST_USERNAME}'' THEN RAISE EXCEPTION ''injected''; END IF; RETURN NEW; END' LANGUAGE plpgsql;`);
+    psql(`CREATE TRIGGER ${fn} BEFORE INSERT OR UPDATE ON suggested_change FOR EACH ROW EXECUTE FUNCTION ${fn}();`);
+    try {
+      const status = await page.evaluate(async (a) => {
+        const r = await fetch('api/sketches/from-selection', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token') },
+          body: JSON.stringify({ manuscript_id: a.m, text: 'Some selected text.', scratchpad_id: 0, first_sentence_id: a.first, last_sentence_id: a.last }),
+        });
+        return r.status;
+      }, { m: TEST_MANUSCRIPT_ID, first: pair.aId, last: pair.bId });
+      const after = { s: sketches(), p: pads(), a: anchors() };
+      check('a from-selection whose anchors fail is refused', status >= 500, String(status));
+      check('…and leaves no sketch, no new pad and no anchor behind', JSON.stringify(after) === JSON.stringify(before), JSON.stringify({ before, after }));
+    } finally {
+      psql(`DROP TRIGGER IF EXISTS ${fn} ON suggested_change; DROP FUNCTION IF EXISTS ${fn}();`);
+    }
+  }
 
   // Cleanup: suggestions + pad (cascades widgets), group rows.
   psql(`DELETE FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);

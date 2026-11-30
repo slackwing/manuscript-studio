@@ -100,59 +100,24 @@ const WriteSysSketchFromSelection = {
       }
       text = text.trim();
       const mode = document.querySelector('input[name="ssm-pad"]:checked').value;
-      let padId;
+      let padId = 0; // 0 = a new pad, made by the server with the sketch
       if (mode === 'existing') {
         padId = parseInt(document.getElementById('ssm-pad-pick').value, 10);
         if (!padId) throw new Error('pick a scratchpad');
-      } else {
-        const pad = await (await fetch('api/scratchpads', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-          body: JSON.stringify({ title: 'Untitled' }),
-        })).json();
-        padId = pad.scratchpad_id;
       }
-      const resp = await fetch('api/sketches', {
+      // ONE request: the server makes the pad (if new), the sketch and the
+      // two anchor suggestions around the selection in one transaction —
+      // a failure leaves neither a sketch without anchors nor an orphan pad.
+      const firstId = rangeIds[0];
+      const resp = await fetch('api/sketches/from-selection', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({ mode: 'from-selection', manuscript_id: r.manuscriptId, text, scratchpad_id: padId }),
+        body: JSON.stringify({
+          manuscript_id: r.manuscriptId, text, scratchpad_id: padId,
+          first_sentence_id: firstId, last_sentence_id: rangeIds[rangeIds.length - 1],
+        }),
       });
       if (!resp.ok) throw new Error((await resp.text()).trim() || String(resp.status));
-      const ctx = await resp.json();
-      const slug = ctx.sketch.sketch_id;
-      // Wrap the selection in the group anchors — placement AROUND the
-      // existing sentences, as ordinary reviewable suggestions.
-      const firstId = rangeIds[0];
-      const lastId = rangeIds[rangeIds.length - 1];
-      const put = async (id, t) => {
-        const pr = await fetch(`api/sentences/${encodeURIComponent(id)}/suggestion`, {
-          method: 'PUT', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-          body: JSON.stringify({ text: t }),
-        });
-        if (!pr.ok) throw new Error(`anchor suggestion failed on ${id} (${pr.status})`);
-      };
-      // Label-less by design: the empty brace group keeps the token valid
-      // (bare &sketch#id is prose per grammar) and the outline skips
-      // unlabeled anchors.
-      const opener = `&sketch#${slug}{}`;
-      // The first sentence keeps ITS OWN leading marker after the opener —
-      // "But first…" starting an indented paragraph must still start one
-      // inside the region. Only a marker-less (mid-paragraph) start gets a
-      // plain "\n" join (canonicalize's same-paragraph anchor form).
-      const first = eff(firstId);
-      // Marker-led start (the selection begins a paragraph): leading \n so
-      // the opener gets its OWN LINE and the paragraph break survives.
-      // Mid-paragraph start: the opener rides INLINE — command + space +
-      // prose — so the paragraph stays whole; the renderer shows the go-to
-      // icon between the two spaces (inline starts to anchored sections).
-      const joined = /^\n[\n\t]/.test(first) ? `\n${opener}${first}` : `${opener} ${first}`;
-      if (firstId === lastId) {
-        await put(firstId, `${joined}\n&end#${slug}`);
-      } else {
-        await put(firstId, joined);
-        await put(lastId, `${eff(lastId)}\n&end#${slug}`);
-      }
       this.close();
       if (window.WriteSysRangeDelete) window.WriteSysRangeDelete.exit();
       if (window.WriteSysSuggestions) await window.WriteSysSuggestions.loadForMigration(r.currentMigrationID);

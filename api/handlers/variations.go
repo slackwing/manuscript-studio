@@ -111,16 +111,6 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 			return
 		}
 		ctxOut, err = h.DB.CreateVariationFrom(r.Context(), session.Username, req.SourceVariationID, optScratchpadID(req.ScratchpadID))
-	case "from-selection": // rework existing manuscript text: A=frozen original, B=copy; placed from birth
-		if req.ManuscriptID <= 0 || req.ScratchpadID <= 0 || req.Text == "" {
-			http.Error(w, "manuscript_id, scratchpad_id and text required", http.StatusBadRequest)
-			return
-		}
-		if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
-			return
-		}
-		ctxOut, err = h.DB.CreatePlacedSketchFromSelection(r.Context(), session.Username, req.ManuscriptID,
-			h.manuscriptDisplayName(r, req.ManuscriptID), req.Text, req.ScratchpadID)
 	case "text": // next-letter variation seeded with raw text ("sketch from placed text")
 		if req.SketchID == "" {
 			http.Error(w, "sketch_id required", http.StatusBadRequest)
@@ -128,7 +118,7 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 		}
 		ctxOut, err = h.DB.CreateVariationFromText(r.Context(), session.Username, req.SketchID, req.Text, optScratchpadID(req.ScratchpadID))
 	default:
-		http.Error(w, "mode must be new or variation", http.StatusBadRequest)
+		http.Error(w, "mode must be new, variation or text (from a selection: POST /api/sketches/from-selection)", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
@@ -578,4 +568,104 @@ func manuscriptDisplayName(ctx context.Context, db *database.DB, cfg *config.Con
 		return displayNameFor("", m.Name)
 	}
 	return displayNameFor("", filepath.Base(m.FilePath))
+}
+
+// HandleCreateSketchFromSelection: POST /api/sketches/from-selection
+// {manuscript_id, text, first_sentence_id, last_sentence_id, scratchpad_id}
+// — rework a selection of the book as a sketch, in ONE transaction: a new
+// pad when scratchpad_id is 0, the sketch "placed from birth" (A = the
+// original, B = a copy to edit), and the two suggestions that wrap the
+// selection in its anchors. The client used to make each of those its own
+// request: a failure after the sketch left a placed sketch with no anchors
+// in the book (or an opener with no end), plus an orphan pad (pad review F4).
+func (h *VariationHandlers) HandleCreateSketchFromSelection(w http.ResponseWriter, r *http.Request) {
+	session, ok := h.requireSession(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		ManuscriptID int    `json:"manuscript_id"`
+		Text         string `json:"text"`
+		FirstID      string `json:"first_sentence_id"`
+		LastID       string `json:"last_sentence_id"`
+		ScratchpadID int    `json:"scratchpad_id"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.ManuscriptID <= 0 || strings.TrimSpace(req.Text) == "" || req.FirstID == "" || req.LastID == "" {
+		http.Error(w, "manuscript_id, text, first_sentence_id and last_sentence_id required", http.StatusBadRequest)
+		return
+	}
+	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
+		return
+	}
+	ctx := r.Context()
+	if req.ScratchpadID > 0 {
+		pad, err := h.DB.GetScratchpad(ctx, req.ScratchpadID)
+		if err != nil {
+			serverError(w, r, "Failed to load scratchpad", err)
+			return
+		}
+		if pad == nil || pad.UserID != session.Username {
+			http.Error(w, "Scratchpad not found", http.StatusNotFound)
+			return
+		}
+	}
+	name := h.manuscriptDisplayName(r, req.ManuscriptID)
+	var out *database.VariationContext
+	var touched []string
+	err := h.DB.InTx(ctx, func(tx *database.DB) error {
+		padID := req.ScratchpadID
+		if padID == 0 {
+			pad, err := tx.CreateScratchpad(ctx, session.Username, "Untitled")
+			if err != nil {
+				return fmt.Errorf("create pad: %w", err)
+			}
+			padID = pad.ScratchpadID
+		}
+		var err error
+		if out, err = tx.CreatePlacedSketchFromSelection(ctx, session.Username, req.ManuscriptID, name, req.Text, padID); err != nil {
+			return err
+		}
+		eff, err := tx.EffectiveTexts(ctx, session.Username, []string{req.FirstID, req.LastID})
+		if err != nil {
+			return err
+		}
+		first, okF := eff[req.FirstID]
+		last, okL := eff[req.LastID]
+		if !okF || !okL {
+			return errSentenceNotFound
+		}
+		same := req.FirstID == req.LastID
+		firstText, lastText := sentence.SelectionAnchors(out.Sketch.SketchID, first, last, same)
+		writes := [][2]string{{req.FirstID, firstText}}
+		if !same {
+			writes = append(writes, [2]string{req.LastID, lastText})
+		}
+		for _, wr := range writes {
+			_, target, err := writeSuggestion(ctx, tx, session.Username, wr[0], wr[1])
+			if err != nil {
+				return fmt.Errorf("anchor on %s: %w", wr[0], err)
+			}
+			touched = append(touched, target)
+		}
+		return nil
+	})
+	var stale staleWriteError
+	switch {
+	case errors.As(err, &stale):
+		writeJSON(w, r, http.StatusConflict, stale.body())
+		return
+	case errors.Is(err, errSentenceNotFound):
+		http.Error(w, "Sentence not found", http.StatusNotFound)
+		return
+	case err != nil:
+		writeVariationError(w, r, err)
+		return
+	}
+	if err := h.DB.RefreshSentenceNoteDefaults(ctx, touched); err != nil {
+		log.Printf("sketch from selection: note defaults: %v", err)
+	}
+	writeJSON(w, r, http.StatusCreated, out)
 }

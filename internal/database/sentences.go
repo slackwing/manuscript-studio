@@ -242,3 +242,27 @@ func (db *DB) GetSentencesByMigration(ctx context.Context, migrationID int) ([]m
 
 	return sentences, nil
 }
+
+// EffectiveTexts: each sentence's text as user sees it — the user's own
+// suggestion when there is one, else the committed text. Ids that do not
+// exist are absent from the map.
+func (db *DB) EffectiveTexts(ctx context.Context, user string, sentenceIDs []string) (map[string]string, error) {
+	out := make(map[string]string, len(sentenceIDs))
+	rows, err := db.Pool.Query(ctx, `
+		SELECT s.sentence_id, COALESCE(sc.text, s.text)
+		FROM sentence s
+		LEFT JOIN suggested_change sc ON sc.sentence_id = s.sentence_id AND sc.user_id = $2
+		WHERE s.sentence_id = ANY($1)`, sentenceIDs, user)
+	if err != nil {
+		return nil, fmt.Errorf("effective texts: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, text string
+		if err := rows.Scan(&id, &text); err != nil {
+			return nil, err
+		}
+		out[id] = text
+	}
+	return out, rows.Err()
+}
