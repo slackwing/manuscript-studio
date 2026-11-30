@@ -118,3 +118,52 @@ func TestPrepare_CloneFailureIsFatal(t *testing.T) {
 		t.Errorf("error = %v, want the clone failure surfaced", err)
 	}
 }
+
+// The server's checkout mirrors its remote: when the branch is rewritten
+// (a force-push after an amend, or a rewind), the next Prepare migrates
+// what the remote has — never the checkout's own stale commit. A plain
+// `git pull` stayed ahead of a rewound remote, and refused a diverged one
+// (pull failure is soft), so the stale commit was migrated again.
+func TestPrepare_FollowsARewrittenRemote(t *testing.T) {
+	g, remote := setupLocalRemote(t, "Version A.")
+	other := filepath.Join(t.TempDir(), "other")
+	mustRun(t, "", "git", "clone", "-b", "main", remote, other)
+	mustRun(t, other, "git", "config", "user.email", "test@example.com")
+	mustRun(t, other, "git", "config", "user.name", "Test")
+	commit := func(content, msg string) string {
+		if err := os.WriteFile(filepath.Join(other, "manuscript.md"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		mustRun(t, other, "git", "commit", "-am", msg)
+		return headSHA(t, other)
+	}
+	a := headSHA(t, other)
+	commit("Version B.", "b")
+	mustRun(t, other, "git", "push", "origin", "main")
+	if pc, err := g.Prepare(context.Background(), "HEAD", nil); err != nil || pc.Content != "Version B." {
+		t.Fatalf("after a normal push: %+v, %v", pc, err)
+	}
+
+	// Diverged: the remote replaces B with C.
+	mustRun(t, other, "git", "reset", "--hard", a)
+	c := commit("Version C.", "c")
+	mustRun(t, other, "git", "push", "--force", "origin", "main")
+	pc, err := g.Prepare(context.Background(), "HEAD", nil)
+	if err != nil {
+		t.Fatalf("Prepare after a force-push: %v", err)
+	}
+	if pc.CommitHash != c || pc.Content != "Version C." {
+		t.Errorf("after a force-push: commit %s content %q, want %s %q", pc.CommitHash, pc.Content, c, "Version C.")
+	}
+
+	// Rewound: the remote goes back to A.
+	mustRun(t, other, "git", "reset", "--hard", a)
+	mustRun(t, other, "git", "push", "--force", "origin", "main")
+	pc, err = g.Prepare(context.Background(), "HEAD", nil)
+	if err != nil {
+		t.Fatalf("Prepare after a rewind: %v", err)
+	}
+	if pc.CommitHash != a || pc.Content != "Version A." {
+		t.Errorf("after a rewind: commit %s content %q, want %s %q", pc.CommitHash, pc.Content, a, "Version A.")
+	}
+}

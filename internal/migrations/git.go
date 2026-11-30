@@ -168,15 +168,22 @@ func (g *GitRepository) Pull(ctx context.Context) error {
 		return fmt.Errorf("failed to set remote URL: %w", err)
 	}
 
-	cmd, cleanup, err := g.gitCommand(ctx, "-C", g.Path, "pull", "origin", g.Branch)
+	// Mirror the remote branch exactly: fetch it, then reset the checkout to
+	// what was fetched. A `git pull` stayed ahead of a rewound remote and
+	// refused a diverged (force-pushed) one — and a failed pull is soft, so
+	// the checkout's stale commit was migrated again. This checkout is the
+	// server's own; nothing is ever committed on the branch here (pushes
+	// write their own branches through plumbing).
+	cmd, cleanup, err := g.gitCommand(ctx, "-C", g.Path, "fetch", "origin", g.Branch)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("git pull failed: %w\nOutput: %s", err, scrubToken(string(output), g.AuthToken))
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git fetch failed: %w\nOutput: %s", err, scrubToken(string(output), g.AuthToken))
+	}
+	if output, err := exec.CommandContext(ctx, "git", "-C", g.Path, "reset", "--hard", "FETCH_HEAD").CombinedOutput(); err != nil {
+		return fmt.Errorf("git reset to the fetched branch failed: %w\nOutput: %s", err, string(output))
 	}
 	return nil
 }
