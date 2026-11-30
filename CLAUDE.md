@@ -85,7 +85,10 @@ disagree, fix one of them in the same change.
 
 5. **Layers point one way.** Go: handler (HTTP ↔ types only) → service (rules,
    transactions) → store (SQL only). SQL helpers never decide policy;
-   handlers never hold business rules. Browser: page → feature → component →
+   handlers never hold business rules: they decode, call, respond. A service
+   says "the caller's mistake" with an `internal/problem` error (Invalid /
+   NotFound / Conflict) and never imports `net/http`; `serviceError` maps
+   it to a status in one place (e.g. `manuscript.Create`). Browser: page → feature → component →
    kernel (HTTP client, DOM helpers, stores); engines (pagination, editor)
    sit behind small interfaces.
 

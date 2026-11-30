@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/slackwing/manuscript-studio/internal/logctx"
+	"github.com/slackwing/manuscript-studio/internal/problem"
 )
 
 func TestServerError_LogsThroughTheRequestLogger(t *testing.T) {
@@ -53,6 +55,28 @@ func TestHandlers_No500WithoutServerError(t *testing.T) {
 			if strings.Contains(line, "http.StatusInternalServerError") && !strings.HasPrefix(strings.TrimSpace(line), "//") {
 				t.Errorf("%s:%d answers 500 directly; use serverError: %s", f, i+1, strings.TrimSpace(line))
 			}
+		}
+	}
+}
+
+func TestServiceError_ProblemsKeepTheirStatusAndWordsFailuresAre500(t *testing.T) {
+	cases := []struct {
+		err  error
+		code int
+		msg  string
+	}{
+		{problem.Invalidf("display_name is required"), 400, "display_name is required"},
+		{fmt.Errorf("wrapped: %w", problem.NotFoundf("Note not found")), 404, "Note not found"},
+		{problem.Conflictf("a manuscript named %q already exists", "x"), 409, `a manuscript named "x" already exists`},
+		{errors.New("pq: connection reset"), 500, "Failed to create manuscript"},
+	}
+	for _, c := range cases {
+		rec := httptest.NewRecorder()
+		serviceError(rec, httptest.NewRequest(http.MethodPost, "/api/manuscripts", nil), "Failed to create manuscript", c.err)
+		var body map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != c.code || body["error"] != c.msg {
+			t.Errorf("%v → %d %v, want %d %q", c.err, rec.Code, body, c.code, c.msg)
 		}
 	}
 }

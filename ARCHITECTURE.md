@@ -69,7 +69,9 @@ internal/database     the store — SQL only, on a Querier (pool or transaction)
 internal/migrations   the processor (bootstrap / migrate / settle), GitRepository
 internal/sentence     segmentation glue, ids, the matcher, commands, outline,
                       reconstruct (push), pure planners
-internal/suggestion   the settle rule (pure)
+internal/suggestion   the settle and push rules (pure)
+internal/manuscript   creation: rows, roles, repo and seed commit, all or nothing
+internal/problem      a service's "caller's mistake" errors (Invalid/NotFound/Conflict)
 internal/jobs         the migration runner
 internal/repos        a manuscript's checkout: resolve, lock, startup reconcile
 internal/auth         sessions, CSRF, system token, personal API tokens
