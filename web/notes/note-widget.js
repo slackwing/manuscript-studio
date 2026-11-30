@@ -15,8 +15,10 @@
  *                 onCommit() }  (all optional)
  *   opts      — { showDelete, showComplete, lockBody }
  *
- * apiHandlers / mountLiveNote bind the component to WriteSysNoteAPI for every
- * host outside the book margin and the pads.
+ * createNoteController is the one behaviour behind it, on every surface —
+ * the margin, the pads, the modal, the tiles, the veil: hosts add hooks,
+ * never their own handlers. mountLiveNote binds it for the hosts outside
+ * the margin and the pads.
  *
  * Text always goes in via `.value` / `.textContent` — never innerHTML — as the
  * manuscript widget does (stored-XSS defense; see test-xss-annotation.js).
@@ -561,7 +563,9 @@
   }
 
   // A note whose last change did not reach the server says so: a red ring and
-  // a tooltip. Cleared by the next successful save.
+  // a tooltip. Cleared by the next successful save. The state rides the note
+  // (unsavedBody: text not saved; saveFailed: a refused change), so a
+  // re-render keeps the mark.
   function markSaveFailed(noteEl, failed) {
     if (!noteEl) return;
     noteEl.classList.toggle('save-failed', !!failed);
@@ -588,6 +592,7 @@
     if (opts.collapsed) noteEl.classList.add('sticky-note-collapsed');
     if (readOnly) noteEl.classList.add('sticky-note-readonly');
     noteEl.dataset.noteId = esc(note.note_id);
+    if (note.unsavedBody != null || note.saveFailed) markSaveFailed(noteEl, true);
     noteEl.addEventListener('pointerdown', () => touchRecent(note));
     if (note.color) noteEl.classList.add(`color-${note.color}`);
 
@@ -705,6 +710,7 @@
           if (seq !== saveSeq) return;
           savedBody = normalized;
           delete note.unsavedBody;
+          delete note.saveFailed;
           markSaveFailed(noteEl, false);
         }, (err) => {
           if (seq !== saveSeq) return;
@@ -714,7 +720,6 @@
           document.addEventListener('ms:session-restored', saveText, { once: true });
         });
       };
-      if (note.unsavedBody != null) markSaveFailed(noteEl, true);
       ta.addEventListener('focus', () => { touchRecent(note); handlers.onFocus && handlers.onFocus(); });
       ta.addEventListener('blur', () => handlers.onBlur && handlers.onBlur());
       ta.addEventListener('input', () => {
@@ -1225,64 +1230,120 @@
     return noteEl;
   }
 
-  // ---- The live note, bound to the note API (2026-11-29) ----
-  // ONE handler set for a note whose edits go straight to note-api.js — the
-  // note modal, the landing / board / daily tiles, the mantras veil: every
-  // place a note shows outside the manuscript margin (notes.js binds the
-  // same component to its own sentence-aware handlers). Every change saves;
-  // a colour change re-mounts (the note's chrome follows its colour); dims
-  // update in place; delete / complete hand the note back to the host
-  // (onGone) — the modal closes, a tile leaves the grid.
-  function apiHandlers(note, opts) {
+  // ---- One behaviour for a note, on every surface (notes review F7) ----
+  // createNoteController(note, hooks) → the handler set buildNoteElement
+  // takes, for the margin, the pad, the modal, the tiles and the veil alike.
+  // Every change is a field patch through WriteSysNoteAPI. What the writer
+  // sees changes at once (colour, dims) and goes back if the server refuses;
+  // a refused write marks the note "not saved" (markSaveFailed) — never an
+  // alert, never a silent catch. The note leaves a surface (completed,
+  // deleted) only once the server agrees. Hooks are only what a surface
+  // genuinely adds:
+  //   el()           the note's current element (the mark, in-place dims)
+  //   rerender()     re-mount after a colour change (the chrome follows it)
+  //   changed(f)     a change the server took: f is the fields — the host
+  //                  mirrors it into its caches and views
+  //   gone(how)      the note left this surface: 'completed' | 'deleted'
+  //   remove()       the trash when it is not a plain delete (a margin note
+  //                  on several sentences, a pad's doc-driven delete); may
+  //                  return a promise — a rejection marks the note. null:
+  //                  no trash.
+  //   local()        what the note shows changed (optimistic, or put back)
+  //                  — a host whose re-renders read a copy syncs it here
+  //   track(p)       wrap each write (the pad counts writes in flight)
+  // Anything else (onFocus, onBlur, onInput, onCommit, onHidden, onPinned,
+  // showManuscriptChip, …) passes through to buildNoteElement.
+  function createNoteController(note, hooks) {
+    const { el: elOf, rerender, changed, gone, remove, track, local, ...pass } = hooks || {};
     const A = window.WriteSysNoteAPI;
-    const gone = () => { if (opts.onGone) opts.onGone(note); };
-    const el = () => opts.host && opts.host.querySelector(':scope > .sticky-note');
+    const write = (p) => (track ? track(p) : p);
+    const el = () => (elOf ? elOf() : null);
+    const saved = (fields) => {
+      if (note.saveFailed && note.unsavedBody == null) { delete note.saveFailed; markSaveFailed(el(), false); }
+      if (changed) changed(fields);
+    };
     const failed = (what) => (err) => {
       console.warn(`note ${note.note_id}: ${what} failed:`, err && err.message ? err.message : err);
+      note.saveFailed = true;
       markSaveFailed(el(), true);
     };
-    return {
+    const left = (how) => () => { if (gone) gone(how); };
+    const shown = () => { if (local) local(); };
+    const handlers = Object.assign({}, pass, {
       // Resolves once the server has the text; rejects otherwise (the note
-      // shows it and retries — see buildNoteElement's saveText).
+      // shows it and retries — buildNoteElement's saveText). '' — not
+      // null: the server reads a null body as "unchanged".
       onSaveText: async (text) => {
-        await A.update(note.note_id, { body: text.trim() });
+        await write(A.update(note.note_id, { body: text.trim() }));
         note.body = text.trim() || null;
+        saved({ body: note.body });
       },
-      // Optimistic recolour, reverted if the server refuses.
       onColor: (color) => {
         const was = note.color;
+        if (color === was) return;
         note.color = color;
-        mountLiveNote(opts.host, note, opts);
-        A.update(note.note_id, { color }).catch((err) => {
+        shown();
+        if (rerender) rerender();
+        write(A.update(note.note_id, { color })).then(() => saved({ color }), (err) => {
           note.color = was;
-          mountLiveNote(opts.host, note, opts);
           failed('recolour')(err);
+          shown();
+          if (rerender) rerender(); // the fresh element carries the mark
         });
       },
-      // Optimistic dims, reverted if the server refuses.
       onDims: (patch) => {
         const was = {};
         Object.keys(patch).forEach((k) => { was[k] = note[k]; });
         Object.assign(note, patch);
+        shown();
         if (el()) updateDims(el(), note);
-        A.update(note.note_id, patch).catch((err) => {
+        write(A.update(note.note_id, patch)).then(() => saved(patch), (err) => {
           Object.assign(note, was);
-          if (el()) updateDims(el(), note);
           failed('change')(err);
+          shown();
+          if (el()) updateDims(el(), note);
         });
       },
-      // The note leaves its host only once the server agrees.
-      onDelete: () => { A.remove(note.note_id).then(gone, failed('delete')); },
-      onComplete: () => { A.complete(note.note_id).then(gone, failed('complete')); },
-      onScorePoints: (points) => { A.scorePoints(note.note_id, points).catch(failed('points')); },
+      onDelete: remove === null ? null
+        : (remove
+          ? () => { Promise.resolve().then(remove).catch(failed('delete')); }
+          : () => { write(A.remove(note.note_id)).then(left('deleted'), failed('delete')); }),
+      onComplete: () => { write(A.complete(note.note_id)).then(left('completed'), failed('complete')); },
+      onScorePoints: (points) => { write(A.scorePoints(note.note_id, points)).catch(failed('points')); },
       // Tags and the manuscript link change note.* only once saved; the
       // chips re-render from note.
-      onAddTag: async (name) => { try { const r = await A.addTag(note.note_id, name); note.tags = (r && r.tags) || note.tags; } catch (e) { failed('add tag')(e); } },
-      onRemoveTag: async (tagId) => { try { await A.removeTag(note.note_id, tagId); note.tags = (note.tags || []).filter((x) => x.tag_id !== tagId); } catch (e) { failed('remove tag')(e); } },
-      onLinkManuscript: async (mid) => { try { const r = await A.linkManuscript(note.note_id, mid); note.manuscript_id = r.manuscript_id || null; note.manuscript_name = r.manuscript_name || ''; } catch (e) { failed('link manuscript')(e); } },
-      onUnlinkManuscript: async () => { try { await A.linkManuscript(note.note_id, 0); note.manuscript_id = null; note.manuscript_name = ''; } catch (e) { failed('unlink manuscript')(e); } },
-      onPinned: () => { if (opts.onPinned) opts.onPinned(note); },
-    };
+      onAddTag: async (name) => {
+        try {
+          const r = await write(A.addTag(note.note_id, name));
+          note.tags = (r && r.tags) || note.tags;
+          saved({ tags: note.tags });
+        } catch (e) { failed('add tag')(e); }
+      },
+      onRemoveTag: async (tagId) => {
+        try {
+          await write(A.removeTag(note.note_id, tagId));
+          note.tags = (note.tags || []).filter((x) => x.tag_id !== tagId);
+          saved({ tags: note.tags });
+        } catch (e) { failed('remove tag')(e); }
+      },
+      onLinkManuscript: async (mid) => {
+        try {
+          const r = await write(A.linkManuscript(note.note_id, mid));
+          note.manuscript_id = r.manuscript_id || null;
+          note.manuscript_name = r.manuscript_name || '';
+          saved({ manuscript_id: note.manuscript_id, manuscript_name: note.manuscript_name });
+        } catch (e) { failed('link manuscript')(e); }
+      },
+      onUnlinkManuscript: async () => {
+        try {
+          await write(A.linkManuscript(note.note_id, 0));
+          note.manuscript_id = null;
+          note.manuscript_name = '';
+          saved({ manuscript_id: null, manuscript_name: '' });
+        } catch (e) { failed('unlink manuscript')(e); }
+      },
+    });
+    return handlers;
   }
 
   // mountLiveNote(host, note, { onGone, onPinned, lockBody, focus }): puts
@@ -1293,7 +1354,14 @@
     opts = Object.assign({}, opts || {}, { host });
     const had = host.querySelector(':scope > .sticky-note');
     const focused = !!(had && document.activeElement && had.contains(document.activeElement));
-    const el = buildNoteElement(note, apiHandlers(note, opts), { showDelete: true, showComplete: true, lockBody: !!opts.lockBody });
+    // A note outside the margin and the pad: the modal, the grid tiles, the
+    // mantras veil. Completing or deleting it hands it back (onGone).
+    const el = buildNoteElement(note, createNoteController(note, {
+      el: () => host.querySelector(':scope > .sticky-note'),
+      rerender: () => mountLiveNote(host, note, opts),
+      gone: () => { if (opts.onGone) opts.onGone(note); },
+      onPinned: () => { if (opts.onPinned) opts.onPinned(note); },
+    }), { showDelete: true, showComplete: true, lockBody: !!opts.lockBody });
     if (had) had.replaceWith(el); else host.appendChild(el);
     const ta = el.querySelector('.note-input');
     if (ta) {
@@ -1307,6 +1375,6 @@
   // ⌈√n⌉: 1 → 1, 2 → 1×2, 3 → 2+1, 4 → 2×2, 5 → 3+2, 6 → 3×2, 7 → 3×2+1 …
   // Shared by the note modal's placement tiles and the mantras veil.
   const squareCols = (n) => Math.max(1, Math.ceil(Math.sqrt(n)));
-  const WriteSysNoteWidget = { squareCols, buildUncreatedNote, apiHandlers, mountLiveNote, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
+  const WriteSysNoteWidget = { squareCols, buildUncreatedNote, createNoteController, mountLiveNote, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
   if (typeof window !== 'undefined') window.WriteSysNoteWidget = WriteSysNoteWidget;
 })();

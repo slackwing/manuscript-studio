@@ -164,7 +164,8 @@ N2 = H5, N4 = H2, N8 = H4, N14 = H3.
 - **N15** (principle 2, concretely) A sticky note is `--sticky-note-width`
   (232 px) wide, at least square, and grows downward. A note anywhere —
   margin, modal, grid tile, board, mantras veil — is the live note
-  (`WriteSysNoteWidget.mountLiveNote`) with the one handler set; `readOnly`
+  (`WriteSysNoteWidget.mountLiveNote`), and every surface's note runs one
+  behaviour, `createNoteController` — a host adds hooks, never handlers; `readOnly`
   only for a note you may not edit. Cards are rounded squares the note's
   width. Chips, the criteria row, the rules editor and the pickers are one
   implementation each. A container may arrange components; it never

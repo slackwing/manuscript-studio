@@ -379,7 +379,8 @@ const WriteSysNotes = {
     const canPoint = window.WriteSysActions ? window.WriteSysActions.has(mid, 'award-points') : true;
     if (!isOwner) return this.createForeignNoteElement(note, !!canManage, canPoint);
     if (note.sentence_id) note.default_body = this.liveNoteDefault(note.sentence_id) || note.default_body || null;
-    const noteEl = W.buildNoteElement(note, {
+    const noteEl = W.buildNoteElement(note, W.createNoteController(note, {
+      ...this.marginNoteHooks(note),
       // Focus/blur tint the sentence in the note's color.
       onFocus: () => this.applyFocusHighlight(note.sentence_id, note.color),
       onBlur: () => this.clearFocusHighlight(note.sentence_id),
@@ -397,26 +398,18 @@ const WriteSysNotes = {
           this.deleteNote(note.note_id).then(() => {
             const fresh = document.querySelector('.sticky-note.uncreated-note.first-uncreated .note-input');
             if (fresh) fresh.focus();
-          });
+          }, (err) => console.warn('emptied note not deleted:', err && err.message));
           return true;
         }
         return false;
       },
       // Any real interaction commits the note out of the never-mind window.
       onCommit: () => this.commitPendingNote(note.note_id),
-      onSaveText: (text) => this.saveNoteText(note.note_id, text),
-      onColor: (color) => this.handleColorSelectionForNote(note.note_id, color),
-      onDims: (patch) => this.updateNoteDims(note, patch, noteEl),
-      onDelete: () => this.removeOrDeleteNote(note),
-      onComplete: () => this.completeNote(note.note_id),
-      onScorePoints: (points) => this.scorePoints(note.note_id, points),
-      onAddTag: (name) => this.addTagByName(note, noteEl, name),
-      onRemoveTag: (tagId, tagName) => this.removeTag(note, tagId, tagName, noteEl),
       // A sentence note is trivially in its manuscript — the chip would be
       // noise. Flag it off here (the scratchpad float leaves it on).
       showManuscriptChip: false,
       onHidden: (hidden) => this.relayoutAfterHide(hidden, note.note_id),
-    }, { showPoints: canPoint, allowHide: true });
+    }), { showPoints: canPoint, allowHide: true });
     noteEl.dataset.annotationId = note.note_id;
     // A note on several sentences of this book: the trash takes it off THIS
     // one (removeOrDeleteNote decides against the live placements).
@@ -443,21 +436,62 @@ const WriteSysNotes = {
     if (r && r.refreshRainbowBars) r.refreshRainbowBars();
   },
 
+  // The margin's part of the one note controller (note-widget.js
+  // createNoteController): the colour bars follow a saved recolour, which
+  // also commits a just-made note out of its never-mind window; a re-render
+  // keeps the writer's focus; the trash takes the note off THIS sentence
+  // when it lives elsewhere too; a completed or deleted note leaves the
+  // margin. The note object is the cache's own, so the controller's writes
+  // to it are the cache's.
+  marginNoteHooks(note) {
+    const id = note.note_id;
+    const sel = `.sticky-note[data-note-id="${id}"]`;
+    return {
+      el: () => document.querySelector(`#sticky-notes-container ${sel}`) || document.querySelector(sel),
+      rerender: () => {
+        const ta = document.querySelector(`#sticky-notes-container ${sel} .note-input`);
+        const focused = !!ta && document.activeElement === ta;
+        this.renderStickyNotes();
+        const fresh = document.querySelector(`#sticky-notes-container ${sel} .note-input`);
+        if (focused && fresh) { fresh.focus(); fresh.setSelectionRange(fresh.value.length, fresh.value.length); }
+      },
+      changed: (fields) => {
+        if (!('color' in fields)) return;
+        this.commitPendingNote(id);
+        const r = window.WriteSysRenderer;
+        if (r && r.refreshRainbowBars) r.refreshRainbowBars();
+      },
+      gone: () => this.noteLeft(id),
+      remove: () => this.removeOrDeleteNote(note),
+    };
+  },
+
+  // A note left this book (completed, deleted): out of the margin, the cache
+  // and the sentence's colour bars. The reader stays where they were — no
+  // jump to another noted sentence, even after the last note here (owner's
+  // call, 2026-10-09).
+  noteLeft(noteId) {
+    this.notes = this.notes.filter((a) => a.note_id !== noteId);
+    this._cacheRemove(noteId);
+    this.renderStickyNotes();
+    this.updateSentenceHighlights();
+    const r = window.WriteSysRenderer;
+    if (r && r.refreshRainbowBars) r.refreshRainbowBars();
+  },
+
   // createForeignNoteElement renders SOMEONE ELSE's note: text locked, an
   // owner chip, the widget's eye (hide from MY view); chips/complete stay
   // live only for manage-others-notes holders.
   createForeignNoteElement(note, canManage, canPoint) {
     const W = window.WriteSysNoteWidget;
-    const handlers = canManage ? {
-      onColor: (color) => this.handleColorSelectionForNote(note.note_id, color),
-      onDims: (patch) => this.updateNoteDims(note, patch, noteEl),
-      onComplete: () => this.completeNote(note.note_id),
-      onScorePoints: (points) => this.scorePoints(note.note_id, points),
-      onAddTag: (name) => this.addTagByName(note, noteEl, name),
-      onRemoveTag: (tagId, tagName) => this.removeTag(note, tagId, tagName, noteEl),
+    // A manager's chips and completion are live (the same controller; no
+    // trash — hiding is the non-destructive out); anyone else only hides.
+    const handlers = canManage ? W.createNoteController(note, {
+      ...this.marginNoteHooks(note),
+      remove: null,
       showManuscriptChip: false,
       onHidden: (hidden) => this.relayoutAfterHide(hidden, note.note_id),
-    } : { showManuscriptChip: false, onHidden: (hidden) => this.relayoutAfterHide(hidden, note.note_id) };
+    }) : { showManuscriptChip: false, onHidden: (hidden) => this.relayoutAfterHide(hidden, note.note_id) };
     const noteEl = W.buildNoteElement(note, handlers, canManage
       ? { lockBody: true, showDelete: false, showPoints: canPoint, hideColorCircle: false, allowHide: true }
       : { readOnly: true, allowHide: true });
@@ -473,38 +507,6 @@ const WriteSysNotes = {
     ownerLine.appendChild(chip);
     noteEl.appendChild(ownerLine);
     return noteEl;
-  },
-
-  createPaletteElement(note) {
-    const palette = document.createElement('div');
-    palette.className = 'sticky-note-palette';
-
-    // Grey notes show all 6; a colored note shows the other 5 for swapping.
-    const colorsToShow = note.color
-      ? this.COLORS.filter(c => c !== note.color)
-      : this.COLORS;
-
-    // Wrapper gives each hover zone breathing room.
-    colorsToShow.forEach(color => {
-      const wrapper = document.createElement('div');
-
-      const colorCircle = document.createElement('div');
-      colorCircle.className = 'color-circle';
-      colorCircle.dataset.color = color;
-
-      const colorVar = `var(--highlight-${color})`;
-      colorCircle.style.backgroundColor = colorVar;
-
-      colorCircle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.handleColorSelectionForNote(note.note_id, color);
-      });
-
-      wrapper.appendChild(colorCircle);
-      palette.appendChild(wrapper);
-    });
-
-    return palette;
   },
 
   // The grey create card is the SHARED uncreated note (note-widget.js
@@ -587,70 +589,27 @@ const WriteSysNotes = {
 
   // The trash on a note that lives in more than one place (NOTE_UI_PLAN.md
   // phase 3): REMOVE it from this sentence — it stays everywhere else. On
-  // its last placement the trash deletes, as always.
+  // its last placement the trash deletes, as always. Unknown placements
+  // never mean "last one": a failed lookup rejects (the controller shows
+  // the note not saved) and nothing is removed.
   async removeOrDeleteNote(note) {
-    // Unknown placements never mean "last one": a failed lookup stops here.
-    let total;
-    try {
-      const p = await window.WriteSysNoteAPI.placements(note.note_id);
-      total = (p.sentences || []).length + (p.scratchpads || []).filter((s) => s.live).length;
-    } catch (e) {
-      console.error('Failed to read note placements:', e);
-      alert('Could not remove the note — try again');
-      return;
-    }
+    const p = await window.WriteSysNoteAPI.placements(note.note_id);
+    const total = (p.sentences || []).length + (p.scratchpads || []).filter((s) => s.live).length;
     if (total <= 1 || !note.sentence_id) return this.deleteNote(note.note_id);
-    try {
-      await window.WriteSysNoteAPI.detachSentence(note.note_id, note.sentence_id);
-      this.notes = this.notes.filter((a) => !(a.note_id === note.note_id && a.sentence_id === note.sentence_id));
-      const r = window.WriteSysRenderer;
-      if (r && Array.isArray(r.currentNotes)) {
-        r.currentNotes = r.currentNotes.filter((a) => !(a.note_id === note.note_id && a.sentence_id === note.sentence_id));
-      }
-      this.renderStickyNotes();
-      this.updateSentenceHighlights();
-      if (r && r.refreshRainbowBars) await r.refreshRainbowBars();
-    } catch (error) {
-      console.error('Failed to remove note from sentence:', error);
-      alert('Failed to remove note from this sentence');
+    await window.WriteSysNoteAPI.detachSentence(note.note_id, note.sentence_id);
+    this.notes = this.notes.filter((a) => !(a.note_id === note.note_id && a.sentence_id === note.sentence_id));
+    const r = window.WriteSysRenderer;
+    if (r && Array.isArray(r.currentNotes)) {
+      r.currentNotes = r.currentNotes.filter((a) => !(a.note_id === note.note_id && a.sentence_id === note.sentence_id));
     }
+    this.renderStickyNotes();
+    this.updateSentenceHighlights();
+    if (r && r.refreshRainbowBars) await r.refreshRainbowBars();
   },
 
   autoResizeTextarea(textarea) {
     textarea.style.height = 'auto';
     textarea.style.height = textarea.scrollHeight + 'px';
-  },
-
-  async handleColorSelectionForNote(noteId, color) {
-    const note = this.notes.find(a => a.note_id === noteId);
-    if (!note) return;
-
-    this.commitPendingNote(noteId);
-
-    try {
-      await this.updateNoteColor(noteId, color);
-      note.color = color;
-
-      this.renderStickyNotes();
-
-      // renderStickyNotes recreates the DOM, dropping focus from the
-      // old textarea (and with it the focus-tint). Restore focus to
-      // the same note so the user keeps their typing context
-      // and the sentence picks up the new color.
-      const noteInput = document.querySelector(`.sticky-note[data-annotation-id="${noteId}"] .note-input`);
-      if (noteInput) {
-        noteInput.focus();
-        noteInput.setSelectionRange(noteInput.value.length, noteInput.value.length);
-      }
-
-      if (window.WriteSysRenderer && window.WriteSysRenderer.refreshRainbowBars) {
-        await window.WriteSysRenderer.refreshRainbowBars();
-      }
-
-    } catch (error) {
-      console.error('Failed to update color:', error);
-      alert('Failed to update color');
-    }
   },
 
   async handleAddNewNote(color, initialNote = null, sourceTextarea = null, dims = null) {
@@ -758,123 +717,10 @@ const WriteSysNotes = {
     });
   },
 
+  // Deletes the note; rejects if the server refuses (callers show it).
   async deleteNote(noteId) {
-    try {
-      await WriteSysHttp.del(`${this.apiBaseUrl}/notes/${noteId}`);
-
-      console.log('Note deleted:', noteId);
-
-      this.notes = this.notes.filter(a => a.note_id !== noteId);
-      this._cacheRemove(noteId);
-      this.renderStickyNotes();
-      this.updateSentenceHighlights();
-
-      if (window.WriteSysRenderer && window.WriteSysRenderer.refreshRainbowBars) {
-        await window.WriteSysRenderer.refreshRainbowBars();
-      }
-
-    } catch (error) {
-      console.error('Failed to delete note:', error);
-      alert('Failed to delete note');
-    }
-  },
-
-  // One point_event on the task (027) — repeatable; independent of completion.
-  async scorePoints(noteId, points) {
-    try {
-      await WriteSysHttp.post(`${this.apiBaseUrl}/notes/${noteId}/points`, { points });
-    } catch (error) {
-      console.error('Failed to score points:', error);
-    }
-  },
-
-  async completeNote(noteId) {
-    try {
-      await WriteSysHttp.post(`${this.apiBaseUrl}/notes/${noteId}/complete`);
-
-      console.log('Note completed:', noteId);
-
-      this.notes = this.notes.filter(a => a.note_id !== noteId);
-      this._cacheRemove(noteId);
-
-      // The note just goes away and the reader stays where they were — no
-      // jump to another annotated sentence, even after the last note here
-      // (owner's call, 2026-10-09).
-      this.renderStickyNotes();
-      this.updateSentenceHighlights();
-
-      if (window.WriteSysRenderer && window.WriteSysRenderer.refreshRainbowBars) {
-        window.WriteSysRenderer.refreshRainbowBars();
-      }
-
-    } catch (error) {
-      console.error('Failed to complete note:', error);
-      alert('Failed to complete note');
-    }
-  },
-
-  // A colour change sends only the colour: re-sending the body would make
-  // a manager's recolour of someone else's note an attempt to edit its text
-  // (refused by the server).
-  async updateNoteColor(noteId, color) {
-    const note = this.notes.find(a => a.note_id === noteId);
-    if (!note) return;
-    return window.WriteSysNoteAPI.update(noteId, { color });
-  },
-
-  // Sends only the text (the PUT is a field patch: re-sending colour or
-  // priority would overwrite a change made meanwhile elsewhere). Rejects on
-  // failure — the note shows it is not saved and retries (buildNoteElement).
-  async saveNoteText(noteId, noteText) {
-    const note = this.notes.find(a => a.note_id === noteId);
-    if (!note) return;
-    // '' — not null: the server reads a null body as "unchanged".
-    await window.WriteSysNoteAPI.update(noteId, { body: noteText.trim() });
-    note.body = noteText.trim() || null;
-  },
-
-  // Clicking the active priority toggles it off.
-  // One PUT for any dimension change (task_type / priority / impact /
-  // blocked) — the widget hands us a patch; we persist + refresh the UI.
-  async updateNoteDims(note, patch, noteEl) {
-    Object.assign(note, patch);
-    try {
-      await WriteSysHttp.put(`${this.apiBaseUrl}/notes/${note.note_id}`, patch);
-    } catch (error) {
-      console.error('Failed to update note dimensions:', error);
-    }
-    this.updatePriorityFlagUIForNote(noteEl, note);
-  },
-
-  // Delegates to the shared widget's updater — one place decides chip
-  // active states AND whether the complete checkmark shows (tasks only,
-  // i.e. priority set). A local copy here once drifted past that gating.
-  updatePriorityFlagUIForNote(noteEl, note) {
-    window.WriteSysNoteWidget.updatePriorityFlagUI(noteEl, note);
-  },
-
-  // Tag add/remove just mutate note.tags; the shared widget owns the chip
-  // re-render (so this path can't drift out of sync). Tags are user-wide now
-  // (migration 020) — no migration_id; the server scopes to the note's owner.
-  async addTagByName(note, noteEl, tagName) {
-    if (!tagName) return;
-    try {
-      const data = await window.WriteSysNoteAPI.addTag(note.note_id, tagName);
-      note.tags = (data && data.tags) || note.tags;
-    } catch (error) {
-      console.error('Failed to add tag:', error);
-      alert(`Failed to add tag: ${error.message}`);
-    }
-  },
-
-  async removeTag(note, tagId, tagName, noteEl) {
-    try {
-      await window.WriteSysNoteAPI.removeTag(note.note_id, tagId);
-      note.tags = (note.tags || []).filter(t => t.tag_id !== tagId);
-    } catch (error) {
-      console.error('Failed to remove tag:', error);
-      alert('Failed to remove tag');
-    }
+    await window.WriteSysNoteAPI.remove(noteId);
+    this.noteLeft(noteId);
   },
 
   unselectSentence() {

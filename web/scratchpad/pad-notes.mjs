@@ -344,11 +344,12 @@ async function createNoteFromSelection(color) {
 
 // Recolor a note: update the note row + cache, then re-render every noteRef view
 // of it. NO doc edit — the color isn't in the doc.
-function recolorNote(noteId, color) {
+// The pad's copies of a note's colour — the cache row and every ref view —
+// follow what the note shows (the write is the note controller's).
+function showNoteColor(noteId, color) {
   const cached = noteCache.get(noteId) || {};
   cached.color = color;
   noteCache.set(noteId, cached);
-  if (window.WriteSysNoteAPI) trackWrite(noteId, window.WriteSysNoteAPI.update(noteId, { color })).catch(() => {});
   const s = noteRefViews.get(noteId);
   if (s) s.forEach(v => v.applyColor(color));
 }
@@ -582,44 +583,39 @@ function markSketchSquaresCompleted(noteId) {
 // The widget's handlers for a note shown in this pad — ONE set for the float
 // and the block (NOTE_UI_PLAN.md). `hostEl()` is the mounted widget element
 // (for updateDims); `rerender()` redraws the host after a recolor.
-function noteWidgetHandlers(noteId, note, cached, { hostEl, rerender, anchorEl }) {
-  const api = window.WriteSysNoteAPI;
+// The pad's part of the one note controller (note-widget.js
+// createNoteController): writes count as in flight (trackWrite — a refresh
+// mid-save must not paint the old values back); a saved change mirrors
+// into the cache row; a recolour repaints every ref view; the trash edits
+// the doc (a sketch's note has none — it lives with the sketch); a
+// completed note leaves the doc, or greys its sketch square, once the
+// server agrees.
+function noteWidgetHandlers(noteId, note, cached, { hostEl, rerender }) {
   const isSketchNote = !!note.sketch_id;
-  return {
-    // '' — not null: the server reads a null body as "unchanged" (clearing
-    // the text never saved).
-    // Resolves once the server has the text; a rejection reaches the note,
-    // which shows it is not saved and retries.
-    onSaveText: (text) => trackWrite(noteId, api.update(noteId, { body: text.trim() })).then(() => {
-      note.body = text.trim() || null; cached.body = note.body;
-    }),
-    onColor: (color) => {
-      note.color = color;
-      recolorNote(noteId, color); // updates row + cache + all ref views (no doc edit)
-      rerender(); // re-render palette (shows other 5)
-    },
-    onDims: (patch) => {
-      Object.assign(note, patch); Object.assign(cached, patch);
-      trackWrite(noteId, api.update(noteId, patch)).catch(() => {});
-      window.WriteSysNoteWidget.updateDims(hostEl(), note);
-    },
-    // A sketch's note can't be deleted (it lives with the sketch); its
-    // completion greys the widget square to a green check instead of
-    // dissolving a doc ref. Scoring is the same everywhere.
-    onDelete: isSketchNote ? null : (() => { deleteNoteViaDoc(noteId); }),
-    onComplete: () => {
-      api.complete(noteId);
+  // The pad's widgets are built from the cache row (noteFromCache), so the
+  // row follows what the note shows — optimistic changes and put-backs too.
+  const sync = () => {
+    Object.assign(cached, {
+      color: note.color, body: note.body, priority: note.priority, task_type: note.task_type,
+      impact: note.impact, blocked: note.blocked, tags: note.tags, pinned_at: note.pinned_at,
+      manuscript_id: note.manuscript_id, manuscript_name: note.manuscript_name,
+      saveFailed: !!note.saveFailed,
+    });
+  };
+  return window.WriteSysNoteWidget.createNoteController(note, {
+    el: hostEl,
+    track: (p) => trackWrite(noteId, p),
+    local: sync,
+    rerender: () => { sync(); showNoteColor(noteId, note.color); rerender(); },
+    changed: sync,
+    remove: isSketchNote ? null : (() => { deleteNoteViaDoc(noteId); }),
+    gone: (how) => {
+      if (how !== 'completed') return;
       if (isSketchNote) { cached.completed = true; markSketchSquaresCompleted(noteId); }
       else removeNoteRefNoDelete(noteId);
       closeNoteFloat();
     },
-    onScorePoints: (points) => { api.scorePoints(noteId, points).catch(() => {}); },
-    // Handlers just mutate note.*; the shared widget re-renders the chips.
-    onAddTag: async (name) => { try { const r = await api.addTag(noteId, name); note.tags = (r && r.tags) || note.tags; cached.tags = note.tags; } catch (e) {} },
-    onRemoveTag: async (tagId) => { try { await api.removeTag(noteId, tagId); note.tags = (note.tags || []).filter(t => t.tag_id !== tagId); cached.tags = note.tags; } catch (e) {} },
-    onLinkManuscript: async (mid) => { try { const r = await api.linkManuscript(noteId, mid); note.manuscript_id = r.manuscript_id || null; note.manuscript_name = r.manuscript_name || ''; } catch (e) {} },
-    onUnlinkManuscript: async () => { try { await api.linkManuscript(noteId, 0); note.manuscript_id = null; note.manuscript_name = ''; } catch (e) {} },
-  };
+  });
 }
 
 // The note object the widget renders, from the cache entry.
@@ -633,6 +629,7 @@ function noteFromCache(noteId, cached) {
     manuscript_id: cached.manuscript_id || null, manuscript_name: cached.manuscript_name || '',
     sketch_id: cached.sketch_id || null,
     pinned_at: cached.pinned_at || null,
+    saveFailed: !!cached.saveFailed, // a refused change keeps its mark across re-renders
   };
 }
 
@@ -651,7 +648,7 @@ export async function openNoteFloatFor(noteId, anchorEl) {
   const float = document.createElement('div');
   float.className = 'sn-note-float';
   const widget = window.WriteSysNoteWidget.buildNoteElement(note, noteWidgetHandlers(noteId, note, cached, {
-    hostEl: () => float.firstChild,
+    hostEl: () => (openNoteFloat || float).firstChild, // a re-render opens a new float
     rerender: () => openNoteFloatFor(noteId, anchorEl),
     anchorEl,
   }), { showDelete: !isSketchNote });

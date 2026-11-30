@@ -1,7 +1,7 @@
 // A note never loses a change silently. When a write fails, the note shows it
 // (.save-failed) and the next attempt sends it again; nothing leaves the
 // screen unless the server agreed. Covers the landing tiles (mountLiveNote /
-// apiHandlers), the grey creator (buildUncreatedNote), the book margin
+// createNoteController), the grey creator (buildUncreatedNote), the book margin
 // (notes.js), the All-notes filter, and a popover opened over the note modal.
 const { chromium } = require('playwright');
 const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, cleanupTestNotes, seedNote, activeBoardFrame } = require('./test-utils');
