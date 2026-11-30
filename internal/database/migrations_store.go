@@ -5,7 +5,6 @@ package database
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -23,17 +22,15 @@ var ErrMigrationInProgress = errors.New("migration already exists for this commi
 const migrationSelectColumns = `migration_id, manuscript_id, commit_hash, segmenter,
 		       parent_migration_id, branch_name, processed_at, status,
 		       started_at, finished_at, error,
-		       sentence_count, additions_count, deletions_count, changes_count,
-		       sentence_id_array`
+		       sentence_count, additions_count, deletions_count, changes_count`
 
 func scanMigration(row pgx.Row, m *models.Migration) error {
 	var (
-		branchName          *string
-		sentenceCount       *int
-		additionsCount      *int
-		deletionsCount      *int
-		changesCount        *int
-		sentenceIDArrayJSON []byte
+		branchName     *string
+		sentenceCount  *int
+		additionsCount *int
+		deletionsCount *int
+		changesCount   *int
 	)
 	err := row.Scan(
 		&m.MigrationID,
@@ -51,7 +48,6 @@ func scanMigration(row pgx.Row, m *models.Migration) error {
 		&additionsCount,
 		&deletionsCount,
 		&changesCount,
-		&sentenceIDArrayJSON,
 	)
 	if err != nil {
 		return err
@@ -70,11 +66,6 @@ func scanMigration(row pgx.Row, m *models.Migration) error {
 	}
 	if changesCount != nil {
 		m.ChangesCount = *changesCount
-	}
-	if len(sentenceIDArrayJSON) > 0 {
-		if err := json.Unmarshal(sentenceIDArrayJSON, &m.SentenceIDArray); err != nil {
-			return fmt.Errorf("failed to parse sentence_id_array: %w", err)
-		}
 	}
 	return nil
 }
@@ -171,11 +162,7 @@ func (db *DB) MarkMigrationRunning(ctx context.Context, migrationID int) error {
 // MarkMigrationDone overwrites commit_hash because the pending row may have
 // been inserted with a symbolic ref ("HEAD" or branch); by now we know the SHA.
 func (db *DB) MarkMigrationDone(ctx context.Context, m *models.Migration) error {
-	sentenceIDArrayJSON, err := json.Marshal(m.SentenceIDArray)
-	if err != nil {
-		return fmt.Errorf("failed to marshal sentence_id_array: %w", err)
-	}
-	_, err = db.Pool.Exec(ctx, `
+	_, err := db.Pool.Exec(ctx, `
 		UPDATE migration SET
 			status = 'done',
 			finished_at = NOW(),
@@ -187,11 +174,10 @@ func (db *DB) MarkMigrationDone(ctx context.Context, m *models.Migration) error 
 			additions_count = $6,
 			deletions_count = $7,
 			changes_count = $8,
-			sentence_id_array = $9,
 			error = NULL
 		WHERE migration_id = $1
 	`, m.MigrationID, m.CommitHash, m.ParentMigrationID, m.BranchName, m.SentenceCount,
-		m.AdditionsCount, m.DeletionsCount, m.ChangesCount, sentenceIDArrayJSON)
+		m.AdditionsCount, m.DeletionsCount, m.ChangesCount)
 	if err != nil {
 		return fmt.Errorf("failed to mark migration done: %w", err)
 	}

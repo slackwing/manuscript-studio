@@ -166,8 +166,8 @@ func TestSettle_EmptyNormalizedSuggestionSurvives(t *testing.T) {
 	}
 }
 
-// #23: with nil orderedIDs the settle falls back to the migration's STORED
-// sentence_id_array — proven via the window rule, which needs document order.
+// #23: with nil orderedIDs the settle reads the migration's sentence order
+// (sentence.ordinal) — proven via the window rule, which needs document order.
 func TestSettle_NilOrderedIDsFallsBack(t *testing.T) {
 	f := newITFixture(t)
 	migID, sids := f.makeDoneMigration(t, "c1", "First half here.", "Second half here.")
@@ -189,7 +189,7 @@ func TestSettle_NilOrderedIDsFallsBack(t *testing.T) {
 		t.Fatalf("settle: %v", err)
 	}
 	if retired != 1 {
-		t.Errorf("retired %d, want 1 (stored sentence_id_array should drive the window)", retired)
+		t.Errorf("retired %d, want 1 (the stored sentence order should drive the window)", retired)
 	}
 }
 

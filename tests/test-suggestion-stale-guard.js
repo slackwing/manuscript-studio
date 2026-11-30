@@ -73,8 +73,8 @@ const psql = require('./test-utils').sql; // the tests' one SQL helper
     // migration is no longer latest. Unique key is (manuscript, commit,
     // segmenter) — use a bespoke segmenter to avoid clashing with anything
     // the processor might create.
-    psql(`INSERT INTO migration (manuscript_id, commit_hash, segmenter, branch_name, sentence_count, sentence_id_array, status, started_at, finished_at, processed_at)
-          VALUES (${TEST_MANUSCRIPT_ID}, 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef', 'stale-guard-fake-1', 'main', 0, '[]'::jsonb, 'done', NOW(), NOW(), NOW())`);
+    psql(`INSERT INTO migration (manuscript_id, commit_hash, segmenter, branch_name, sentence_count, status, started_at, finished_at, processed_at)
+          VALUES (${TEST_MANUSCRIPT_ID}, 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef', 'stale-guard-fake-1', 'main', 0, 'done', NOW(), NOW(), NOW())`);
     fakeMigrationInserted = true;
     assert(true, 'Inserted a fake newer migration to make target stale');
 

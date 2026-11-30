@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/suggestion"
 )
@@ -265,18 +266,19 @@ func (db *DB) GetSuggestionsForMigration(ctx context.Context, migrationID int, u
 // migration's transaction (Processor.Run), so it applies whole or not at all.
 //
 // Scoped to this migration, so old migrations stay untouched audit data.
-// orderedIDs is the migration's sentence order (settling runs before
-// MarkMigrationDone stores it; nil falls back to the stored array);
+// orderedIDs is the migration's sentence order (nil reads it from
+// sentence.ordinal);
 // appliedCommits are push commits verified to be in the migrated history.
 // Returns (rows retired, acceptances reset).
 func (db *DB) SettleSuggestionsForMigration(ctx context.Context, migrationID int, orderedIDs []string, appliedCommits map[string]bool) (int, int, error) {
 	if len(orderedIDs) == 0 {
-		mig, err := db.GetMigrationByID(ctx, migrationID)
+		rows, err := db.Pool.Query(ctx, `SELECT sentence_id FROM sentence WHERE migration_id = $1 ORDER BY ordinal`, migrationID)
 		if err != nil {
-			return 0, 0, fmt.Errorf("load migration for settle: %w", err)
+			return 0, 0, fmt.Errorf("load sentence order for settle: %w", err)
 		}
-		if mig != nil {
-			orderedIDs = mig.SentenceIDArray
+		orderedIDs, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return 0, 0, fmt.Errorf("scan sentence order for settle: %w", err)
 		}
 	}
 	in := suggestion.SettleInput{Order: orderedIDs, Texts: map[string]string{}, AppliedCommits: appliedCommits}

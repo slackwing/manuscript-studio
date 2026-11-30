@@ -227,11 +227,10 @@ func (f *itFixture) makeDoneMigrationFor(t *testing.T, manuscriptID int, commit 
 		}
 	}
 	if err := f.db.MarkMigrationDone(f.ctx, &models.Migration{
-		MigrationID:     migID,
-		CommitHash:      commit,
-		BranchName:      "main",
-		SentenceCount:   len(texts),
-		SentenceIDArray: ids,
+		MigrationID:   migID,
+		CommitHash:    commit,
+		BranchName:    "main",
+		SentenceCount: len(texts),
 	}); err != nil {
 		t.Fatalf("MarkMigrationDone(%s): %v", commit, err)
 	}

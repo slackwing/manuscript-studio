@@ -79,7 +79,7 @@ func newAuthzFixture(t *testing.T) *authzFixture {
 		if err := f.db.CreateSentences(f.ctx, sents); err != nil {
 			t.Fatalf("CreateSentences: %v", err)
 		}
-		if err := f.db.MarkMigrationDone(f.ctx, &models.Migration{MigrationID: migID, CommitHash: commit, BranchName: "main", SentenceCount: len(ids), SentenceIDArray: ids}); err != nil {
+		if err := f.db.MarkMigrationDone(f.ctx, &models.Migration{MigrationID: migID, CommitHash: commit, BranchName: "main", SentenceCount: len(ids)}); err != nil {
 			t.Fatalf("MarkMigrationDone: %v", err)
 		}
 		return m.ManuscriptID, migID, ids

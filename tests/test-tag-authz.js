@@ -63,7 +63,7 @@ async function login(username, password) {
   });
   const latest = await latestResp.json();
   const migration = latest.migration || latest;
-  const sentenceId = (migration.sentence_id_array || [])[0];
+  const sentenceId = psql(`SELECT sentence_id FROM sentence WHERE migration_id = ${Number(migration.migration_id)} ORDER BY ordinal LIMIT 1`);
   if (!sentenceId) throw new Error('no sentences in latest migration');
 
   // Owner creates an annotation.

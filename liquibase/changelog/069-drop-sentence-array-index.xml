@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 069: no query ever searched migration.sentence_id_array, yet a GIN
+         index over it (001) was maintained on every migration (9.6 MB on
+         prod, 2026-11-30). The array itself duplicates sentence(migration_id,
+         ordinal) — on prod all 119 matched exactly — and the server stops
+         reading and writing it in this deploy; the column is dropped by a
+         later changeset, once no running server selects it. -->
+    <changeSet id="069-drop-sentence-array-index" author="claude">
+        <sql>
+            DROP INDEX idx_migration_sentence_array;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

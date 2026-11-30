@@ -119,9 +119,7 @@ func TestUpdateManuscriptMeta_PartialNilKeeps(t *testing.T) {
 	}
 }
 
-// #4: a pending row (nullable result columns) scans to zero values, and a
-// sentence_id_array that isn't a string array hard-errors instead of
-// half-populating the struct.
+// #4: a pending row (nullable result columns) scans to zero values.
 func TestScanMigration_NullableColumns(t *testing.T) {
 	f := newITFixture(t)
 
@@ -129,33 +127,18 @@ func TestScanMigration_NullableColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePendingMigration: %v", err)
 	}
-	// sentence_count NULL, branch_name NULL, sentence_id_array NULL.
+	// sentence_count NULL, branch_name NULL.
 	query := `SELECT ` + migrationSelectColumns + ` FROM migration WHERE migration_id = $1`
 	var m models.Migration
 	if err := scanMigration(f.pool.QueryRow(f.ctx, query, migID), &m); err != nil {
 		t.Fatalf("scanMigration on pending row: %v", err)
 	}
 	if m.BranchName != "" || m.SentenceCount != 0 || m.AdditionsCount != 0 ||
-		m.DeletionsCount != 0 || m.ChangesCount != 0 || m.SentenceIDArray != nil {
+		m.DeletionsCount != 0 || m.ChangesCount != 0 {
 		t.Errorf("nullable columns should scan to zero values, got %+v", m)
 	}
 	if m.Status != models.MigrationStatusPending || m.CommitHash != "HEAD" {
 		t.Errorf("status/commit = %q/%q, want pending/HEAD", m.Status, m.CommitHash)
-	}
-
-	// Corrupt (valid jsonb, but not a string array) must error.
-	if _, err := f.pool.Exec(f.ctx,
-		`UPDATE migration SET sentence_id_array = '{"not":"an array"}'::jsonb WHERE migration_id = $1`,
-		migID); err != nil {
-		t.Fatalf("corrupt array: %v", err)
-	}
-	var m2 models.Migration
-	err = scanMigration(f.pool.QueryRow(f.ctx, query, migID), &m2)
-	if err == nil {
-		t.Fatal("scanMigration accepted a corrupt sentence_id_array")
-	}
-	if !strings.Contains(err.Error(), "sentence_id_array") {
-		t.Errorf("error should name the corrupt column, got: %v", err)
 	}
 }
 
@@ -306,11 +289,10 @@ func TestMarkMigrationDone_OverwritesCommitHash(t *testing.T) {
 
 	realSHA := "abc1234def5678abc1234def5678abc1234def56"
 	if err := f.db.MarkMigrationDone(f.ctx, &models.Migration{
-		MigrationID:     migID,
-		CommitHash:      realSHA,
-		BranchName:      "main",
-		SentenceCount:   0,
-		SentenceIDArray: []string{},
+		MigrationID:   migID,
+		CommitHash:    realSHA,
+		BranchName:    "main",
+		SentenceCount: 0,
 	}); err != nil {
 		t.Fatalf("MarkMigrationDone: %v", err)
 	}
@@ -462,8 +444,8 @@ func TestGetMigrationByID_NilForPending(t *testing.T) {
 	if m == nil {
 		t.Fatal("done migration should be visible")
 	}
-	if len(m.SentenceIDArray) != 2 || m.SentenceIDArray[0] != sids[0] {
-		t.Errorf("sentence_id_array = %v, want %v", m.SentenceIDArray, sids)
+	if m.SentenceCount != len(sids) {
+		t.Errorf("sentence_count = %d, want %d", m.SentenceCount, len(sids))
 	}
 }
 

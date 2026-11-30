@@ -151,8 +151,7 @@ func (p *Processor) bootstrap(ctx context.Context, db *database.DB, log *slog.Lo
 		AdditionsCount: len(newSentences),
 		// Bootstrap by definition has no tracked changes (nothing to pair
 		// against), so changes_count is explicitly 0 — not "unset".
-		ChangesCount:    0,
-		SentenceIDArray: newSentenceIDs,
+		ChangesCount: 0,
 	}); err != nil {
 		return nil, fmt.Errorf("mark migration done: %w", err)
 	}
@@ -336,7 +335,6 @@ func (p *Processor) migrate(ctx context.Context, db *database.DB, log *slog.Logg
 		AdditionsCount:    len(diff.Added),
 		DeletionsCount:    len(diff.Deleted),
 		ChangesCount:      changesCount,
-		SentenceIDArray:   newSentenceIDs,
 	}); err != nil {
 		return nil, fmt.Errorf("mark migration done: %w", err)
 	}

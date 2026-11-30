@@ -67,8 +67,10 @@ const (
 	MigrationStatusError   = "error"
 )
 
-// Result fields (BranchName, SentenceCount, *_Count, SentenceIDArray) are
-// zero until Status == "done"; consumers must filter.
+// Result fields (BranchName, SentenceCount, *_Count) are zero until
+// Status == "done"; consumers must filter. A migration's sentence order is
+// sentence(migration_id, ordinal) — the stored sentence_id_array copy is no
+// longer read or written (it duplicated that order; dropped later).
 type Migration struct {
 	MigrationID       int        `json:"migration_id"`
 	ManuscriptID      int        `json:"manuscript_id"`
@@ -85,7 +87,6 @@ type Migration struct {
 	AdditionsCount    int        `json:"additions_count"`
 	DeletionsCount    int        `json:"deletions_count"`
 	ChangesCount      int        `json:"changes_count"`
-	SentenceIDArray   []string   `json:"sentence_id_array"`
 }
 
 type Sentence struct {
