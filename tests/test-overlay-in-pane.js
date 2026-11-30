@@ -5,7 +5,7 @@
 // card) and settings (a card's gear) — mounted on the shell's <body> and
 // covered both panes (CSS review F7).
 const { chromium } = require('playwright');
-const { BASE_URL, loginAsTestUser } = require('./test-utils');
+const { BASE_URL, TEST_MANUSCRIPT_ID, loginAsTestUser } = require('./test-utils');
 
 // SQL on stdin, one value per line (the test-utils helper prints a table).
 const psql = require('./test-utils').sql; // the tests' one SQL helper
@@ -55,8 +55,8 @@ const TITLE = 'overlay-in-pane pad';
     await page.keyboard.press('Escape');
     await page.waitForSelector('#msm-overlay', { state: 'detached', timeout: 5000 }).catch(() => {});
 
-    const mid = Number(psql("SELECT manuscript_id FROM manuscript ORDER BY manuscript_id LIMIT 1"));
-    await page.evaluate((id) => window.WriteSysManuscriptModal.openSettings(id), mid);
+    // This worker's own manuscript — the test user can open its settings.
+    await page.evaluate((id) => window.WriteSysManuscriptModal.openSettings(id), TEST_MANUSCRIPT_ID);
     await page.waitForSelector('#msm-overlay', { timeout: 8000 });
     const settings = await inPane();
     check('…and so does a manuscript\'s settings dialog', ok(settings), JSON.stringify(settings));
