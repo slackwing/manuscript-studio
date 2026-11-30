@@ -340,11 +340,18 @@ function ensureWorkerUniquified(repoDir) {
  * after the DOM does, so a fixed pause before the click made flaky notes
  * (2026-10-24).
  */
-async function waitForPadSelection(page, timeout = 10000) {
-  await page.waitForFunction(() => {
+// Waits until the pad editor's selection is non-empty — and, with `text`,
+// until it covers exactly that text. ProseMirror reads a keyboard-extended
+// selection on 'selectionchange', after the keys: without `text` a test can
+// act on a selection that is still growing (one arrow of three).
+async function waitForPadSelection(page, timeout = 10000, text = null) {
+  await page.waitForFunction((want) => {
     const v = window.WriteSysScratchpad && window.WriteSysScratchpad.view;
-    return !!v && !v.state.selection.empty;
-  }, null, { timeout });
+    if (!v || v.state.selection.empty) return false;
+    if (want == null) return true;
+    const s = v.state.selection;
+    return v.state.doc.textBetween(s.from, s.to, ' ') === want;
+  }, text, { timeout, polling: 100 }); // rAF polling can stall in an idle headless page
 }
 
 // The dev config directory the SERVER runs from — repos live under it

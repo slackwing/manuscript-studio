@@ -31,7 +31,7 @@ const psql = (sql) => execSync(
   await page.keyboard.down('Shift');
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.up('Shift');
-  await waitForPadSelection(page);
+  await waitForPadSelection(page, 10000, 'KEEPME');
   await page.locator('.sn-note-colorbar .sn-note-colorbtn').first().click();
   await page.waitForTimeout(800);
   const box = await page.locator('.spm-editor').boundingBox();

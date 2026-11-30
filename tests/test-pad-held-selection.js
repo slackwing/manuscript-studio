@@ -30,7 +30,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
     await page.keyboard.press('Home');
     for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
     await page.keyboard.down('Shift'); for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight'); await page.keyboard.up('Shift');
-    await waitForPadSelection(page);
+    await waitForPadSelection(page, 10000, 'beta');
     check('“beta” is selected', await page.evaluate(() => {
       const s = window.WriteSysScratchpad.view.state;
       return s.doc.textBetween(s.selection.from, s.selection.to) === 'beta';
