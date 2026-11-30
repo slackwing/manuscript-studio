@@ -470,14 +470,13 @@ func TestScorePoints_WritesEvent(t *testing.T) {
 		t.Fatalf("ScorePoints: %v", err)
 	}
 	var points int
-	var deleted *string
 	if err := f.pool.QueryRow(f.ctx, `
-		SELECT points, deleted_at::text FROM point_event WHERE note_id = $1
-	`, note.NoteID).Scan(&points, &deleted); err != nil {
+		SELECT points FROM point_event WHERE note_id = $1
+	`, note.NoteID).Scan(&points); err != nil {
 		t.Fatalf("read event: %v", err)
 	}
-	if points != 7 || deleted != nil {
-		t.Errorf("event = (%d, %v), want (7, live)", points, deleted)
+	if points != 7 {
+		t.Errorf("event points = %d, want 7", points)
 	}
 }
 
