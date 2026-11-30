@@ -125,6 +125,7 @@ FAST_TESTS=(
 
 SLOW_TESTS=(
   test-multiuser-roles
+  test-note-modal-close-save
   test-note-controller
   test-render-golden
   test-login-errors

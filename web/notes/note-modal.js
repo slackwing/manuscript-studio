@@ -35,6 +35,11 @@
 
   function close() {
     if (!overlay) return;
+    // Send what was typed now, not after the save debounce: the page behind
+    // reloads on close (and waits for the note's writes — settled()). Not
+    // every browser blurs a focused element that is removed.
+    const ta = overlay.querySelector('.sticky-note .note-input');
+    if (ta) ta.dispatchEvent(new Event('ms:save-now'));
     killHint();
     overlay.remove();
     overlay = null;

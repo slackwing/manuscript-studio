@@ -1253,10 +1253,24 @@
   //   track(p)       wrap each write (the pad counts writes in flight)
   // Anything else (onFocus, onBlur, onInput, onCommit, onHidden, onPinned,
   // showManuscriptChip, …) passes through to buildNoteElement.
+  // Every note write in flight in this document. settled() resolves once
+  // they have all answered — a page that reloads its notes waits for it, or
+  // its GET can overtake the last save (the modal closed inside the save
+  // debounce: the tile came back with the old text).
+  const inflight = new Set();
+  const settled = () => Promise.allSettled([...inflight]);
+  function inFlight(p) {
+    const tracked = Promise.resolve(p);
+    inflight.add(tracked);
+    const done = () => inflight.delete(tracked);
+    tracked.then(done, done);
+    return tracked;
+  }
+
   function createNoteController(note, hooks) {
     const { el: elOf, rerender, changed, gone, remove, track, local, ...pass } = hooks || {};
     const A = window.WriteSysNoteAPI;
-    const write = (p) => (track ? track(p) : p);
+    const write = (p) => inFlight(track ? track(p) : p);
     const el = () => (elOf ? elOf() : null);
     const saved = (fields) => {
       if (note.saveFailed && note.unsavedBody == null) { delete note.saveFailed; markSaveFailed(el(), false); }
@@ -1375,6 +1389,6 @@
   // ⌈√n⌉: 1 → 1, 2 → 1×2, 3 → 2+1, 4 → 2×2, 5 → 3+2, 6 → 3×2, 7 → 3×2+1 …
   // Shared by the note modal's placement tiles and the mantras veil.
   const squareCols = (n) => Math.max(1, Math.ceil(Math.sqrt(n)));
-  const WriteSysNoteWidget = { squareCols, buildUncreatedNote, createNoteController, mountLiveNote, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
+  const WriteSysNoteWidget = { squareCols, buildUncreatedNote, createNoteController, settled, mountLiveNote, PIN_SVG, pinnable, buildTypeChip, typeColor, typeIsTask, buildNoteElement, buildNoteSquare, buildColorDot, buildDimChip, buildCriteriaRow, criteriaMatches, attachTagAutocomplete, tagCounts, renderTags, updatePriorityFlagUI, updateDims, isTask, canScore, listTaskTypes, COLORS, LINK_SVG, openManuscriptPicker, listManuscripts };
   if (typeof window !== 'undefined') window.WriteSysNoteWidget = WriteSysNoteWidget;
 })();

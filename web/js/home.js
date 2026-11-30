@@ -22,8 +22,13 @@ const WriteSysHome = {
     // had 401'd — reload them, else the landing page stays broken until a
     // manual refresh.
     document.addEventListener('ms:session-restored', () => this.reload());
-    // The note modal edits notes in place; the cards behind it follow.
-    document.addEventListener('note-modal-closed', () => this.reload());
+    // The note modal edits notes in place; the cards behind it follow — once
+    // its last writes have answered, or the reload's GET overtakes them.
+    document.addEventListener('note-modal-closed', async () => {
+      const W = window.WriteSysNoteWidget;
+      if (W && W.settled) await W.settled();
+      this.reload();
+    });
     await this.reload();
   },
 
