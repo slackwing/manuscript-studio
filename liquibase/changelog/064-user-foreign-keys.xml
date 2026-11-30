@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 064: every column that names a user references "user" (DB review
+         F17). Seven did not, so a user's rows could outlive the user (the
+         dev database held hundreds left by test cleanups; prod held none,
+         checked 2026-11-30). The delete rule follows the existing keys:
+         what a user WROTE blocks deleting the user (NO ACTION, like
+         board/scratchpad/sketch); what only configures or signs in a user
+         goes with the user (CASCADE, like tag/api_token).
+         suggested_change.reviewed_by is left alone on purpose: it also
+         holds the pseudo-user 'migration'. -->
+    <changeSet id="064-user-foreign-keys" author="claude">
+        <sql>
+            ALTER TABLE note ADD CONSTRAINT note_user_id_fkey
+                FOREIGN KEY (user_id) REFERENCES "user"(username);
+            ALTER TABLE note_version ADD CONSTRAINT note_version_created_by_fkey
+                FOREIGN KEY (created_by) REFERENCES "user"(username);
+            ALTER TABLE daily_rule ADD CONSTRAINT daily_rule_user_id_fkey
+                FOREIGN KEY (user_id) REFERENCES "user"(username);
+            ALTER TABLE invite_code ADD CONSTRAINT invite_code_used_by_fkey
+                FOREIGN KEY (used_by) REFERENCES "user"(username);
+            ALTER TABLE session ADD CONSTRAINT session_username_fkey
+                FOREIGN KEY (username) REFERENCES "user"(username) ON DELETE CASCADE;
+            ALTER TABLE user_pref ADD CONSTRAINT user_pref_user_id_fkey
+                FOREIGN KEY (user_id) REFERENCES "user"(username) ON DELETE CASCADE;
+            ALTER TABLE marker_symbol ADD CONSTRAINT marker_symbol_user_id_fkey
+                FOREIGN KEY (user_id) REFERENCES "user"(username) ON DELETE CASCADE;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

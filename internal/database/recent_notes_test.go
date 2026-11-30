@@ -18,8 +18,11 @@ func TestListRecentNotesForUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		f.pool.Exec(f.ctx, `DELETE FROM note WHERE user_id = $1`, other)
-		f.pool.Exec(f.ctx, `DELETE FROM "user" WHERE username = $1`, other)
+		for _, sql := range []string{`DELETE FROM note WHERE user_id = $1`, `DELETE FROM "user" WHERE username = $1`} {
+			if _, err := f.pool.Exec(f.ctx, sql, other); err != nil {
+				t.Errorf("cleanup %q: %v", sql[:30], err)
+			}
+		}
 	})
 	// The caller decides where others' notes are visible (the handler passes
 	// the manuscripts on which the viewer holds see-others-notes); an author

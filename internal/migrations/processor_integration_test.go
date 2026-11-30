@@ -97,7 +97,7 @@ func nukeManuscript(t *testing.T, ctx context.Context, pool *pgxpool.Pool, manus
 	}
 }
 
-// The note table FKs to user.username, so every test note needs a user.
+// note.user_id references user.username (064), so every test note needs a user.
 func ensureUser(t *testing.T, ctx context.Context, pool *pgxpool.Pool, username string) {
 	t.Helper()
 	_, err := pool.Exec(ctx, `
@@ -212,7 +212,16 @@ func newFixture(t *testing.T) *fixture {
 
 	t.Cleanup(func() {
 		nukeManuscript(t, ctx, pool, mID)
-		_, _ = pool.Exec(ctx, `DELETE FROM "user" WHERE username = $1`, username)
+		// Notes a migration left unplaced are not on the manuscript any more;
+		// note.user_id references the user (064), so they go first.
+		for _, sql := range []string{
+			`DELETE FROM note WHERE user_id = $1`,
+			`DELETE FROM "user" WHERE username = $1`,
+		} {
+			if _, err := pool.Exec(ctx, sql, username); err != nil {
+				t.Errorf("cleanup %q: %v", sql[:30], err)
+			}
+		}
 		pool.Close()
 	})
 

@@ -29,8 +29,11 @@ func TestBackfillPlaceholderDetailNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		f.pool.Exec(f.ctx, `DELETE FROM role WHERE username = $1`, bot)
-		f.pool.Exec(f.ctx, `DELETE FROM "user" WHERE username = $1`, bot)
+		for _, sql := range []string{`DELETE FROM role WHERE username = $1`, `DELETE FROM "user" WHERE username = $1`} {
+			if _, err := f.pool.Exec(f.ctx, sql, bot); err != nil {
+				t.Errorf("cleanup %q: %v", sql[:30], err)
+			}
+		}
 	})
 	f.createNote(t, sids[0], "the human author's existing note")
 

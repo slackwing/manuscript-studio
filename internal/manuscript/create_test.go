@@ -54,7 +54,9 @@ func setup(t *testing.T) *env {
 		bg := context.Background()
 		_, _ = pool.Exec(bg, `DELETE FROM role WHERE username = $1`, user)
 		_, _ = pool.Exec(bg, `DELETE FROM manuscript WHERE name LIKE $1`, tag+"%")
-		_, _ = pool.Exec(bg, `DELETE FROM "user" WHERE username = $1`, user)
+		if _, err := pool.Exec(bg, `DELETE FROM "user" WHERE username = $1`, user); err != nil {
+			t.Errorf("cleanup user: %v", err)
+		}
 		pool.Close()
 	})
 	return &env{

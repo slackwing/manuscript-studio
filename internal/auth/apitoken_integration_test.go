@@ -41,7 +41,9 @@ func apiTokenTestStore(t *testing.T) (*APITokenStore, *pgxpool.Pool, string) {
 		t.Fatalf("create user: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM "user" WHERE username = $1`, user) // cascades to api_token
+		if _, err := pool.Exec(context.Background(), `DELETE FROM "user" WHERE username = $1`, user); err != nil { // cascades to api_token
+			t.Errorf("cleanup user: %v", err)
+		}
 		pool.Close()
 	})
 	return NewAPITokenStore(pool), pool, user
