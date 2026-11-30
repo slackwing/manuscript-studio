@@ -14,7 +14,7 @@
  * Loaded in parallel with the manuscript; endpoint failure is non-fatal.
  */
 
-// Desktop↔mobile breakpoint — must match book.css:3056
+// Desktop↔mobile breakpoint — must match book.css's
 // `@media (max-width: 1239px)`. DERIVED, not arbitrary (CLAUDE.md N13):
 // 2×(band 300 + gap 32) + page 576 = 1240 is the narrowest viewport where
 // the page and both gutter bands fit side by side.
