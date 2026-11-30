@@ -683,7 +683,10 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	// v3: scoring is the POINTER surface (award-points) — ownership does
-	// not bypass. Scratchpad/free notes fall back to pointer-anywhere.
+	// not bypass. Points go to the note's owner; nobody sees anyone else's.
+	// A note in a manuscript: award-points on that manuscript. A free or
+	// pad note is private: only its owner scores it, as a pointer anywhere
+	// (Andrew, 2026-11-30 — any pointer could score anyone's by id).
 	note, err := h.DB.GetNoteByID(ctx, noteID)
 	if err != nil {
 		serverError(w, r, "Failed to load note", err)
@@ -706,6 +709,10 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	} else {
+		if note.UserID != session.Username {
+			httperr.Write(w, http.StatusNotFound, "Note not found") // someone else's private note: not even its existence
+			return
+		}
 		isPointer, perr := h.DB.HasRoleAnywhere(ctx, session.Username, "pointer")
 		if perr != nil || !isPointer {
 			httperr.Write(w, http.StatusForbidden, "Forbidden")
