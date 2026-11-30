@@ -79,7 +79,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('unpicking (none) means all books again', (await frame.locator('.board-page [data-note-grid] .note-tile').count()) === 2);
 
   // ---- sort (060): recent = last-touched first; manuscript = sentence order first ----
-  const sids = psql(`SELECT s.sentence_id FROM sentence s JOIN migration mg ON mg.migration_id=s.migration_id WHERE mg.manuscript_id=${TEST_MANUSCRIPT_ID} AND mg.migration_id=(SELECT max(migration_id) FROM migration WHERE manuscript_id=${TEST_MANUSCRIPT_ID}) AND s.ordinal IN (2,5) ORDER BY s.ordinal`).split('\n');
+  const sids = psql(`SELECT s.sentence_id FROM sentence s JOIN migration mg ON mg.migration_id=s.migration_id WHERE mg.manuscript_id=${TEST_MANUSCRIPT_ID} AND mg.migration_id=(SELECT max(migration_id) FROM migration WHERE manuscript_id=${TEST_MANUSCRIPT_ID} AND status='done') AND s.ordinal IN (2,5) ORDER BY s.ordinal`).split('\n');
   const placed = await frame.evaluate(async ({ s2, s5 }) => {
     const H = { 'Content-Type': 'application/json', 'X-CSRF-Token': sessionStorage.getItem('csrf_token') || localStorage.getItem('csrf_token') };
     const mk = async (body, sid) => (await (await fetch('api/notes', { method: 'POST', headers: H, body: JSON.stringify({ color: 'blue', body, sentence_id: sid }) })).json()).note_id;

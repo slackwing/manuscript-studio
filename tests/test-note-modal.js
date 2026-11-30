@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await loginAsTestUser(page);
   await page.goto(HOME_URL);
   await page.waitForSelector('#home-root .home-section', { timeout: 20000 });
-  const mig = psql(`SELECT max(migration_id) FROM migration WHERE manuscript_id=${TEST_MANUSCRIPT_ID}`);
+  const mig = psql(`SELECT max(migration_id) FROM migration WHERE manuscript_id=${TEST_MANUSCRIPT_ID} AND status='done'`);
   const sidAt = (ord) => psql(`SELECT sentence_id FROM sentence WHERE migration_id=${mig} AND ordinal=${ord}`);
   const s2 = sidAt(2), s5 = sidAt(5), s7 = sidAt(7), s9 = sidAt(9);
   const seeded = await page.evaluate(async ({ s2, s5 }) => {
