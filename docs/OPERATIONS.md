@@ -43,6 +43,32 @@ snapshot's changeset level (its `databasechangelog`), triggers off, then
 reset the sequences. It holds sessions and the owner's text: it stays on
 the VM.
 
+**Dropping or renaming a column takes two deploys.** Liquibase applies
+while the OLD server is still running (it keeps serving until the new one
+is healthy), so a changeset must never remove something the old code
+reads. Deploy 1: the code stops reading and writing it (a NOT NULL column
+gets its constraint dropped first). Deploy 2: the changeset drops it.
+065 → 066, 068 and 069 → 070 (2026-11-30) are the pattern.
+
+## Releases
+
+The release notes live at `/release-notes` (`web/release-notes.html`, a
+public page). Each release is a chapter; everything before 1.0 is the
+0.x era. Every number on the page is computed by
+`scripts/release-stats.js` into `web/release-notes/stats.json`:
+
+    node scripts/release-stats.js --era 0.x --to fe017ea \
+         --release <version> --from <previous release's last commit> \
+         --release-to HEAD --db "<a command that runs psql -At on prod>" \
+         [--reviews <dir of the release's review notes>]
+
+Git gives the code numbers (own code only: vendor, fixtures and testdata
+are left out); `--db` gives how the studio was used — a read-only pass,
+counts and sums only, never a title, a name or a sentence (the page is
+public). Leave `--db` / `--reviews` out to keep the last values. Run it as
+the release's last commit. For a new release, add its chapter section
+(and a Contents line) to the page and point the hero at it.
+
 ## Inspecting prod (read only)
 
 - **Logs**: `docker logs --since 10m manuscript-studio-server` on the VM —
