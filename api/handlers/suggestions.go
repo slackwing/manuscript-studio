@@ -20,6 +20,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
+	"github.com/slackwing/manuscript-studio/internal/repos"
 	"github.com/slackwing/manuscript-studio/internal/segman"
 	"github.com/slackwing/manuscript-studio/internal/sentence"
 )
@@ -548,7 +549,7 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 		http.Error(w, "Manuscript not found", http.StatusNotFound)
 		return
 	}
-	gitRepo, err := gitRepoForManuscript(h.Config, manuscript)
+	gitRepo, err := repos.For(h.Config, manuscript)
 	if err != nil {
 		http.Error(w, "Manuscript not configured on this server", http.StatusNotImplemented)
 		return
@@ -679,7 +680,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		http.Error(w, "Manuscript not found", http.StatusNotFound)
 		return
 	}
-	gitRepo, err := gitRepoForManuscript(h.Config, manuscript)
+	gitRepo, err := repos.For(h.Config, manuscript)
 	if err != nil {
 		http.Error(w, "Manuscript not configured on this server", http.StatusNotImplemented)
 		return
@@ -851,7 +852,7 @@ func (h *SuggestionHandlers) commitLocalSuggestions(
 	latest *models.Migration, files map[string][]byte,
 	applied, skipped int, results []sentence.SuggestionApplyResult, username string,
 ) {
-	unlock := lockMigrationPath(gitRepo.Path)
+	unlock := repos.Lock(gitRepo.Path)
 	head, err := gitRepo.GetLatestCommitHash(ctx)
 	if err != nil {
 		unlock()

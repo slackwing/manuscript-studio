@@ -1,9 +1,10 @@
-package handlers
+package repos
 
-// Phase 0 of MANUSCRIPT_LIFECYCLE_PLAN: manuscript rows are the registry;
-// this file resolves a row (+ config's git_repos credential registry) into
-// the migrations.GitRepository all git operations run through, and owns the
-// startup reconciliation that migrates legacy state into the new shape.
+// Package repos owns a manuscript's git checkout: resolving its row (+
+// config's git_repos credential registry) into the migrations.GitRepository
+// every git operation runs through, the per-checkout lock those operations
+// take, and the startup reconciliation that moves legacy state into the
+// current shape (MANUSCRIPT_LIFECYCLE_PLAN Phase 0).
 
 import (
 	"context"
@@ -11,8 +12,10 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/slackwing/manuscript-studio/internal/config"
+	"github.com/slackwing/manuscript-studio/internal/database"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/models"
 )
@@ -20,14 +23,30 @@ import (
 // Commits made by the server itself (seeds, local commits) carry this
 // author; user-attributed commits pass the username instead.
 const (
-	serverGitAuthor = "manuscript-studio"
-	serverGitEmail  = "manuscript-studio@localhost"
+	ServerAuthor = "manuscript-studio"
+	ServerEmail  = "manuscript-studio@localhost"
 )
 
-// gitRepoForManuscript resolves the row into a ready-to-use GitRepository.
+// locks serializes every git operation per checkout path — migrations,
+// pushes, seeds, warm clones. Concurrent runs (a webhook push and a manual
+// sync for different commits, or two manuscripts sharing one clone) would
+// otherwise race on the checkout (index.lock) and both carry notes forward
+// from the same parent migration. A manuscript always resolves to exactly
+// one path.
+var locks sync.Map // checkout path → *sync.Mutex
+
+// Lock takes the checkout's lock; call the returned func to release it.
+func Lock(path string) (unlock func()) {
+	v, _ := locks.LoadOrStore(path, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// For resolves the row into a ready-to-use GitRepository.
 // github mode requires a git_repos registry entry (credentials live only in
 // config); local mode needs nothing but the repos dir.
-func gitRepoForManuscript(cfg *config.Config, m *models.Manuscript) (*migrations.GitRepository, error) {
+func For(cfg *config.Config, m *models.Manuscript) (*migrations.GitRepository, error) {
 	switch m.Storage {
 	case models.StorageLocal:
 		return &migrations.GitRepository{
@@ -51,10 +70,10 @@ func gitRepoForManuscript(cfg *config.Config, m *models.Manuscript) (*migrations
 	}
 }
 
-// MigrateReposLayout moves flat legacy checkouts (ReposDir/<name>) into
+// MigrateLayout moves flat legacy checkouts (ReposDir/<name>) into
 // ReposDir/git/remote/<name>. Idempotent; errors are logged, never fatal —
 // a missed move just means the next sync re-clones.
-func MigrateReposLayout(cfg *config.Config) {
+func MigrateLayout(cfg *config.Config) {
 	root := cfg.ReposDir()
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -101,11 +120,12 @@ func MigrateReposLayout(cfg *config.Config) {
 	}
 }
 
-// ReconcileRegistry upserts every legacy config manuscripts: entry into the
-// manuscript table (name/storage/git_repo_name/git_branch). Runs once at
-// startup, after MigrateReposLayout. Errors are logged, never fatal.
-func (h *AdminHandlers) ReconcileRegistry(ctx context.Context) {
-	for _, m := range h.Config.Manuscripts {
+// Reconcile upserts every legacy config manuscripts: entry into the
+// manuscript table (name/storage/git_repo_name/git_branch), warms missing
+// checkouts, and expands legacy grants. Runs once at startup, after
+// MigrateLayout. Errors are logged, never fatal.
+func Reconcile(ctx context.Context, db *database.DB, cfg *config.Config) {
+	for _, m := range cfg.Manuscripts {
 		cloneURL := m.Repository.CloneURL()
 		if cloneURL == "" {
 			log.Printf("reconcile: manuscript %q has neither slug nor url; skipping", m.Name)
@@ -115,7 +135,7 @@ func (h *AdminHandlers) ReconcileRegistry(ctx context.Context) {
 		if branch == "" {
 			branch = "main"
 		}
-		row, err := h.DB.ReconcileManuscriptFromConfig(ctx, m.Name, cloneURL, m.Repository.Path, m.Name, branch)
+		row, err := db.ReconcileManuscriptFromConfig(ctx, m.Name, cloneURL, m.Repository.Path, m.Name, branch)
 		if err != nil {
 			log.Printf("reconcile: %v", err)
 			continue
@@ -131,8 +151,8 @@ func (h *AdminHandlers) ReconcileRegistry(ctx context.Context) {
 	// from their config-listed origins and would otherwise only materialize
 	// at the first migration — leaving readyz "degraded" forever on a fresh
 	// install. Failures are logged; the next sync retries.
-	for i := range h.Config.GitRepos {
-		g := &h.Config.GitRepos[i]
+	for i := range cfg.GitRepos {
+		g := &cfg.GitRepos[i]
 		url := g.CloneURL()
 		if url == "" {
 			continue
@@ -140,12 +160,12 @@ func (h *AdminHandlers) ReconcileRegistry(ctx context.Context) {
 		// Branch comes from a bound manuscript row (clone -b fails on a
 		// nonexistent branch); a repo with no manuscripts yet can wait for
 		// its first sync.
-		rows, err := h.DB.GetManuscriptsByGitRepoName(ctx, g.Name)
+		rows, err := db.GetManuscriptsByGitRepoName(ctx, g.Name)
 		if err != nil || len(rows) == 0 {
 			continue
 		}
 		repo := &migrations.GitRepository{
-			Path:      h.Config.GitRemoteDir(g.Name),
+			Path:      cfg.GitRemoteDir(g.Name),
 			Branch:    rows[0].Branch(),
 			RemoteURL: url,
 			AuthToken: g.AuthToken,
@@ -153,7 +173,7 @@ func (h *AdminHandlers) ReconcileRegistry(ctx context.Context) {
 		if _, err := os.Stat(repo.Path); err == nil {
 			continue
 		}
-		unlock := lockMigrationPath(repo.Path)
+		unlock := Lock(repo.Path)
 		cloneErr := repo.Clone(ctx)
 		unlock()
 		if cloneErr != nil {
@@ -165,13 +185,7 @@ func (h *AdminHandlers) ReconcileRegistry(ctx context.Context) {
 	// power-set expansion as changeset 038). Idempotent; covers grants that
 	// landed AFTER 038 ran — e.g. admin-upsert during an install whose
 	// manuscript rows only appear at this startup's reconcile.
-	if _, err := h.DB.Pool.Exec(ctx, `
-		INSERT INTO role (username, manuscript_id, role)
-		SELECT ma.username, m.manuscript_id, r.role
-		FROM manuscript_access ma
-		JOIN manuscript m ON m.name = ma.manuscript_name
-		CROSS JOIN (VALUES ('admin'), ('author'), ('editor'), ('pointer')) AS r(role)
-		ON CONFLICT DO NOTHING`); err != nil {
+	if err := db.ExpandLegacyGrants(ctx); err != nil {
 		log.Printf("reconcile: expand legacy grants: %v", err)
 	}
 }

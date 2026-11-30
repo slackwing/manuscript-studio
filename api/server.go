@@ -21,6 +21,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/logctx"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/ratelimit"
+	"github.com/slackwing/manuscript-studio/internal/repos"
 	"github.com/slackwing/manuscript-studio/internal/webassets"
 )
 
@@ -169,8 +170,8 @@ func (s *Server) Router() http.Handler {
 // repos-dir layout migration (flat → git/remote|local) and the upsert of
 // legacy config manuscripts into the manuscript table — both idempotent.
 func (s *Server) ResegmentOnSegmenterChange(ctx context.Context) {
-	handlers.MigrateReposLayout(s.config)
-	s.adminHandlers.ReconcileRegistry(ctx)
+	repos.MigrateLayout(s.config)
+	repos.Reconcile(ctx, s.dbWrapper, s.config)
 	s.adminHandlers.ResegmentOnSegmenterChange(ctx)
 }
 

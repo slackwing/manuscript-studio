@@ -12,7 +12,6 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/slackwing/manuscript-studio/internal/auth"
@@ -21,6 +20,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/models"
 	"github.com/slackwing/manuscript-studio/internal/perm"
+	"github.com/slackwing/manuscript-studio/internal/repos"
 )
 
 // migrationTimeout caps a single migration goroutine before it's aborted
@@ -389,7 +389,7 @@ func (h *AdminHandlers) startMigration(ctx context.Context, w http.ResponseWrite
 func (h *AdminHandlers) enqueueMigration(ctx context.Context, m *models.Manuscript, commitHash string) (int, error) {
 	// Resolve now so a broken registry reference fails the request, not the
 	// goroutine.
-	if _, err := gitRepoForManuscript(h.Config, m); err != nil {
+	if _, err := repos.For(h.Config, m); err != nil {
 		return 0, err
 	}
 
@@ -441,21 +441,6 @@ func (h *AdminHandlers) ResegmentOnSegmenterChange(ctx context.Context) {
 	}
 }
 
-// migrationLocks serializes migration goroutines per git checkout path.
-// Concurrent runs (webhook push + manual sync for different commits, or two
-// manuscripts sharing one clone) would otherwise race on the checkout
-// (index.lock) and both carry notes forward from the same parent migration.
-// A manuscript always resolves to exactly one path, so this subsumes the
-// old per-manuscript-ID lock.
-var migrationLocks sync.Map // checkout path → *sync.Mutex
-
-func lockMigrationPath(path string) (unlock func()) {
-	v, _ := migrationLocks.LoadOrStore(path, &sync.Mutex{})
-	mu := v.(*sync.Mutex)
-	mu.Lock()
-	return mu.Unlock
-}
-
 // runMigration is the goroutine body. Must always leave the pending row at
 // 'done' or 'error', whatever happens.
 func (h *AdminHandlers) runMigration(migrationID int, m *models.Manuscript, commitHash string) {
@@ -466,7 +451,7 @@ func (h *AdminHandlers) runMigration(migrationID int, m *models.Manuscript, comm
 		slog.String("requested_commit", commitHash),
 	)
 
-	gitRepo, err := gitRepoForManuscript(h.Config, m)
+	gitRepo, err := repos.For(h.Config, m)
 	if err != nil {
 		// enqueueMigration pre-resolved, so this is config drift mid-flight.
 		mlog.Warn("git repo resolution failed", slog.Any("err", err))
@@ -478,7 +463,7 @@ func (h *AdminHandlers) runMigration(migrationID int, m *models.Manuscript, comm
 
 	// Acquire before starting the timeout clock so a queued migration gets
 	// its full budget once it actually starts.
-	unlock := lockMigrationPath(gitRepo.Path)
+	unlock := repos.Lock(gitRepo.Path)
 	defer unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), migrationTimeout)

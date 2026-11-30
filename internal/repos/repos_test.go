@@ -1,4 +1,4 @@
-package handlers
+package repos
 
 // Layout-migration and resolver tests (Phase 0, MANUSCRIPT_LIFECYCLE_PLAN).
 
@@ -22,7 +22,7 @@ func gitInitDir(t *testing.T, path string) {
 	}
 }
 
-func TestMigrateReposLayout(t *testing.T) {
+func TestMigrateLayout(t *testing.T) {
 	root := t.TempDir()
 	cfg := &config.Config{
 		Paths: config.PathsConfig{ReposDir: root},
@@ -37,7 +37,7 @@ func TestMigrateReposLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	MigrateReposLayout(cfg)
+	MigrateLayout(cfg)
 
 	if _, err := os.Stat(cfg.GitRemoteDir("old-checkout")); err != nil {
 		t.Fatalf("old-checkout not moved to git/remote: %v", err)
@@ -53,19 +53,19 @@ func TestMigrateReposLayout(t *testing.T) {
 	}
 
 	// Idempotent: a second run changes nothing and doesn't error.
-	MigrateReposLayout(cfg)
+	MigrateLayout(cfg)
 	if _, err := os.Stat(cfg.GitRemoteDir("old-checkout")); err != nil {
 		t.Fatalf("second run broke the moved checkout: %v", err)
 	}
 }
 
-func TestGitRepoForManuscript(t *testing.T) {
+func TestFor(t *testing.T) {
 	cfg := &config.Config{
 		Paths:    config.PathsConfig{ReposDir: "/data/repos"},
 		GitRepos: []config.GitRepoConfig{{Name: "wf-repo", Slug: "me/wf", AuthToken: "tok"}},
 	}
 
-	gh, err := gitRepoForManuscript(cfg, &models.Manuscript{
+	gh, err := For(cfg, &models.Manuscript{
 		Name: "wf", Storage: models.StorageGitHub, GitRepoName: "wf-repo",
 		GitBranch: "main", FilePath: "book.manuscript",
 	})
@@ -77,7 +77,7 @@ func TestGitRepoForManuscript(t *testing.T) {
 		t.Fatalf("github repo = %+v", gh)
 	}
 
-	loc, err := gitRepoForManuscript(cfg, &models.Manuscript{
+	loc, err := For(cfg, &models.Manuscript{
 		Name: "my-book", Storage: models.StorageLocal, FilePath: "book.manuscript",
 	})
 	if err != nil {
@@ -87,7 +87,7 @@ func TestGitRepoForManuscript(t *testing.T) {
 		t.Fatalf("local repo = %+v", loc)
 	}
 
-	if _, err := gitRepoForManuscript(cfg, &models.Manuscript{
+	if _, err := For(cfg, &models.Manuscript{
 		Name: "orphan", Storage: models.StorageGitHub, GitRepoName: "missing",
 	}); err == nil {
 		t.Fatal("missing registry entry must error")

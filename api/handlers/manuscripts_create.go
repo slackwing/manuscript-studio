@@ -18,6 +18,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
 	"github.com/slackwing/manuscript-studio/internal/models"
+	"github.com/slackwing/manuscript-studio/internal/repos"
 )
 
 type ManuscriptCreateHandlers struct {
@@ -123,7 +124,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 				return fmt.Errorf("grant %s: %w", role, err)
 			}
 		}
-		gitRepo, err := gitRepoForManuscript(h.Config, row)
+		gitRepo, err := repos.For(h.Config, row)
 		if err != nil {
 			return fmt.Errorf("resolve repo: %w", err)
 		}
@@ -133,7 +134,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		if err := gitRepo.InitLocal(ctx); err != nil {
 			return fmt.Errorf("init repo: %w", err)
 		}
-		if seedSHA, err = gitRepo.CommitSeedFile(ctx, seedContent(body.DisplayName), "Initial manuscript", serverGitAuthor, serverGitEmail); err != nil {
+		if seedSHA, err = gitRepo.CommitSeedFile(ctx, seedContent(body.DisplayName), "Initial manuscript", repos.ServerAuthor, repos.ServerEmail); err != nil {
 			return fmt.Errorf("seed: %w", err)
 		}
 		return nil

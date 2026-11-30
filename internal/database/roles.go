@@ -188,3 +188,18 @@ func (db *DB) GetManuscriptRolesForUser(ctx context.Context, username string) ([
 	}
 	return out, rows.Err()
 }
+
+// ExpandLegacyGrants turns every legacy manuscript_access grant into role
+// rows — the same power-set expansion as changeset 038. Idempotent; covers
+// grants that landed after 038 ran (an admin-upsert during an install whose
+// manuscript rows only appear at the startup reconcile).
+func (db *DB) ExpandLegacyGrants(ctx context.Context) error {
+	_, err := db.Pool.Exec(ctx, `
+		INSERT INTO role (username, manuscript_id, role)
+		SELECT ma.username, m.manuscript_id, r.role
+		FROM manuscript_access ma
+		JOIN manuscript m ON m.name = ma.manuscript_name
+		CROSS JOIN (VALUES ('admin'), ('author'), ('editor'), ('pointer')) AS r(role)
+		ON CONFLICT DO NOTHING`)
+	return err
+}
