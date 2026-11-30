@@ -9,105 +9,13 @@
  *   unlinked             →  [🔗]          (click opens the manuscript picker)
  *
  * The picker and the manuscript list cache are also owned here — one picker,
- * one fetch, identical UX everywhere. Styles are self-injected so any page
- * that loads this script gets the identical chip.
+ * one fetch, identical UX everywhere. Its styles: css/manuscript-chip.css,
+ * linked on every page that loads this script.
  */
 (function () {
   'use strict';
 
   const LINK_SVG = window.WriteSysIcons.link(11); // house icon, js/icons.js
-
-  function injectStyles() {
-    if (document.getElementById('ms-chip-style')) return;
-    const st = document.createElement('style');
-    st.id = 'ms-chip-style';
-    st.textContent = `
-      .ms-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        max-width: 220px;
-        height: auto;
-        margin: 0;
-        box-sizing: border-box;
-        /* UNIFIED with tag chips: same outer geometry (a tag chip is 4px/10px
-           padding, 16px pill, 11px type, no border) — here the 2px gilt edge
-           lives INSIDE that outline, so both chips are exactly the same size
-           (2+2=4, 8+2=10). */
-        padding: 2px 8px;
-        /* 2px, not 1 — at 1px the gilt edge was too thin to read as gold
-           against the leather and just looked like fuzz. */
-        border: 2px solid #c9a227;
-        border-radius: 16px;
-        /* Flat vertical leather — a diagonal gradient + inset sheen smeared
-           around the pill's rounded ends and read as blotches. */
-        background: linear-gradient(#66492b, #573d21);
-        background-clip: padding-box;
-        color: #f3e6c4;
-        font: 11px "Helvetica", sans-serif;
-        white-space: nowrap;
-        box-shadow: none;
-        text-shadow: none;
-        cursor: default;
-      }
-      .ms-chip svg { flex: none; }
-      .ms-chip-name { overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; line-height: 1.5; }
-      .ms-chip-x {
-        border: none;
-        background: none;
-        padding: 0 0 0 2px;
-        font: inherit;
-        font-size: 11px;
-        line-height: 1;
-        color: #e8d9b0;
-        cursor: pointer;
-        text-shadow: inherit;
-      }
-      .ms-chip-x:hover { color: #fff; }
-      /* Unlinked: same dashed-outline language as the note's other buttons
-         (priority chips / trash / checkmark) — normal ink, no gilt until
-         it's actually linked. Keeps the pill shape; +1px padding offsets
-         the thinner border so the outer size doesn't shift. */
-      .ms-chip.unlinked {
-        background: transparent;
-        border: 1px dashed #ccc;
-        padding: 3px 9px;
-        color: #999;
-        box-shadow: none;
-        text-shadow: none;
-        cursor: pointer;
-      }
-      .ms-chip.unlinked:hover {
-        background: #f5f5f5;
-        border-color: #999;
-        color: #666;
-      }
-      /* Bottom-row circle variant: same 26px round language as blocked/
-         star/check/trash; linked keeps the leather + gilt. */
-      .ms-circle {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 26px;
-        height: 26px;
-        box-sizing: border-box;
-        border-radius: 50%;
-        border: 1px dashed #ccc;
-        background: transparent;
-        color: #999;
-        flex: none;
-        transition: all 0.2s;
-      }
-      .ms-circle:hover { background: #f5f5f5; border-color: #999; color: #666; }
-      .ms-circle.linked {
-        border: 2px solid #c9a227;
-        background: linear-gradient(#66492b, #573d21);
-        color: #f3e6c4;
-      }
-      .ms-circle.linked:hover { filter: brightness(1.15); }
-    `;
-    document.head.appendChild(st);
-  }
 
   // Cached manuscript list (id + display name), shared by every picker.
   let manuscriptsPromise = null;
@@ -186,7 +94,6 @@
    *                            card-compact CSS); NEVER used for skin.
    */
   function build(opts) {
-    injectStyles();
     const linked = !!opts.linkedId;
     if (!linked && !opts.onPick) return null;
 
