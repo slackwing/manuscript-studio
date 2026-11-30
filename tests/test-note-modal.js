@@ -5,7 +5,7 @@
 // clicking goes to that sentence; a pad card opens the pad. Escape closes.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, cleanupTestNotes } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, cleanupTestNotes, activeBoardFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -216,8 +216,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- a board's cards open the modal too ----
   const b = await page.evaluate(async () => window.WriteSysHttp.post('api/boards', { name: 'Modal board' }));
   await page.evaluate((id) => window.WriteSysTabs.openBoard(id, 'Modal board'), b.board_id);
-  await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
-  const frame = page.frames().find((f) => f.url().includes('view=board'));
+  const frame = await activeBoardFrame(page);
   await frame.waitForSelector(`.board-page .note-tile[data-note-id="${seeded.noteId}"]`, { timeout: 20000 });
   await frame.evaluate((id) => document.querySelector(`.board-page .note-tile[data-note-id="${id}"] .note-tile-ctx`).click(), seeded.noteId);
   await frame.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });

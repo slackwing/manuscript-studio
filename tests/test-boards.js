@@ -4,7 +4,7 @@
 // above the notes it matches; rename renames the tab; Delete closes it.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, cleanupTestNotes } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, cleanupTestNotes, activeBoardFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,7 +44,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const boardId = psql(`SELECT max(board_id) FROM board WHERE user_id='${TEST_USERNAME}' AND deleted_at IS NULL`);
   check('+ creates a board titled "Untitled M/D" (like a pad) and opens it as a tab', !!boardId && /Untitled \d+\/\d+/.test(await page.locator('#ms-tabs .ms-tab-board').textContent()), boardId);
 
-  const frame = page.frames().find((f) => f.url().includes('view=board'));
+  const frame = await activeBoardFrame(page);
   await frame.waitForSelector('.board-page #board-rules .rules-builder .dim-type', { timeout: 20000 });
   await frame.waitForSelector('.board-page [data-note-grid] .note-tile', { timeout: 20000 });
   const first = await frame.evaluate(() => ({
@@ -152,8 +152,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---- Delete from the board page closes the tab ----
   await page.evaluate((id) => window.WriteSysTabs.openBoard(id, 'Hone list'), parseInt(boardId, 10));
-  await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
-  const f2 = page.frames().find((f) => f.url().includes('view=board'));
+  const f2 = await activeBoardFrame(page);
   await f2.waitForSelector('.board-delete', { timeout: 15000 });
   await f2.click('.board-delete');
   await page.waitForFunction(() => !document.querySelector('#ms-tabs .ms-tab-board'), null, { timeout: 10000 }).catch(() => {});

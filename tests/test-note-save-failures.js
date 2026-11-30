@@ -4,7 +4,7 @@
 // apiHandlers), the grey creator (buildUncreatedNote), the book margin
 // (notes.js), the All-notes filter, and a popover opened over the note modal.
 const { chromium } = require('playwright');
-const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, cleanupTestNotes, seedNote } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, cleanupTestNotes, seedNote, activeBoardFrame } = require('./test-utils');
 const { execSync } = require('child_process');
 // Bare values (-At), not psql's table.
 const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
@@ -98,8 +98,7 @@ const bodyOf = (id) => psql(`SELECT coalesce(body, '') FROM note WHERE note_id =
     // ---- a popover opened from the note modal on a board sits above it ----
     const board = await page.evaluate(async () => window.WriteSysHttp.post('api/boards', { name: 'Popover board' }));
     await page.evaluate((id) => window.WriteSysTabs.openBoard(id, 'Popover board'), board.board_id);
-    await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout: 15000 });
-    const frame = page.frames().find((f) => f.url().includes('view=board'));
+    const frame = await activeBoardFrame(page);
     await frame.waitForSelector(`.board-page .note-tile[data-note-id="${a}"]`, { timeout: 20000 });
     await frame.evaluate((id) => document.querySelector(`.board-page .note-tile[data-note-id="${id}"] .note-tile-ctx`).click(), a);
     await frame.waitForSelector('.nm-overlay .nm-note .dim-type', { timeout: 10000 });

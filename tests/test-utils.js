@@ -393,10 +393,19 @@ async function selectPadText(page, text, timeout = 10000) {
 const DEV_CONFIG_DIR = process.env.MANUSCRIPT_STUDIO_DEV_CONFIG_DIR
   || path.join(os.homedir(), '.config', 'manuscript-studio-dev');
 
+// The active board tab's frame. Taken from its iframe element, not by URL:
+// right after the element appears the frame may not have navigated yet, so
+// a page.frames() lookup by URL can come back empty (a flake, 2026-11-30).
+async function activeBoardFrame(page, timeout = 15000) {
+  const el = await page.waitForSelector('#ms-tab-panels iframe[src*="view=board"].active', { timeout });
+  return el.contentFrame();
+}
+
 module.exports = {
   DEV_CONFIG_DIR,
   waitForPadSelection,
   selectPadText,
+  activeBoardFrame,
   suggestEditor,
   ensureWorkerUniquified,
   get TEST_MANUSCRIPT_ID() { return TEST_MANUSCRIPT_ID; },
