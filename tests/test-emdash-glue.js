@@ -34,7 +34,7 @@ const check = (name, ok, detail = '') => {
   const SENTENCES = [
     ['eg-0', '\n\tIt was late. '],
     ['eg-1', 'He said. '],
-    ['eg-2', 'He sounded composed all of a sudden. '],
+    ['eg-2', 'He sounded calm all of a sudden. '],
     ['eg-3', 'Then he left. '],
     ['eg-4', 'Nobody followed. '],
     // A COMMITTED glue too (rows already ending / opening on a dash).

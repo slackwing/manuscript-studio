@@ -20,16 +20,16 @@ const kinds = (frags) => frags.map(f => f.kind + (f.cmd ? ':' + f.cmd.kind : '')
 // 1a. MARKER-LESS leading anchor + prose stays INLINE (2026-08-23 inline
 //     region starts): one prose fragment carrying the command in-flow.
 {
-  const frags = pipeline('&anchor{The salvia night.} We probably recounted tales.');
+  const frags = pipeline('&anchor{The cobalt night.} We probably recounted tales.');
   check('marker-less leading anchor: single inline prose fragment',
     JSON.stringify(kinds(frags)) === JSON.stringify(['prose']),
     JSON.stringify(kinds(frags)));
   check('inline prose keeps the command token in the flow',
-    /&anchor\{The salvia night\.\} We probably recounted/.test(frags[0].text), frags[0].text);
+    /&anchor\{The cobalt night\.\} We probably recounted/.test(frags[0].text), frags[0].text);
 }
 // 1b. MARKER-LED leading anchor still promotes to the block form.
 {
-  const frags = pipeline('\n\t&anchor{The salvia night.} We probably recounted tales.');
+  const frags = pipeline('\n\t&anchor{The cobalt night.} We probably recounted tales.');
   check('marker-led leading anchor: [command:anchor, prose]',
     JSON.stringify(kinds(frags)) === JSON.stringify(['command:anchor', 'prose']),
     JSON.stringify(kinds(frags)));

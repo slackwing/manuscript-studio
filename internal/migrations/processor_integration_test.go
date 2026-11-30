@@ -727,16 +727,16 @@ func TestMigration_SettleRetiresAcceptedNoOpKeepsPendingOne(t *testing.T) {
 // forward — where it used to survive forever, because the single-sentence
 // no-op check never saw it as applied. Every later push then minted ANOTHER
 // copy of the command (this actually happened: the thrice-duplicated
-// "salvia night" anchor). The neighbor-window match must consummate it once
+// "cobalt night" anchor). The neighbor-window match must consummate it once
 // its group is fully reviewed.
 func TestMigration_AppliedMultiSentenceSuggestionRetired(t *testing.T) {
 	f := newFixture(t)
 
-	src1 := "We probably recounted tales of that night."
+	src1 := "We probably retold stories of that evening."
 	mID1 := runProcessor(t, f.ctx, f.processor, f.db, f.manuscriptID, "v1", src1)
-	proseID1 := findSentenceIDByPrefix(t, f.ctx, f.pool, mID1, "We probably recounted")
+	proseID1 := findSentenceIDByPrefix(t, f.ctx, f.pool, mID1, "We probably retold")
 
-	sugg := "&anchor{The night.}\nWe probably recounted tales of that night."
+	sugg := "&anchor{The night.}\nWe probably retold stories of that evening."
 	if _, err := f.db.UpsertSuggestion(f.ctx, proseID1, f.username, sugg); err != nil {
 		t.Fatalf("upsert multi-sentence suggestion: %v", err)
 	}
@@ -748,7 +748,7 @@ func TestMigration_AppliedMultiSentenceSuggestionRetired(t *testing.T) {
 
 	// v2 = the suggestion applied: the anchor is now its own committed
 	// sentence right before the (unchanged) prose sentence.
-	src2 := "&anchor{The night.}\nWe probably recounted tales of that night."
+	src2 := "&anchor{The night.}\nWe probably retold stories of that evening."
 	mID2 := runProcessor(t, f.ctx, f.processor, f.db, f.manuscriptID, "v2", src2)
 
 	rows, err := f.db.GetSuggestionsForMigration(f.ctx, mID2, f.username)

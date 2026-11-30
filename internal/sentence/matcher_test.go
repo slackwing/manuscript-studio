@@ -34,7 +34,7 @@ func TestComputeSimilarity(t *testing.T) {
 		{
 			name:   "Command slug + label edit stays similar",
 			text1:  "&sketch#abc123{The keg party}",
-			text2:  "&sketch#abc123{The salvia night}",
+			text2:  "&sketch#abc123{The cobalt night}",
 			minSim: 0.40,
 			maxSim: 0.90,
 		},

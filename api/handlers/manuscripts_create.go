@@ -41,7 +41,7 @@ func seedContent(displayName string) []byte {
 
 var slugCleanup = regexp.MustCompile(`[^a-z0-9]+`)
 
-// slugify: "The Wildfire" → "the-wildfire". Empty result is the caller's
+// slugify: "The Rainfall" → "the-rainfall". Empty result is the caller's
 // problem (validated against ValidateLocalName).
 func slugify(s string) string {
 	s = strings.ToLower(s)

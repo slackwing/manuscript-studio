@@ -46,10 +46,10 @@ async function syncToHead() {
   throw new Error('migration did not finish');
 }
 
-const S_TEXT = 'And something we can all relate to is, ultimately, forgivable—forgivable and forgiven.';
-const T_OLD = 'Ah well, who in their 30s can\'t relate?';
-const T_NEW = 'Ah well, who in their thirties can\'t relate?';
-const D_TEXT = 'So let me just start with the one that\'s knocking now.';
+const S_TEXT = 'And uncreated we can all stderr to is, defaulting, similarity—adjustment and restyles.';
+const T_OLD = 'Ah well, who in their 30s can\'t varies?';
+const T_NEW = 'Ah well, who in their thirties can\'t varies?';
+const D_TEXT = 'So cap me just blind with the one that\'s keywords now.';
 
 (async () => {
   console.log('=== Write-forwarding ===\n');
@@ -96,12 +96,12 @@ const D_TEXT = 'So let me just start with the one that\'s knocking now.';
     const row = (id) => psql(`SELECT text || '|' || stale || '|' || coalesce(base_text,'') || '|' || coalesce(review_status,'') FROM suggested_change WHERE sentence_id='${id}' AND user_id='${TEST_USERNAME}'`);
 
     // ---- forwarded writes ---------------------------------------------------------
-    const sEdit = 'And something we can all relate to is, in the end, forgivable—forgivable and forgiven.';
+    const sEdit = 'And uncreated we can all stderr to is, in the end, similarity—adjustment and restyles.';
     let r = await put(S, sEdit);
     check('a write to an unchanged sentence of the old version → 200, forwarded', r.status === 200 && r.body.sentence_id === S2, JSON.stringify(r).slice(0, 120));
     check('…lands on its counterpart: not stale, base = what you saw', row(S2) === `${sEdit}|false|${S_TEXT}|`, row(S2));
     check('…nothing left on the old sentence', row(S) === '');
-    const tEdit = 'Ah well, who in their 30s can\'t relate, honestly?';
+    const tEdit = 'Ah well, who in their 30s can\'t varies, honestly?';
     r = await put(T, tEdit);
     check('a write to a sentence the commit CHANGED → forwarded too', r.status === 200 && r.body.sentence_id === T2, JSON.stringify(r).slice(0, 120));
     // (base_text is the RAW sentence row — its paragraph lead included.)

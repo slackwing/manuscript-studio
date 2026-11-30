@@ -148,7 +148,7 @@ func TestReconstructEmDashGlue(t *testing.T) {
 	// The owner's flow: the period dropped from the sentence before, the
 	// next suggested as "—…—" → push → migration.
 	ids := []string{"a", "b", "c"}
-	committed := map[string]string{"a": "He said.", "b": "He sounded composed all of a sudden.", "c": "Then he left."}
+	committed := map[string]string{"a": "He said.", "b": "He sounded calm all of a sudden.", "c": "Then he left."}
 	sugs := map[string]string{"a": "He said", "b": "—he sounded composed all of a sudden—"}
 	file := RebuildManuscript(ids, committed, sugs)
 	if file != "He said—he sounded composed all of a sudden—Then he left.\n" {

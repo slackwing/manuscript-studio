@@ -1,6 +1,6 @@
 [
   {
-    "text": "In the ambulance I enjoyed a rush of feeling that I now realize was {adjective} safety.",
+    "text": "On the ferry I felt a wave of something that I now think was {adjective} relief.",
     "sketch": false,
     "want": "{adjective}"
   },
@@ -20,9 +20,9 @@
     "want": "So, forgive me, but let me open the door."
   },
   {
-    "text": "*So it was*—the epidemic of being in our 20s.",
+    "text": "*So it went*—the season of being in our 20s.",
     "sketch": false,
-    "want": "So it was—the epidemic of being in our 20s."
+    "want": "So it went—the season of being in our 20s."
   },
   {
     "text": "Hey—you there, listen up.",
@@ -65,7 +65,7 @@
     "want": "She was very sure of it all."
   },
   {
-    "text": "&chapter#p1c1{I}{The wildfire.}",
+    "text": "&chapter#p1c1{I}{The rainfall.}",
     "sketch": false,
     "want": ""
   },

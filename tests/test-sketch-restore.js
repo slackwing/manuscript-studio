@@ -27,7 +27,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   await page.waitForSelector('.sn-widget .sn-render', { timeout: 10000 });
   await page.click('.sn-widget .sn-render');
   await page.waitForSelector('.sn-widget .sn-text', { timeout: 5000 });
-  await page.fill('.sn-widget .sn-text', 'RESTOREME the salvia night');
+  await page.fill('.sn-widget .sn-text', 'RESTOREME the cobalt night');
   await page.locator('.sn-widget .sn-text').blur();
   await page.waitForTimeout(800);
 

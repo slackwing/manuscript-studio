@@ -21,7 +21,7 @@ TeX's `[]{}`). Args are `{…}`. A command is recognized when, and only when,
 `#slug` marker or an **opening `{`**. Everything else is literal prose.
 
 ```
-&title{The Wildfire}
+&title{The Rainfall}
 &part#p1{I.}{The Gathering}
 &chapter#p1c1{1.}{Smoke on the ridge}
 &anchor#origin{where it all begins}
@@ -149,7 +149,7 @@ from the block commands in ordinal order:
 
 ```jsonc
 {
-  "title": { "slug": "...", "label": "The Wildfire" },
+  "title": { "slug": "...", "label": "The Rainfall" },
   "parts": [
     {
       "slug": "p1", "label": "I.", "description": "The Gathering",
@@ -290,7 +290,7 @@ segment the segmenter must produce from `context` (a spot-check assertion).
 
 | Rule under test | `context` (illustrative) | `expected` asserts |
 |---|---|---|
-| `&title` is its own segment | `&title{The Wildfire}\n\n&part#p1{I.}{The Gathering}` | `&title{The Wildfire}` |
+| `&title` is its own segment | `&title{The Rainfall}\n\n&part#p1{I.}{The Gathering}` | `&title{The Rainfall}` |
 | `&part` block, before+after boundary | prose `\n&part#p1{I.}{...}\n` prose | `&part#p1{I.}{...}` |
 | `&chapter` block | `&part#p1{I.}\n&chapter#c1{1.}{Smoke}` | `&chapter#c1{1.}{Smoke}` |
 | `&chapter` with `{desc}` optional 3rd arg | `&chapter#c1{1.}{Smoke on the ridge}` | whole command |

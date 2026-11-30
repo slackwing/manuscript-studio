@@ -61,7 +61,7 @@ func (t *Tokenizer) TokenizeWithMarkers(source string) []string {
 		segStart, segEnd := locateSegment(source, cursor, cleaned)
 		// GLUED: no whitespace at all between the previous segment and this
 		// one — segman cut mid-word-run (`[something]` | `.`, `'Sup'—"` |
-		// `, Jaime said…`). It's the same sentence: append it verbatim, so no
+		// `, Elena said…`). It's the same sentence: append it verbatim, so no
 		// character is lost and the push's rebuild (one space between rows)
 		// can't insert one where the source had none. (2026-10-18: this used
 		// to STRIP the leading punctuation instead — data loss on push.)

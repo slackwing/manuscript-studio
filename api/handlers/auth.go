@@ -65,7 +65,7 @@ type ManuscriptOption struct {
 }
 
 // displayNameFor prefers the manuscript row's display_name; empty falls back
-// to a prettified config slug ("the-wildfire" → "The Wildfire").
+// to a prettified config slug ("the-rainfall" → "The Rainfall").
 func displayNameFor(stored, slug string) string {
 	if stored != "" {
 		return stored

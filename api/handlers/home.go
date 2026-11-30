@@ -48,7 +48,7 @@ type homeScratchpad struct {
 }
 
 // A note card for the landing grid (NOTES_PLAN.md Phase 3): the note itself plus
-// a short human context ("The Wildfire", a scratchpad title, or "").
+// a short human context ("The Rainfall", a scratchpad title, or "").
 type homeNote struct {
 	NoteID       int       `json:"note_id"`
 	Color        string    `json:"color"`
@@ -79,7 +79,7 @@ type homeNote struct {
 }
 
 // joinContext renders a note's context label from its manuscript and scratchpad,
-// showing both when present ("The Wildfire · Journals: 202607"), or whichever
+// showing both when present ("The Rainfall · Journals: 202607"), or whichever
 // one exists, or "".
 func joinContext(manuscript, scratchpad string) string {
 	switch {
@@ -170,7 +170,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 
 	// Manuscript display names come from config (displayNameFor), the single
 	// source of truth the rest of the app uses — the DB display_name column is
-	// often empty (e.g. The Wildfire), and the repo basename ("darkfeather") is
+	// often empty (e.g. The Rainfall), and the repo basename ("darkfeather") is
 	// wrong. Map manuscript_id → the resolved name we already built above.
 	manuscriptName := make(map[int]string, len(manuscripts))
 	for _, m := range manuscripts {
@@ -196,7 +196,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 				hn.Body = *n.Body
 			}
 			// Context can carry BOTH a manuscript and a scratchpad — e.g. a note
-			// on a manuscript-linked scratchpad shows "The Wildfire · Journals".
+			// on a manuscript-linked scratchpad shows "The Rainfall · Journals".
 			// Prefer the manuscript's config name (single source of truth); fall
 			// back to the DB-derived label the query produced.
 			manuscript := n.Context

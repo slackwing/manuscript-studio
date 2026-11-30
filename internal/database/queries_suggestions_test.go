@@ -777,9 +777,9 @@ func TestUpsert_ClearsPushProvenance(t *testing.T) {
 func TestSettle_PunctuationOnlyEditIsNotApplied(t *testing.T) {
 	f := newITFixture(t)
 	migID, sids := f.makeDoneMigration(t, "c1",
-		"I'd park a house or two away from mine earlier in the day.",
-		"\n\tat Kostya's, those nights in his basement.",
-		"*So it was*—the epidemic of being in our 20s.",
+		"I'd leave the car a block or two from home earlier in the day.",
+		"\n\tat Theron's, those nights in his basement.",
+		"*So it went*—the season of being in our 20s.",
 		"He said it quietly.",
 		"Applied already.")
 	acc := models.ReviewAccepted
@@ -792,9 +792,9 @@ func TestSettle_PunctuationOnlyEditIsNotApplied(t *testing.T) {
 			t.Fatalf("accept %d: %v", i, err)
 		}
 	}
-	accept(0, "I'd park a house or two away from mine, earlier in the day.") // a comma
-	accept(1, "\n\t...at Kostya's, those nights in his basement.")          // a leading ellipsis
-	accept(2, "*So it was—the epidemic of being in our 20s.*")              // the italics moved
+	accept(0, "I'd leave the car a block or two from home, earlier in the day.") // a comma
+	accept(1, "\n\t...at Theron's, those nights in his basement.")          // a leading ellipsis
+	accept(2, "*So it went—the season of being in our 20s.*")              // the italics moved
 	accept(3, "He said it Quietly.")                                         // case only
 	accept(4, "Applied   already.")                                          // whitespace only → applied
 

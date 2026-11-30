@@ -15,13 +15,13 @@ func TestSplitIntoSentences(t *testing.T) {
 	}{
 		{
 			name:     "Simple sentence",
-			input:    "Kostya looked around.",
-			expected: []string{"Kostya looked around."},
+			input:    "Theron looked around.",
+			expected: []string{"Theron looked around."},
 		},
 		{
 			name:     "Multiple sentences",
-			input:    "Kostya looked around. It was empty. He left.",
-			expected: []string{"Kostya looked around.", "It was empty.", "He left."},
+			input:    "Theron looked around. It was empty. He left.",
+			expected: []string{"Theron looked around.", "It was empty.", "He left."},
 		},
 		{
 			name:     "Dialogue with interruption",
@@ -123,8 +123,8 @@ func TestNormalizeText(t *testing.T) {
 		},
 		{
 			name:     "Lowercase",
-			input:    "KOSTYA Looked Around",
-			expected: "kostya looked around",
+			input:    "THERON Looked Around",
+			expected: "theron looked around",
 		},
 		{
 			name:     "Multiple spaces",
@@ -166,8 +166,8 @@ func TestExtractWords(t *testing.T) {
 	}{
 		{
 			name:     "Simple sentence",
-			input:    "Kostya looked around.",
-			expected: []string{"kostya", "looked", "around"},
+			input:    "Theron looked around.",
+			expected: []string{"theron", "looked", "around"},
 		},
 		{
 			name:     "Single word",
@@ -283,7 +283,8 @@ func TestEmDashLeadSurvivesTokenizeRebuild(t *testing.T) {
 // of the source is ever lost — every row round-trips byte-equal — and a
 // segment segman opens on punctuation keeps it ("\n\t...And then"). A
 // segment GLUED to the previous one (no whitespace: segman cut mid-run, as
-// in the fixture's "[something]." and "'Sup'—\", Jaime said") joins that
+// after a bracketed aside's period or a quoted dash before an attribution)
+// joins that
 // sentence verbatim instead of losing its punctuation. A suggestion that
 // opens on "..." keeps it through push (RebuildManuscript) + re-migration.
 func TestLeadingPunctuationKept(t *testing.T) {
@@ -297,8 +298,8 @@ func TestLeadingPunctuationKept(t *testing.T) {
 		{"...Opening on an ellipsis. Next.\n", []string{"...Opening on an ellipsis.", "Next."}},
 		{"Then. ...And then it went.\n", nil}, // mid-paragraph: segman's call — nothing lost
 		// The fixture's glued artifacts (test.manuscript).
-		{"through a tangle of indirection, as if to [something]. Now that it invites us though, let me fill in the beginning.\n", nil},
-		{"\"He'd say, 'Sup'—\", Jaime said, imitating Kostya's deeper voice and accent, \"—'Beer? Johnny Walker?'\"\n", nil},
+		{"past a knot of detours, as if to [elsewhere]. Now that it calls us though, let me start at the top.\n", nil},
+		{"\"He'd say, 'Hey'—\", Elena said, copying Theron's lower voice and drawl, \"—'Tea? Earl Grey?'\"\n", nil},
 	}
 	for _, c := range cases {
 		got := tk.TokenizeWithMarkers(c.src)

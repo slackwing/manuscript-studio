@@ -13,7 +13,7 @@ func TestValidateSentenceText(t *testing.T) {
 		{"new paragraph marker", "\n\tIndented sentence.", false},
 		{"new section marker", "\n\nNew section sentence.", false},
 		// Markdown # headers are deprecated: a '#' sentence is ordinary content.
-		{"# is now content", "# The Wildfire", false},
+		{"# is now content", "# The Rainfall", false},
 		{"## is now content", "## Chapter 1", false},
 		{"### is now content", "### I.", false},
 		{"#nospace is content", "#NoSpace", false},

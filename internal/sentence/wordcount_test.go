@@ -11,10 +11,10 @@ func TestCountProseWords(t *testing.T) {
 		{"plain prose", "The fire began at dawn.", 5},
 		{"leading section marker not a word", "\n\nThe fire began.", 3},
 		{"leading paragraph marker not a word", "\n\tThe fire began.", 3},
-		{"block title → 0", "&title{The Wildfire}", 0},
+		{"block title → 0", "&title{The Rainfall}", 0},
 		{"block part → 0", "&part#p1{I.}{The Gathering}", 0},
 		{"block chapter → 0", "&chapter#p1c1{1.}{Smoke on the ridge}", 0},
-		{"block anchor → 0", "&anchor{The salvia night.}", 0},
+		{"block anchor → 0", "&anchor{The cobalt night.}", 0},
 		{"block meta → 0", "&meta{chapter-align}{center}", 0},
 		{"block end → 0", "&end#p1", 0},
 		{"block placeholder → 0 (details never count)",
@@ -28,7 +28,7 @@ func TestCountProseWords(t *testing.T) {
 		{"inline unknown command removed (bare #tag)", "It was &marker#interesting a strange night.", 5},
 		{"inline unknown command removed (brace form)", "It was &marker{interesting} a strange night.", 5},
 		{"unknown command alone → 0", "&marker#digression", 0},
-		{"&fix contents COUNT (display command)", "so far away, &fix{like an echo from another lifetime}.", 9},
+		{"&fix contents COUNT (display command)", "so far away, &fix{like a sound from another room}.", 9},
 		{"&fix alone counts its prose", "&fix{Three word sentence.}", 3},
 		{"unknown command with slug+args removed", "The end &custom#s1{x} came slowly.", 4},
 		{"empty", "", 0},
@@ -43,7 +43,7 @@ func TestCountProseWords(t *testing.T) {
 
 func TestCountMigrationProseWords(t *testing.T) {
 	texts := []string{
-		"&title{The Wildfire}",            // 0
+		"&title{The Rainfall}",            // 0
 		"\n\nThe fire began at dawn.",     // 5: The fire began at dawn
 		"It spread across the ridge.",     // 5: It spread across the ridge
 		"&chapter#c1{1.}{Smoke}",          // 0

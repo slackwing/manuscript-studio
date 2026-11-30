@@ -3348,7 +3348,7 @@ body.range-delete-mode .pagedjs_pages {
 #msm-overlay #msm-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
 #msm-overlay #msm-go:disabled { opacity: 0.6; }
 
-/* Title-strip gear: "The Wildfire ⚙" — INLINE, right of the title (the
+/* Title-strip gear: "The Rainfall ⚙" — INLINE, right of the title (the
    .mc-left column would otherwise stack it underneath).
    pointer-events: the chrome strip is none (clicks pass through to the
    page); interactive children opt back in, same as the push button. */

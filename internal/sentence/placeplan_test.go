@@ -35,11 +35,11 @@ func applyPlan(olds []PlaceOld, edits []PlaceEdit) string {
 
 func region() []PlaceOld {
 	return []PlaceOld{
-		{ID: "s1", Text: "It wasn't a complete lie, but maybe those are worse."},
-		{ID: "s2", Text: "I want to apologize, but I wonder if you'd care."},
-		{ID: "s3", Text: "\n\tCalifornia was burning down the summers before and after."},
-		{ID: "s4", Text: "I was on my way back to the airport."},
-		{ID: "s5", Text: "\n\tBut the irony to end up calling it lucky."},
+		{ID: "s1", Text: "It wasn't a total fib, but maybe those are harder."},
+		{ID: "s2", Text: "I want to explain, but I wonder if you'd listen."},
+		{ID: "s3", Text: "\n\tThe valley was flooding over the springs before and after."},
+		{ID: "s4", Text: "I was on my way back to the station."},
+		{ID: "s5", Text: "\n\tBut the joke was to end up calling it fair."},
 	}
 }
 
@@ -60,11 +60,11 @@ func TestPlacePlan_UnchangedTextYieldsNoEdits(t *testing.T) {
 
 func TestPlacePlan_SingleSentenceEdit(t *testing.T) {
 	olds := region()
-	newText := "It wasn't a complete lie, but maybe those are worse by being calculated." +
-		" I want to apologize, but I wonder if you'd care." +
-		"\n\tCalifornia was burning down the summers before and after." +
-		" I was on my way back to the airport." +
-		"\n\tBut the irony to end up calling it lucky."
+	newText := "It wasn't a total fib, but maybe those are harder by being calculated." +
+		" I want to explain, but I wonder if you'd listen." +
+		"\n\tThe valley was flooding over the springs before and after." +
+		" I was on my way back to the station." +
+		"\n\tBut the joke was to end up calling it fair."
 	edits := PlacePlan(olds, newText)
 	if len(edits) != 1 {
 		t.Fatalf("one changed sentence should produce ONE edit, got %d: %+v", len(edits), edits)
@@ -79,10 +79,10 @@ func TestPlacePlan_SingleSentenceEdit(t *testing.T) {
 
 func TestPlacePlan_SentenceRemoved(t *testing.T) {
 	olds := region()
-	newText := "It wasn't a complete lie, but maybe those are worse." +
-		" I want to apologize, but I wonder if you'd care." +
-		"\n\tCalifornia was burning down the summers before and after." +
-		"\n\tBut the irony to end up calling it lucky."
+	newText := "It wasn't a total fib, but maybe those are harder." +
+		" I want to explain, but I wonder if you'd listen." +
+		"\n\tThe valley was flooding over the springs before and after." +
+		"\n\tBut the joke was to end up calling it fair."
 	edits := PlacePlan(olds, newText)
 	var del *PlaceEdit
 	for i := range edits {
@@ -100,12 +100,12 @@ func TestPlacePlan_SentenceRemoved(t *testing.T) {
 
 func TestPlacePlan_SentenceInserted(t *testing.T) {
 	olds := region()
-	newText := "It wasn't a complete lie, but maybe those are worse." +
-		" I want to apologize, but I wonder if you'd care." +
+	newText := "It wasn't a total fib, but maybe those are harder." +
+		" I want to explain, but I wonder if you'd listen." +
 		" A brand new bridging sentence appears here." +
-		"\n\tCalifornia was burning down the summers before and after." +
-		" I was on my way back to the airport." +
-		"\n\tBut the irony to end up calling it lucky."
+		"\n\tThe valley was flooding over the springs before and after." +
+		" I was on my way back to the station." +
+		"\n\tBut the joke was to end up calling it fair."
 	edits := PlacePlan(olds, newText)
 	if got := applyPlan(olds, edits); NormalizeText(got) != NormalizeText(newText) {
 		t.Fatalf("concatenation invariant broken:\n got %q\nwant %q", got, newText)
@@ -131,11 +131,11 @@ func TestPlacePlan_WholesaleRewriteStillReconstructs(t *testing.T) {
 
 func TestPlacePlan_MarkersPreserved(t *testing.T) {
 	olds := region()
-	newText := "It wasn't a complete lie, but maybe those are worse." +
-		" I want to apologize, but I wonder if you'd care." +
-		"\n\tCalifornia was burning down the summers before and after, but the winter was brutal." +
-		" I was on my way back to the airport." +
-		"\n\tBut the irony to end up calling it lucky."
+	newText := "It wasn't a total fib, but maybe those are harder." +
+		" I want to explain, but I wonder if you'd listen." +
+		"\n\tThe valley was flooding over the springs before and after, but the autumn stayed mild." +
+		" I was on my way back to the station." +
+		"\n\tBut the joke was to end up calling it fair."
 	edits := PlacePlan(olds, newText)
 	if len(edits) != 1 || edits[0].SentenceID != "s3" {
 		t.Fatalf("expected one edit on s3, got %+v", edits)

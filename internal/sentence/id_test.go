@@ -15,7 +15,7 @@ func TestGenerateSentenceID(t *testing.T) {
 	}{
 		{
 			name:       "Three word sentence",
-			text:       "Kostya looked around the room.",
+			text:       "Theron looked around the room.",
 			ordinal:    42,
 			commitHash: "abc123def456",
 			segVer:     "segman-1.0.0",
@@ -117,10 +117,10 @@ func TestGenerateSentenceID_Examples(t *testing.T) {
 		prefix     string
 	}{
 		{
-			text:       "Kostya looked around the room.",
+			text:       "Theron looked around the room.",
 			ordinal:    42,
 			commitHash: "abc123",
-			prefix:     "kostya-looked-around",
+			prefix:     "theron-looked-around",
 		},
 		{
 			text:       "V",

@@ -57,7 +57,7 @@ const WriteSysOutline = {
     // An anchor introduces what FOLLOWS (the page rides its ⚓ onto the next
     // paragraph — across a heading too). So an anchor is held until the
     // next prose; a part/chapter heading arriving first opens its container
-    // and the held anchors file there (2026-11-28: "The salvia night" sat
+    // and the held anchors file there (2026-11-28: "The cobalt night" sat
     // right before a suggested chapter V and listed under IV).
     let held = [];
     const pushAnchor = (a) => { held.push(a); };
@@ -81,7 +81,7 @@ const WriteSysOutline = {
             for (const ic of cmd.findInline(f.text)) {
               const inlineLabel = (ic.args && ic.args[0]) || '';
               // No label = not outline-worthy (same rule as the block twins);
-              // a slug is NOT required — "&anchor{The salvia night}" between
+              // a slug is NOT required — "&anchor{The cobalt night}" between
               // two sentences lists like its block twin (2026-11-28; the slug
               // requirement here kept Andrew's inline anchors out).
               if ((ic.kind === 'anchor' || ic.kind === 'sketch') && inlineLabel.trim()) {

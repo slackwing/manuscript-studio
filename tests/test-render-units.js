@@ -297,7 +297,7 @@ const { suggestEditor } = require('./test-utils');
     // An anchor right BEFORE a chapter heading introduces what follows: its
     // ⚓ rides onto the new chapter's first paragraph (and the outline files
     // it under that chapter — 2026-11-28, one rule for page and nav).
-    const beforeHeading = await render([{ id: 'r11d', text: 'Prose A.' }, { id: 'r11e', text: '&anchor{Salvia}' }, { id: 'r11f', text: '&chapter#c5{V}{Five}' }, { id: 'r11g', text: '\n\tProse B.' }]);
+    const beforeHeading = await render([{ id: 'r11d', text: 'Prose A.' }, { id: 'r11e', text: '&anchor{Cobalt}' }, { id: 'r11f', text: '&chapter#c5{V}{Five}' }, { id: 'r11g', text: '\n\tProse B.' }]);
     const hIdx = beforeHeading.indexOf('<h3'), bIdx = beforeHeading.indexOf('Prose B');
     const afterHeading = beforeHeading.slice(hIdx);
     check('R11: an anchor before a chapter heading rides onto the new chapter\'s first paragraph',

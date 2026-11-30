@@ -8,7 +8,7 @@
     <!-- A scratchpad can optionally be LINKED to a manuscript. The link is a
          live default, not a bulk stamp: NEW elements created in the pad (notes,
          and later snippets) inherit the manuscript, so e.g. every note jotted in
-         a Wildfire-linked scratchpad becomes browsable as a Wildfire note
+         a Rainfall-linked scratchpad becomes browsable as a Rainfall note
          without hand-linking each. It does NOT retroactively touch existing
          content, and does not force anything — an element can be unlinked
          individually (note-level link chip, Phase B).

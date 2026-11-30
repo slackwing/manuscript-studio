@@ -12,6 +12,11 @@ REPO_DIR="$DEV_CONFIG_DIR/repos/$REPO_NAME"
 echo "Materializing test manuscript repo at: $REPO_DIR"
 
 rm -rf "$REPO_DIR"
+# The server keeps its own clone of each repo (config.go: git/remote/<name>)
+# and pulls into it; a re-materialized repo has unrelated history, so the
+# clone would keep serving the OLD fixture. Drop it (and the per-worker
+# copies' clones) so the next sync clones afresh.
+rm -rf "$DEV_CONFIG_DIR/repos/git/remote/$REPO_NAME" "$DEV_CONFIG_DIR/repos/git/remote/$REPO_NAME"-w*
 mkdir -p "$REPO_DIR"
 
 cp "$SCRIPT_DIR/manuscripts/test.manuscript" "$REPO_DIR/"

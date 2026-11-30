@@ -12,10 +12,10 @@
 #
 # Examples:
 #   # local dev
-#   scripts/seed-user.sh andrew 's3cret' the-wildfire
+#   scripts/seed-user.sh andrew 's3cret' the-rainfall
 #
 #   # remote (run on the VM that has access to the config)
-#   SYSTEM_TOKEN=... scripts/seed-user.sh andrew 's3cret' the-wildfire http://127.0.0.1:5001
+#   SYSTEM_TOKEN=... scripts/seed-user.sh andrew 's3cret' the-rainfall http://127.0.0.1:5001
 
 set -euo pipefail
 

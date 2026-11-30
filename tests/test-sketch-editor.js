@@ -28,13 +28,13 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
 
   // 1. Tab inserts a real \t at the caret (not focus change).
   await ta.click();
-  await ta.fill('east coasters');
+  await ta.fill('west islanders');
   await ta.press('End');
   await ta.press('Enter');
   await ta.press('Tab');
-  await ta.type('yeah well adrian');
+  await ta.type('yeah well ingrid');
   const val = await ta.inputValue();
-  check('Tab inserts \\t (\\n\\t present)', val.includes('east coasters\n\tyeah well adrian'), JSON.stringify(val));
+  check('Tab inserts \\t (\\n\\t present)', val.includes('west islanders\n\tyeah well ingrid'), JSON.stringify(val));
 
   // 2. Shift-Tab escapes (blurs the textarea).
   await ta.press('Shift+Tab');

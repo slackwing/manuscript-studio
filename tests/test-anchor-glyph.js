@@ -16,11 +16,11 @@ const check = (name, ok, extra) => {
 };
 
 // Block anchor → glyph form, label in metadata, NOT in visible.
-const anchor = cmd.structuralForm('&anchor#salvia{The salvia night.}');
+const anchor = cmd.structuralForm('&anchor#cobalt{The cobalt night.}');
 check('anchor form exists', !!anchor);
 check('anchor is glyph', anchor && anchor.glyph === true);
 check('anchor visible is empty (no book text)', anchor && anchor.visible === '');
-check('anchor label carried for hover/outline', anchor && anchor.label === 'The salvia night.', JSON.stringify(anchor && anchor.label));
+check('anchor label carried for hover/outline', anchor && anchor.label === 'The cobalt night.', JSON.stringify(anchor && anchor.label));
 check('anchor tag/class unchanged', anchor && anchor.tag === 'div' && anchor.cls === 'cmd-anchor');
 
 // Anchor with no slug still glyphs.
@@ -28,8 +28,8 @@ const anon = cmd.structuralForm('&anchor{Waypoint}');
 check('slugless anchor is glyph', anon && anon.glyph === true && anon.label === 'Waypoint');
 
 // Non-anchor block commands are NOT glyphs (title/part/chapter show text).
-const title = cmd.structuralForm('&title{The Wildfire}');
-check('title is not glyph', title && !title.glyph && title.visible === 'The Wildfire');
+const title = cmd.structuralForm('&title{The Rainfall}');
+check('title is not glyph', title && !title.glyph && title.visible === 'The Rainfall');
 const chapter = cmd.structuralForm('&chapter#c1{1.}{Smoke}');
 check('chapter is not glyph', chapter && !chapter.glyph && chapter.visible === '1.');
 

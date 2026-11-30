@@ -247,19 +247,19 @@ console.log('=== C13 findInline-kinds-and-offsets ===');
 // ---- C14: structuralForm all kinds ------------------------------------
 console.log('=== C14 structuralForm-all-kinds ===');
 {
-  const title = cmd.structuralForm('&title{The Wildfire}');
+  const title = cmd.structuralForm('&title{The Rainfall}');
   check('title → h1 cmd-title, visible name', !!title && title.tag === 'h1'
-    && title.cls === 'cmd-title' && title.visible === 'The Wildfire' && title.description === '');
+    && title.cls === 'cmd-title' && title.visible === 'The Rainfall' && title.description === '');
   const part = cmd.structuralForm('&part#p1{I.}{The Gathering}');
   check('part → h2 + description', !!part && part.tag === 'h2'
     && part.cls === 'cmd-part' && part.visible === 'I.' && part.description === 'The Gathering');
   const chapter = cmd.structuralForm('&chapter#c1{1.}{Smoke}');
   check('chapter → h3', !!chapter && chapter.tag === 'h3' && chapter.cls === 'cmd-chapter'
     && chapter.visible === '1.' && chapter.description === 'Smoke');
-  const anchor = cmd.structuralForm('&anchor#s{The salvia night}');
+  const anchor = cmd.structuralForm('&anchor#s{The cobalt night}');
   check('anchor → div glyph, label not visible text', !!anchor && anchor.tag === 'div'
     && anchor.cls === 'cmd-anchor' && anchor.glyph === true && anchor.visible === ''
-    && anchor.label === 'The salvia night');
+    && anchor.label === 'The cobalt night');
   const snip = cmd.structuralForm('&sketch#s{lbl}');
   check('sketch → cmd-anchor cmd-sketch glyph', !!snip && snip.cls === 'cmd-anchor cmd-sketch' && snip.glyph === true);
   check('meta → null', cmd.structuralForm('&meta{font}{Georgia}') === null);

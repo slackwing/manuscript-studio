@@ -185,7 +185,7 @@ async function runTests() {
       const paragraphs = Array.from(document.querySelectorAll('.pagedjs_page p'));
       // The paragraph carries the "+" add-sentence affordance glyph at its
       // end, so match on the sentence text, not textContent equality.
-      const waitedLine = paragraphs.find(p => p.textContent.trim().replace(/\+$/, '').trim() === 'I waited a second.');
+      const waitedLine = paragraphs.find(p => p.textContent.trim().replace(/\+$/, '').trim() === 'I paused a moment.');
       if (!waitedLine) return { found: false };
 
       // Check word spacing - should be normal (0px or close to it), not stretched

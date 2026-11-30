@@ -623,7 +623,7 @@ func (h *VariationHandlers) manuscriptDisplayName(r *http.Request, manuscriptID 
 
 // manuscriptDisplayName resolves a manuscript's human name the way the whole app
 // does: the DB display_name if set, else the config NAME (title-cased), never
-// the repo basename (the-wildfire lives in slackwing/darkfeather, so
+// the repo basename (the-rainfall lives in slackwing/darkfeather, so
 // filepath.Base would wrongly show "darkfeather.git"). Shared by every handler
 // that surfaces a manuscript label (variation link, note link, landing context).
 func manuscriptDisplayName(ctx context.Context, db *database.DB, cfg *config.Config, manuscriptID int) string {

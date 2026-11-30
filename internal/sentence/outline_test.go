@@ -5,7 +5,7 @@ import "testing"
 func TestBuildOutline(t *testing.T) {
 	ids := []string{"t", "p1", "c1", "a1", "prose", "c2", "p2", "c3", "atop"}
 	textByID := map[string]string{
-		"t":     "&title{The Wildfire}",
+		"t":     "&title{The Rainfall}",
 		"p1":    "&part#p1{I.}{The Gathering}",
 		"c1":    "&chapter#p1c1{1.}{Smoke}",
 		"a1":    "&anchor#origin{where it begins}", // under c1
@@ -17,7 +17,7 @@ func TestBuildOutline(t *testing.T) {
 	}
 	o := BuildOutline(ids, textByID)
 
-	if o.Title == nil || o.Title.Name != "The Wildfire" || o.Title.SentenceID != "t" {
+	if o.Title == nil || o.Title.Name != "The Rainfall" || o.Title.SentenceID != "t" {
 		t.Fatalf("title wrong: %+v", o.Title)
 	}
 	if len(o.Parts) != 2 {
@@ -104,7 +104,7 @@ func TestBuildOutlineSkipsUnlabeledAnchors(t *testing.T) {
 
 // An anchor introduces what follows: one right before a chapter heading (no
 // prose between) files under THAT chapter, as the page rides its ⚓ onto the
-// chapter's first paragraph (2026-11-28, "The salvia night" before a
+// chapter's first paragraph (2026-11-28, "The cobalt night" before a
 // suggested V listed under IV). An anchor followed by prose, or by nothing,
 // stays where it was.
 func TestBuildOutlineAnchorBeforeHeadingOpensIt(t *testing.T) {
@@ -112,7 +112,7 @@ func TestBuildOutlineAnchorBeforeHeadingOpensIt(t *testing.T) {
 	textByID := map[string]string{
 		"c4":   "&chapter#c4{IV}{Four}",
 		"p4":   "Prose of four.",
-		"an":   "&anchor{The salvia night.}",
+		"an":   "&anchor{The cobalt night.}",
 		"c5":   "&chapter#c5{V}{Five}",
 		"p5":   "Prose of five.",
 		"tail": "&anchor{Tail anchor}",
@@ -128,7 +128,7 @@ func TestBuildOutlineAnchorBeforeHeadingOpensIt(t *testing.T) {
 	for _, a := range o.TopChapters[1].Anchors {
 		got = append(got, a.Description)
 	}
-	if len(got) != 2 || got[0] != "The salvia night." || got[1] != "Tail anchor" {
+	if len(got) != 2 || got[0] != "The cobalt night." || got[1] != "Tail anchor" {
 		t.Errorf("V should open with the anchor and keep the trailing one: %v", got)
 	}
 }

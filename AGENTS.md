@@ -65,13 +65,15 @@ user confirm they got the edit, not a cached copy.
 Format: `YYYY-MM-DD.N`. If today's date is used, increment `.N`; if newer
 date, reset `.N` to `1`. Bump on every change, even trivial ones.
 
-### N4 — Never reference `the-wildfire` in this repo
+### N4 — The owner's manuscript never enters this repo
 
-`the-wildfire.manuscript` is the user's private working document on the
-production VM. It must not appear in `testdata/`, `tests/`, `config.dev.yaml`,
-or anywhere else in this repo. If you see it, delete it.
+The repository is public. The owner's private manuscript — its title, its
+names, its sentences — must not appear in `testdata/`, `tests/`, configs,
+comments or docs. Tests use synthetic text: `testdata/manuscripts/test.manuscript`
+is synthetic (word-for-word scrambled, structure kept) and test strings are
+invented. When a bug report quotes the book, reproduce it with invented text.
 
-Tests use **`test-manuscripts`** with **`manuscript_id=1`**.
+Tests use the worker-scoped fixture values from `tests/test-utils.js`.
 
 ### N5 — Playwright must run headless
 

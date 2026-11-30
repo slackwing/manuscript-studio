@@ -40,7 +40,7 @@ type Manuscript struct {
 	GitRepoName string `json:"git_repo_name,omitempty"`
 	// GitBranch is the tracked branch; empty means "main".
 	GitBranch string `json:"git_branch,omitempty"`
-	// Human display name ("The Wildfire"); empty falls back to a prettified
+	// Human display name ("The Rainfall"); empty falls back to a prettified
 	// slug (handlers.displayNameFor).
 	DisplayName string    `json:"display_name"`
 	CreatedAt   time.Time `json:"created_at"`

@@ -11,7 +11,7 @@ func TestFirstProseSentence(t *testing.T) {
 		{"It was late. The room had gone quiet.", "It was late."},
 		{"&chapter#one{One}\n\n\tShe left early. Then.", "She left early."},
 		{"\n\t...And then it went. More.", "...And then it went."},
-		{"*So it was*—the epidemic of being in our 20s. &mark#beacon{weak}", "So it was—the epidemic of being in our 20s."},
+		{"*So it went*—the season of being in our 20s. &mark#beacon{weak}", "So it went—the season of being in our 20s."},
 		{"It was &marker#vivid tonight, said one. Next.", "It was tonight, said one."},
 		{"A note here&footnote{with a footnote}. Next.", "A note here."},
 		{"Word &marker#x. Then.", "Word."},
