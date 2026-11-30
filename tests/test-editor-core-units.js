@@ -24,13 +24,9 @@
 const { chromium } = require('playwright');
 const { BASE_URL, loginAsTestUser } = require('./test-utils');
 
-// The module instance under test must be the one the app loads: the same
-// ?v= that web/scratchpad/modal.mjs imports (read from it, not copied here —
-// a copied pin had to be bumped by hand with every editor-core change).
-const fs = require('fs');
-const path = require('path');
-const EDITOR_CORE_V = parseInt((/editor-core\.mjs\?v=(\d+)/.exec(
-  fs.readFileSync(path.join(__dirname, '..', 'web', 'scratchpad', 'modal.mjs'), 'utf8')) || [])[1], 10);
+// The module instance under test must be the one the app loads: the
+// ?v= the SERVED modal.mjs imports editor-core with (the server stamps it
+// with a content hash — internal/webassets).
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -60,15 +56,20 @@ const EDITOR_CORE_V = parseInt((/editor-core\.mjs\?v=(\d+)/.exec(
   // import from a page where they exist (same load order as modal.mjs).
   await page.goto(`${BASE_URL}/home.html`, { waitUntil: 'domcontentloaded' });
 
-  const pinnedMatches = await page.evaluate(async (v) => {
+  const EDITOR_CORE_V = await page.evaluate(async () => {
     const src = await (await fetch('scratchpad/modal.mjs?unit-probe=1')).text();
-    const m = /editor-core\.mjs\?v=(\d+)/.exec(src);
-    return m ? parseInt(m[1], 10) === v : false;
-  }, EDITOR_CORE_V);
-  check(`the served modal.mjs pins editor-core.mjs?v=${EDITOR_CORE_V} (the checkout's pin)`, pinnedMatches);
+    const m = /editor-core\.mjs\?v=([0-9a-f]+)/.exec(src);
+    return m ? m[1] : null;
+  });
+  check(`the served modal.mjs imports editor-core.mjs with a content hash (${EDITOR_CORE_V})`, /^[0-9a-f]{10}$/.test(EDITOR_CORE_V || ''));
 
   const setup = await page.evaluate(async (v) => {
-    const vendorURL = new URL('scratchpad/vendor/prosemirror.mjs', document.baseURI).href;
+    // ProseMirror at the URL editor-core itself imports it with: a module
+    // at another URL is another instance ("multiple versions of
+    // prosemirror-model were loaded").
+    const coreSrc = await (await fetch(`scratchpad/editor-core.mjs?v=${v}`)).text();
+    const pmPin = (/vendor\/prosemirror\.mjs(\?v=[0-9a-f]+)/.exec(coreSrc) || ['', ''])[1];
+    const vendorURL = new URL(`scratchpad/vendor/prosemirror.mjs${pmPin}`, document.baseURI).href;
     try {
       window.__ec = await import(new URL(`scratchpad/editor-core.mjs?v=${v}`, document.baseURI).href);
       window.__pm = await import(vendorURL);

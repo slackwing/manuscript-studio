@@ -94,8 +94,8 @@ disagree, fix one of them in the same change.
    *Why:* a failed note save looked saved until the next reload erased it.
 
 8. **Explicit over implicit.** Imports over script order; generated cache
-   keys over hand-bumped `?v=` pins; computed lists over hand-maintained
-   registries.
+   keys (the server's content hashes, `internal/webassets`) over hand-bumped
+   `?v=` pins; computed lists over hand-maintained registries.
    *Why:* half of all commits bumped pins by hand, and they still drifted.
 
 9. **State has one owner.** Data lives in a store; views render from it and

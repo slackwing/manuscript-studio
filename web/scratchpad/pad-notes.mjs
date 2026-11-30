@@ -20,8 +20,8 @@
  * getter/setter FUNCTIONS, not mutable exported bindings.
  */
 import { TextSelection } from './vendor/prosemirror.mjs';
-import { getCurrentScratchpadId } from './api.mjs?v=2';
-import { holdScroll } from './scroll.mjs?v=11';
+import { getCurrentScratchpadId } from './api.mjs';
+import { holdScroll } from './scroll.mjs';
 
 // ---- Scratchpad notes (NOTES_PLAN.md Phase 2, atomic) --------------------
 // Creating a note from a selection replaces the selected text with ONE atomic

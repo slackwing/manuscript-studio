@@ -7,13 +7,13 @@
  * parseVariationRef) its widgets and the menus share.
  */
 import { TextSelection } from './vendor/prosemirror.mjs';
-import { csrf, variationApi, bookData } from './api.mjs?v=2';
-import { holdScroll } from './scroll.mjs?v=11';
+import { csrf, variationApi, bookData } from './api.mjs';
+import { holdScroll } from './scroll.mjs';
 import {
   lockScratchpadScroll, openNoteFloatFor,
   registerNoteRefView, unregisterNoteRefView,
   findNormalized, overlayYAtOffset,
-} from './pad-notes.mjs?v=11';
+} from './pad-notes.mjs';
 
 // letterOf(1) = 'A' — the SHARED formatter (edit-pane.js), re-exported for
 // this module's importers. import-scratchpad.js (classic script) uses the

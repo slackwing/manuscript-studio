@@ -21,10 +21,12 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/logctx"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/ratelimit"
+	"github.com/slackwing/manuscript-studio/internal/webassets"
 )
 
 type Server struct {
 	config             *config.Config
+	assets             *webassets.Assets // web/, with stamped asset URLs
 	db                 *pgxpool.Pool
 	dbWrapper          *database.DB
 	router             chi.Router
@@ -56,6 +58,7 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 	apiTokens := auth.NewAPITokenStore(db)
 
 	s := &Server{
+		assets:       &webassets.Assets{Root: "web"},
 		config:       cfg,
 		db:           db,
 		dbWrapper:    dbWrapper,
@@ -367,52 +370,54 @@ func (s *Server) setupRouter() {
 		}
 		filePath := filepath.Join("web", filepath.Clean("/"+path))
 
-		// Explicit cache policy end to end (field lesson: 'no-cache' HTML
-		// WITHOUT validators + validator-only assets let Firefox serve stale
-		// bundles on a normal reload — only a devtools-open reload bypassed).
-		//  - HTML: no-store — never cached, every load sees fresh ?v= refs.
-		//  - ?v=-busted assets: immutable, cache for a year (the URL changes
-		//    when the content does).
+		// Cache policy (field lesson: 'no-cache' HTML without validators let
+		// Firefox serve stale bundles on a normal reload):
+		//  - HTML: no-store — every load sees the current asset URLs.
+		//  - ?v= assets: immutable for a year. The server stamps every local
+		//    reference with a hash of the file and all it imports
+		//    (internal/webassets), so the URL changes whenever the content
+		//    — or anything below it — does. ES modules included.
 		//  - everything else: no-cache (revalidate).
 		if strings.HasSuffix(path, ".html") {
 			w.Header().Set("Cache-Control", "no-store")
-		} else if strings.HasSuffix(path, ".mjs") {
-			// ES modules ALWAYS revalidate, ?v= or not. Their import graph
-			// carries hand-written pins that history proves get forgotten:
-			// menus.mjs?v=1 was changed twice (including the eager-clipboard
-			// fix) without a bump, so browsers held the pre-fix module
-			// IMMUTABLY for a year — "we fixed this twice and it's still
-			// broken" (the sketch menu's stolen first click). no-cache costs
-			// one conditional request per module; a 304 keeps it cheap.
-			w.Header().Set("Cache-Control", "no-cache")
 		} else if req.URL.Query().Get("v") != "" {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
-		if strings.HasSuffix(path, ".html") && basePath != "" {
-			data, err := os.ReadFile(filePath)
+		if webassets.Rewritable(path) {
+			rel := strings.TrimPrefix(filepath.ToSlash(filepath.Clean("/"+path)), "/")
+			data, etag, err := s.assets.Read(rel)
 			if err != nil {
 				http.NotFound(w, req)
 				return
 			}
-			// Defense-in-depth: Config.Validate() already restricts base_path to
-			// URL-safe chars, but escape anyway against future loosening.
-			baseHref := html.EscapeString(basePath + "/")
-			injected := bytes.Replace(
-				data,
-				[]byte("<head>"),
-				[]byte("<head>\n  <base href=\""+baseHref+"\">"),
-				1,
-			)
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Write(injected)
+			if strings.HasSuffix(path, ".html") && basePath != "" {
+				// Defense-in-depth: Config.Validate() already restricts
+				// base_path to URL-safe chars, but escape anyway.
+				baseHref := html.EscapeString(basePath + "/")
+				data = bytes.Replace(data, []byte("<head>"), []byte("<head>\n  <base href=\""+baseHref+"\">"), 1)
+			}
+			if ct := contentTypes[filepath.Ext(path)]; ct != "" {
+				w.Header().Set("Content-Type", ct)
+			}
+			w.Header().Set("ETag", `"`+etag+`"`)
+			http.ServeContent(w, req, path, time.Time{}, bytes.NewReader(data))
 			return
 		}
 		http.ServeFile(w, req, filePath)
 	})
 
 	s.router = r
+}
+
+// contentTypes for the files webassets rewrites (served from memory, so
+// ServeContent cannot sniff them as a file server would).
+var contentTypes = map[string]string{
+	".html": "text/html; charset=utf-8",
+	".js":   "text/javascript; charset=utf-8",
+	".mjs":  "text/javascript; charset=utf-8",
+	".css":  "text/css; charset=utf-8",
 }
 
 // containsDotDot reports whether any slash-separated segment of the URL

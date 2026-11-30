@@ -18,6 +18,7 @@ import (
 	"net/textproto"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -128,19 +129,19 @@ func TestStatic_CachePolicyMatrix(t *testing.T) {
 
 	cases := []struct {
 		path       string
-		wantStatus int // ServeFile 301s direct /index.html to "./" — the
-		// policy header is set either way, before serving.
-		want string
+		wantStatus int
+		want       string
 	}{
 		{"/", http.StatusOK, "no-store"},                                              // rewrites to index.html
-		{"/index.html", http.StatusMovedPermanently, "no-store"},                      // HTML: never cached
-		{"/js/app.js?v=abc123", http.StatusOK, "public, max-age=31536000, immutable"}, // busted asset
+		{"/index.html", http.StatusOK, "no-store"},                                    // HTML: never cached
+		{"/js/app.js?v=abc123", http.StatusOK, "public, max-age=31536000, immutable"}, // stamped asset
 		{"/js/app.js", http.StatusOK, "no-cache"},                                     // plain asset: revalidate
-		{"/index.html?v=abc123", http.StatusMovedPermanently, "no-store"},             // html wins over ?v=
-		// ES modules ALWAYS revalidate, pinned or not: menus.mjs?v=1 changed
-		// twice without a bump and browsers held the pre-fix module
-		// immutably for a year (the sketch menu's stolen first click).
-		{"/scratchpad/menus.mjs?v=1", http.StatusOK, "no-cache"},
+		{"/index.html?v=abc123", http.StatusOK, "no-store"},                           // html wins over ?v=
+		// Modules too, now that the server stamps every import with a hash
+		// of the module and its imports (internal/webassets): a hand pin
+		// forgotten in a source can no longer pin a stale module (menus.mjs
+		// once changed twice without a bump).
+		{"/scratchpad/menus.mjs?v=1", http.StatusOK, "public, max-age=31536000, immutable"},
 		{"/scratchpad/menus.mjs", http.StatusOK, "no-cache"},
 	}
 	for _, tc := range cases {
@@ -463,5 +464,38 @@ func TestRunWordcountCron_ContextCancelExits(t *testing.T) {
 	case <-done:
 	case <-time.After(15 * time.Second):
 		t.Fatal("cron did not exit on context cancel")
+	}
+}
+
+// The server stamps asset references with content hashes; a stamped asset
+// answers its ETag with 304 (ServeContent).
+func TestStatic_StampsAssetURLs(t *testing.T) {
+	chdirTempWeb(t, map[string]string{
+		"index.html":          `<html><head><script src="js/app.js?v=1"></script></head></html>`,
+		"js/app.js":           `import(new URL('scratchpad/m.mjs?v=9', document.baseURI).href);`,
+		"scratchpad/m.mjs":    `import { x } from './leaf.mjs?v=2'; export default x;`,
+		"scratchpad/leaf.mjs": `export const x = 1;`,
+	})
+	s := newTestServer(t, testConfig(), nil)
+	rec := serve(s, httptest.NewRequest(http.MethodGet, "/index.html", nil))
+	stamped := regexp.MustCompile(`js/app\.js\?v=[0-9a-f]{10}"`)
+	if !stamped.MatchString(rec.Body.String()) {
+		t.Fatalf("page not stamped: %s", rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("page Content-Type %q", ct)
+	}
+	m := serve(s, httptest.NewRequest(http.MethodGet, "/scratchpad/m.mjs?v=x", nil))
+	if !regexp.MustCompile(`from '\./leaf\.mjs\?v=[0-9a-f]{10}'`).MatchString(m.Body.String()) {
+		t.Errorf("module imports not stamped: %s", m.Body.String())
+	}
+	if ct := m.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/javascript") {
+		t.Errorf("module Content-Type %q (browsers refuse modules served otherwise)", ct)
+	}
+	etag := m.Header().Get("ETag")
+	req := httptest.NewRequest(http.MethodGet, "/scratchpad/m.mjs?v=x", nil)
+	req.Header.Set("If-None-Match", etag)
+	if again := serve(s, req); again.Code != http.StatusNotModified {
+		t.Errorf("If-None-Match %s → %d, want 304", etag, again.Code)
 	}
 }
