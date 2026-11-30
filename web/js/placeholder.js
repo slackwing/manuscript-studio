@@ -39,13 +39,10 @@ const WriteSysPlaceholder = {
     ],
   ],
 
+  // The one escaper (text-markers.js) — a global in the page, required in node.
   esc(text) {
-    return String(text)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    const fn = typeof escapeHTML === 'function' ? escapeHTML : require('./text-markers.js').escapeHTML;
+    return fn(text);
   },
 
   // The first `count` sentences of the passage, in order, wrapping around.

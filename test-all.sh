@@ -30,6 +30,7 @@ FAST_TESTS=(
   test-note-events-units
   test-no-new-sleeps
   test-release-notes
+  test-one-escaper
   test-outline-units
   test-history-colours-units
   test-suggestion-store-units

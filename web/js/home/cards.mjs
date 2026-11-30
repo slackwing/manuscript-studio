@@ -1,10 +1,7 @@
 // The landing's cards — manuscript, pad, board, ghost — and a section around them. Strings, escaped here.
 // Methods of window.WriteSysHome (home.mjs assembles them; `this` is that object).
 export const cards = {
-  esc(t) {
-    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  },
+  esc(t) { return escapeHTML(t); }, // the one escaper (text-markers.js)
 
   when(iso) {
     // Under 24h → clock time; under ~10 months → "Jul 25"; older → +year.

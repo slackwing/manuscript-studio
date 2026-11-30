@@ -22,8 +22,7 @@ export const letterOf = (ordinal) => window.WriteSysEditPane.letterOf(ordinal);
 
 // ----------------------------------------------------------- sketch view
 
-export const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (t) => window.escapeHTML(t); // the one escaper (text-markers.js)
 
 // Tab-glyph overlay markup: shared with the suggest-edit modal (edit-pane.js).
 const tabMarkupHTML = (value) => window.WriteSysEditPane.tabMarkupHTML(value);

@@ -34,10 +34,7 @@ const WriteSysGlobalSearch = {
     return this.data;
   },
 
-  esc(t) {
-    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  },
+  esc(t) { return escapeHTML(t); }, // the one escaper (text-markers.js)
 
   async render() {
     const q = this.input.value.trim().toLowerCase();

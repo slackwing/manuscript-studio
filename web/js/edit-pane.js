@@ -232,8 +232,8 @@
   // CSS ::before with zero advance width — the ↵ occupies the empty space
   // after a line's last character, so alignment is untouched. A trailing
   // newline gets a zero-width space so the overlay's last line keeps height.
-  const escHTML = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // The one escaper (text-markers.js) — a global in the page, required in node.
+  const escHTML = (t) => (typeof escapeHTML === 'function' ? escapeHTML : require('./text-markers.js').escapeHTML)(t);
   function tabMarkupHTML(value) {
     const withNL = value.endsWith('\n') ? value + '\u200b' : value;
     return escHTML(withNL)

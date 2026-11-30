@@ -470,10 +470,7 @@ const WriteSysImportScratchpad = {
     setTimeout(tick, 800);
   },
 
-  esc(t) {
-    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  },
+  esc(t) { return escapeHTML(t); }, // the one escaper (text-markers.js)
 };
 
 if (typeof window !== 'undefined') {

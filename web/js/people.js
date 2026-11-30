@@ -49,10 +49,7 @@ const WriteSysPeople = {
     this.render();
   },
 
-  esc(t) {
-    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  },
+  esc(t) { return escapeHTML(t); }, // the one escaper (text-markers.js)
 
   render() {
     if (!this.el) return;

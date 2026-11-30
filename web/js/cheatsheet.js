@@ -55,7 +55,7 @@ const WriteSysCheatsheet = {
 
   render(root) {
     if (!root) return;
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = escapeHTML; // the one escaper (text-markers.js)
     root.innerHTML = this.SECTIONS.map((s) =>
       `<section class="cheatsheet-section"><h3 class="cheatsheet-h">${esc(s.title)}</h3>`
       + s.rows.map((r) => `<div class="cheatsheet-row"><code class="cheatsheet-code">${esc(r)}</code></div>`).join('')
