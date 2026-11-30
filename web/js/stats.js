@@ -444,7 +444,7 @@ const WriteSysStats = {
   // Today on a graph: a tiny blue dot that pings — a ring that swells and
   // fades on a loop (CSS .stats-ping; still under reduced motion).
   todayDot(x, y) {
-    const c = (cls) => `<circle${cls ? ` class="${cls}"` : ''} cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#2a6fb0"/>`;
+    const c = (cls) => `<circle${cls ? ` class="${cls}"` : ''} cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" style="fill: var(--accent)"/>`;
     return `<g class="stats-today">${c('stats-ping')}${c('')}</g>`;
   },
 

@@ -23,7 +23,7 @@
 
   const GREEN = '#2e7d32';
   const RED = '#b03030';
-  const BLUE = '#2a6fb0';
+  const BLUE = 'var(--accent)'; // css/book/01-tokens.css
   const AMBER = '#c77d00';
   const svg = (body) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${body}</svg>`;
   const ICON = {

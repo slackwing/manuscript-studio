@@ -113,7 +113,7 @@ const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5
       const [lx, ly] = pts[pts.length - 1].split(',').map(Number);
       const ping = g.querySelector('.stats-ping');
       return { onLine: Math.abs(+c.getAttribute('cx') - lx) < 0.2 && Math.abs(+c.getAttribute('cy') - ly) < 0.2,
-        blue: c.getAttribute('fill') === '#2a6fb0', r: +c.getAttribute('r'),
+        blue: getComputedStyle(c).fill === 'rgb(42, 111, 176)', r: +c.getAttribute('r'), // blue: the accent as rendered
         pinging: getComputedStyle(ping).animationName === 'stats-ping' && getComputedStyle(ping).animationIterationCount === 'infinite' };
     }));
     check('both graphs carry today\'s dot', dots.length === 2 && dots.every(Boolean), JSON.stringify(dots));

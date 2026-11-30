@@ -294,7 +294,7 @@ export class SketchView {
   // domain data in, geometry out. State coloring is generalized: one color
   // per state, tinting both the rail letter and the state button.
   stateColor(st) {
-    return st === 'frozen' ? '#2a6fb0' : st === 'superseded' ? '#b04038' : null;
+    return st === 'frozen' ? 'var(--accent)' : st === 'superseded' ? '#b04038' : null;
   }
 
   peerEntries() {
@@ -343,7 +343,7 @@ export class SketchView {
       { icon: DOWN_SVG, className: 'sn-supersede', color: '#b04038', active: () => this.superseded(),
         title: this.superseded() ? 'Superseded — click to un-supersede' : 'Supersede (mark no longer preferred; read-only)',
         onClick: () => this.applyState(this.variationId, this.superseded() ? 'draft' : 'superseded') },
-      { icon: SNOW_SVG, className: 'sn-freeze', color: '#2a6fb0', active: () => this.frozen(),
+      { icon: SNOW_SVG, className: 'sn-freeze', color: 'var(--accent)', active: () => this.frozen(),
         title: this.frozen() ? 'Frozen — click to unfreeze' : 'Freeze (make read-only)',
         onClick: () => this.applyState(this.variationId, this.frozen() ? 'draft' : 'frozen') },
       this.copyRefDef(this.variationId),
@@ -381,7 +381,7 @@ export class SketchView {
       { icon: DOWN_SVG, className: 'sn-supersede', color: '#b04038', active: () => st === 'superseded',
         title: st === 'superseded' ? 'Superseded — click to un-supersede' : 'Supersede (mark no longer preferred; read-only)',
         onClick: () => this.applyState(key, st === 'superseded' ? 'draft' : 'superseded') },
-      { icon: SNOW_SVG, className: 'sn-freeze', color: '#2a6fb0', active: () => st === 'frozen',
+      { icon: SNOW_SVG, className: 'sn-freeze', color: 'var(--accent)', active: () => st === 'frozen',
         title: st === 'frozen' ? 'Frozen — click to unfreeze' : 'Freeze (make read-only)',
         onClick: () => this.applyState(key, st === 'frozen' ? 'draft' : 'frozen') },
       this.copyRefDef(key),
