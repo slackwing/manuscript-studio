@@ -680,19 +680,31 @@ func (db *DB) CreateVariationFromText(ctx context.Context, userID, sketchID, tex
 	return db.GetVariationContext(ctx, userID, s.VariationID)
 }
 
-// CountCanonizedAmong reports how many of the given placed variations belong to a
-// canonized group — the home card's ⧉ x/y badge.
-func (db *DB) CountCanonizedAmong(ctx context.Context, variationIDs []int) (int, error) {
+// CanonizedAmong reports which of the given variations belong to a
+// canonized group (membership is by group: a sibling of the placed one
+// counts) — the landing's ⧉ x/y badges, for every pad in one query.
+func (db *DB) CanonizedAmong(ctx context.Context, variationIDs []int) (map[int]bool, error) {
+	in := map[int]bool{}
 	if len(variationIDs) == 0 {
-		return 0, nil
+		return in, nil
 	}
-	var n int
-	err := db.Pool.QueryRow(ctx, `
-		SELECT COUNT(*) FROM variation v
+	rows, err := db.Pool.Query(ctx, `
+		SELECT v.variation_id FROM variation v
 		JOIN sketch s ON s.sketch_id = v.sketch_id
 		WHERE v.variation_id = ANY($1) AND s.canon_variation_id IS NOT NULL
-	`, variationIDs).Scan(&n)
-	return n, err
+	`, variationIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		in[id] = true
+	}
+	return in, rows.Err()
 }
 
 // SketchHomeScratchpad returns the home scratchpad id for the variation that is a

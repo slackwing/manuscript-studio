@@ -960,12 +960,12 @@ func TestCreateVariationFromText_SeededNextLetter(t *testing.T) {
 
 // ---------------------------------------------------------------- #89
 
-func TestCountCanonizedAmong_EmptyFastPath(t *testing.T) {
+func TestCanonizedAmong(t *testing.T) {
 	f := newVarFixture(t)
 
-	n, err := f.db.CountCanonizedAmong(f.ctx, nil)
-	if err != nil || n != 0 {
-		t.Errorf("empty: (%d, %v), want (0, nil)", n, err)
+	in, err := f.db.CanonizedAmong(f.ctx, nil)
+	if err != nil || len(in) != 0 {
+		t.Errorf("empty: (%v, %v), want (empty, nil)", in, err)
 	}
 
 	mID := f.newManuscript(t)
@@ -980,12 +980,12 @@ func TestCountCanonizedAmong_EmptyFastPath(t *testing.T) {
 	}
 	loose := f.newSketch(t, nil)
 
-	n, err = f.db.CountCanonizedAmong(f.ctx, []int{sib.Variation.VariationID, loose.Variation.VariationID})
+	in, err = f.db.CanonizedAmong(f.ctx, []int{sib.Variation.VariationID, loose.Variation.VariationID})
 	if err != nil {
-		t.Fatalf("count: %v", err)
+		t.Fatalf("lookup: %v", err)
 	}
-	if n != 1 {
-		t.Errorf("count = %d, want 1 (sibling of canonized group only)", n)
+	if len(in) != 1 || !in[sib.Variation.VariationID] {
+		t.Errorf("canonized = %v, want only the sibling %d (membership is by group)", in, sib.Variation.VariationID)
 	}
 }
 

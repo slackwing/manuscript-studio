@@ -155,16 +155,28 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "Failed to list scratchpads", err)
 		return
 	}
+	// Each card's ⧉ x/y badge: which of its sketches are placed in a book —
+	// one query for every pad's variations (it was one per pad).
 	scratchpads := make([]homeScratchpad, 0, len(pads))
-	for _, p := range pads {
+	padVariations := make([][]int, len(pads))
+	var allVariations []int
+	for i, p := range pads {
 		hs := homeScratchpad{ScratchpadID: p.ScratchpadID, Title: p.Title, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 		if preview, variationIDs, err := scratchpad.Summary(p.Doc, 140); err == nil {
 			hs.Sketch, hs.BlockCount = preview, len(variationIDs)
-			if canonized, err := h.DB.CountCanonizedAmong(ctx, variationIDs); err == nil {
-				hs.Canonized = canonized
-			}
+			padVariations[i] = variationIDs
+			allVariations = append(allVariations, variationIDs...)
 		}
 		scratchpads = append(scratchpads, hs)
+	}
+	if canonized, err := h.DB.CanonizedAmong(ctx, allVariations); err == nil { // a badge is an enhancement, not a gate
+		for i, ids := range padVariations {
+			for _, id := range ids {
+				if canonized[id] {
+					scratchpads[i].Canonized++
+				}
+			}
+		}
 	}
 
 	// Manuscript display names come from config (displayNameFor), the single
