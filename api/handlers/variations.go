@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -38,7 +37,7 @@ func (h *VariationHandlers) requireSession(w http.ResponseWriter, r *http.Reques
 }
 
 // writeVariationError maps the database sentinel errors onto HTTP statuses.
-func writeVariationError(w http.ResponseWriter, err error) {
+func writeVariationError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, database.ErrNotOwner):
 		http.Error(w, "Not found", http.StatusNotFound)
@@ -52,7 +51,7 @@ func writeVariationError(w http.ResponseWriter, err error) {
 		errors.Is(err, database.ErrVariationNoLetter):
 		http.Error(w, err.Error(), http.StatusConflict)
 	default:
-		http.Error(w, "Internal error", http.StatusInternalServerError)
+		serverError(w, r, "Internal error", err)
 	}
 }
 
@@ -92,8 +91,7 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 	if req.ScratchpadID > 0 {
 		pad, perr := h.DB.GetScratchpad(r.Context(), req.ScratchpadID)
 		if perr != nil {
-			log.Printf("create sketch: load pad %d: %v", req.ScratchpadID, perr)
-			http.Error(w, "Failed to load scratchpad", http.StatusInternalServerError)
+			serverError(w, r, "Failed to load scratchpad", perr)
 			return
 		}
 		if pad == nil || pad.UserID != session.Username {
@@ -133,7 +131,7 @@ func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	// Live default: a sketch created in a manuscript-linked scratchpad inherits
@@ -177,7 +175,7 @@ func (h *VariationHandlers) HandleListVariations(w http.ResponseWriter, r *http.
 	}
 	rows, err := h.DB.ListVariationsForPicker(r.Context(), session.Username, r.URL.Query().Get("q"))
 	if err != nil {
-		http.Error(w, "Failed to list variations", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list variations", err)
 		return
 	}
 	for i := range rows {
@@ -198,7 +196,7 @@ func (h *VariationHandlers) HandleListDeletedVariations(w http.ResponseWriter, r
 	}
 	rows, err := h.DB.ListDeletedVariations(r.Context(), session.Username, r.URL.Query().Get("q"))
 	if err != nil {
-		http.Error(w, "Failed to list deleted variations", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list deleted variations", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -216,7 +214,7 @@ func (h *VariationHandlers) HandleDeleteVariation(w http.ResponseWriter, r *http
 		return
 	}
 	if err := h.DB.SoftDeleteVariation(r.Context(), session.Username, id); err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -234,7 +232,7 @@ func (h *VariationHandlers) HandleRestoreVariation(w http.ResponseWriter, r *htt
 		return
 	}
 	if err := h.DB.RestoreVariation(r.Context(), session.Username, id); err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	h.writeVariationContext(w, r, session.Username, id)
@@ -255,7 +253,7 @@ func (h *VariationHandlers) variationID(w http.ResponseWriter, r *http.Request) 
 func (h *VariationHandlers) writeVariationContext(w http.ResponseWriter, r *http.Request, userID string, id int) {
 	out, err := h.DB.GetVariationContext(r.Context(), userID, id)
 	if err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	if out.Sketch.LinkedManuscriptID != 0 {
@@ -292,7 +290,7 @@ func (h *VariationHandlers) HandleGetVariationHome(w http.ResponseWriter, r *htt
 	}
 	spID, err := h.DB.VariationHomeScratchpad(r.Context(), session.Username, id)
 	if err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -317,7 +315,7 @@ func (h *VariationHandlers) HandleUpdateVariation(w http.ResponseWriter, r *http
 		return
 	}
 	if err := h.DB.UpdateVariationText(r.Context(), session.Username, id, req.Text); err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -347,7 +345,7 @@ func (h *VariationHandlers) HandleSetVariationState(w http.ResponseWriter, r *ht
 		return
 	}
 	if err := h.DB.SetVariationState(r.Context(), session.Username, id, req.State); err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -362,7 +360,7 @@ func (h *VariationHandlers) HandleFreezeAllVariations(w http.ResponseWriter, r *
 	}
 	sketchID := chi.URLParam(r, "sketch_id")
 	if err := h.DB.FreezeAllVariations(r.Context(), session.Username, sketchID); err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -390,7 +388,7 @@ func (h *VariationHandlers) HandleLinkSketch(w http.ResponseWriter, r *http.Requ
 		name = h.manuscriptDisplayName(r, req.ManuscriptID)
 	}
 	if err := h.DB.LinkSketch(r.Context(), session.Username, sketchID, req.ManuscriptID, name); err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -425,18 +423,22 @@ func (h *VariationHandlers) HandlePlacePlan(w http.ResponseWriter, r *http.Reque
 	}
 	ctx := r.Context()
 	mig, err := h.DB.GetLatestMigration(ctx, req.ManuscriptID)
-	if err != nil || mig == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load no migration for manuscript", err)
+		return
+	}
+	if mig == nil {
 		http.Error(w, "No migration for manuscript", http.StatusNotFound)
 		return
 	}
 	sentences, err := h.DB.GetSentencesByMigration(ctx, mig.MigrationID)
 	if err != nil {
-		http.Error(w, "Failed to load sentences", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load sentences", err)
 		return
 	}
 	sugs, err := h.DB.GetSuggestionsForMigration(ctx, mig.MigrationID, session.Username)
 	if err != nil {
-		http.Error(w, "Failed to load suggestions", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load suggestions", err)
 		return
 	}
 	sugMap := make(map[string]string, len(sugs))
@@ -572,7 +574,7 @@ func (h *VariationHandlers) HandleSketchHome(w http.ResponseWriter, r *http.Requ
 	sketchID := chi.URLParam(r, "sketch_id")
 	spid, ordinal, err := h.DB.SketchHome(r.Context(), session.Username, sketchID)
 	if err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -602,7 +604,7 @@ func (h *VariationHandlers) HandleCanonizeVariation(w http.ResponseWriter, r *ht
 	out, err := h.DB.CanonizeVariation(r.Context(), session.Username, id, req.ManuscriptID,
 		h.manuscriptDisplayName(r, req.ManuscriptID))
 	if err != nil {
-		writeVariationError(w, err)
+		writeVariationError(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

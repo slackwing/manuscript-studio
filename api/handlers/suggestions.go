@@ -70,7 +70,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 	// them; own-only otherwise (the reader experience).
 	seeOthers, err := userHasAction(ctx, h.DB, session.Username, manuscriptID, perm.SeeOthersEdits)
 	if err != nil {
-		http.Error(w, "Failed to check permissions", http.StatusInternalServerError)
+		serverError(w, r, "Failed to check permissions", err)
 		return
 	}
 	var suggestions []models.SuggestedChange
@@ -80,7 +80,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 		suggestions, err = h.DB.GetSuggestionsForMigration(ctx, migrationID, session.Username)
 	}
 	if err != nil {
-		http.Error(w, "Failed to load suggestions", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load suggestions", err)
 		return
 	}
 	if suggestions == nil {
@@ -92,7 +92,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 	// beta-readers file suggestions and wait for review.
 	canReview, err := userHasAction(ctx, h.DB, session.Username, manuscriptID, perm.ManageSuggestions)
 	if err != nil {
-		http.Error(w, "Failed to check permissions", http.StatusInternalServerError)
+		serverError(w, r, "Failed to check permissions", err)
 		return
 	}
 
@@ -143,7 +143,11 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 		return
 	}
 	migration, err := h.DB.GetMigrationByID(ctx, migrationID)
-	if err != nil || migration == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load migration", err)
+		return
+	}
+	if migration == nil {
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
@@ -153,8 +157,7 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 		return
 	}
 	if err != nil {
-		log.Printf("suggestions: review %s/%s: %v", sentenceID, req.Username, err)
-		http.Error(w, "Failed to set review", http.StatusInternalServerError)
+		serverError(w, r, "Failed to set review", err)
 		return
 	}
 	if !found {
@@ -176,7 +179,11 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 		return
 	}
 	mig, err := h.DB.GetMigrationByID(ctx, migrationID)
-	if err != nil || mig == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load migration", err)
+		return
+	}
+	if mig == nil {
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
@@ -198,8 +205,7 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 	}
 	n, err := h.DB.AcceptUncontested(ctx, migrationID, session.Username, body.Scope)
 	if err != nil {
-		log.Printf("suggestions: accept uncontested: %v", err)
-		http.Error(w, "Failed to accept", http.StatusInternalServerError)
+		serverError(w, r, "Failed to accept", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -242,7 +248,7 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 
 	orig, err := h.DB.GetSentenceTextsByIDs(ctx, []string{target, sentenceID})
 	if err != nil {
-		http.Error(w, "Failed to load sentence", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load sentence", err)
 		return
 	}
 	row, ok := orig[target]
@@ -253,7 +259,7 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 
 	if req.Text == row.Text {
 		if _, err := h.DB.DeleteSuggestion(ctx, target, session.Username); err != nil {
-			http.Error(w, "Failed to delete suggestion", http.StatusInternalServerError)
+			serverError(w, r, "Failed to delete suggestion", err)
 			return
 		}
 		h.refreshNoteDefaults(ctx, target)
@@ -271,8 +277,7 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 		saved, err = h.DB.UpsertSuggestion(ctx, target, session.Username, req.Text)
 	}
 	if err != nil {
-		log.Printf("suggestions: upsert for sentence %s: %v", target, err)
-		http.Error(w, "Failed to save suggestion", http.StatusInternalServerError)
+		serverError(w, r, "Failed to save suggestion", err)
 		return
 	}
 	h.refreshNoteDefaults(ctx, target)
@@ -302,7 +307,7 @@ func (h *SuggestionHandlers) HandleDeleteSuggestion(w http.ResponseWriter, r *ht
 		return
 	}
 	if _, err := h.DB.DeleteSuggestion(ctx, target, session.Username); err != nil {
-		http.Error(w, "Failed to delete suggestion", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete suggestion", err)
 		return
 	}
 	h.refreshNoteDefaults(ctx, target)
@@ -336,7 +341,7 @@ var forwardWait = 60 * time.Second
 func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.ResponseWriter, sentenceID string) (target string, forwarded bool, ok bool) {
 	migrationID, err := h.DB.GetMigrationIDForSentence(ctx, sentenceID)
 	if err != nil {
-		http.Error(w, "Failed to resolve sentence migration", http.StatusInternalServerError)
+		serverErrorCtx(ctx, w, "Failed to resolve sentence migration", err)
 		return "", false, false
 	}
 	if migrationID == 0 {
@@ -344,7 +349,11 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 		return "", false, false
 	}
 	m, err := h.DB.GetMigrationByID(ctx, migrationID)
-	if err != nil || m == nil {
+	if err != nil {
+		serverErrorCtx(ctx, w, "Failed to load migration", err)
+		return "", false, false
+	}
+	if m == nil {
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return "", false, false
 	}
@@ -352,7 +361,7 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 	for {
 		active, err := h.DB.HasActiveMigration(ctx, m.ManuscriptID)
 		if err != nil {
-			http.Error(w, "Failed to check migrations", http.StatusInternalServerError)
+			serverErrorCtx(ctx, w, "Failed to check migrations", err)
 			return "", false, false
 		}
 		if !active || time.Now().After(deadline) {
@@ -366,7 +375,7 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 	}
 	latest, err := h.DB.GetLatestMigration(ctx, m.ManuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to load latest migration", http.StatusInternalServerError)
+		serverErrorCtx(ctx, w, "Failed to load latest migration", err)
 		return "", false, false
 	}
 	if latest == nil || latest.MigrationID == migrationID {
@@ -374,8 +383,7 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 	}
 	to, err := h.DB.ForwardSentenceID(ctx, sentenceID, latest.MigrationID)
 	if err != nil {
-		log.Printf("suggestions: forward %s → migration %d: %v", sentenceID, latest.MigrationID, err)
-		http.Error(w, "Failed to forward the write", http.StatusInternalServerError)
+		serverErrorCtx(ctx, w, "Failed to forward the write", err)
 		return "", false, false
 	}
 	if to == "" {
@@ -404,19 +412,27 @@ func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *htt
 		return
 	}
 	m, err := h.DB.GetMigrationByID(ctx, migrationID)
-	if err != nil || m == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load migration", err)
+		return
+	}
+	if m == nil {
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
 	latest, err := h.DB.GetLatestMigration(ctx, m.ManuscriptID)
-	if err != nil || latest == nil {
-		http.Error(w, "Failed to load latest migration", http.StatusInternalServerError)
+	if err != nil {
+		serverError(w, r, "Failed to load latest migration", err)
+		return
+	}
+	if latest == nil {
+		http.Error(w, "Manuscript has no migration yet", http.StatusNotFound)
 		return
 	}
 	to := sentenceID
 	if latest.MigrationID != migrationID {
 		if to, err = h.DB.ForwardSentenceID(ctx, sentenceID, latest.MigrationID); err != nil {
-			http.Error(w, "Failed to forward", http.StatusInternalServerError)
+			serverError(w, r, "Failed to forward", err)
 			return
 		}
 	}
@@ -484,7 +500,11 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 		return
 	}
 	manuscript, err := h.DB.GetManuscriptByID(ctx, manuscriptID)
-	if err != nil || manuscript == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load manuscript", err)
+		return
+	}
+	if manuscript == nil {
 		http.Error(w, "Manuscript not found", http.StatusNotFound)
 		return
 	}
@@ -523,8 +543,7 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 	}
 	exists, err := gitRepo.LocalBranchExists(ctx, branch)
 	if err != nil {
-		log.Printf("suggestions: check branch %s: %v", branch, err)
-		http.Error(w, "Failed to check branch", http.StatusInternalServerError)
+		serverError(w, r, "Failed to check branch", err)
 		return
 	}
 
@@ -597,7 +616,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	// Stale-migration guard: only push from the latest migration.
 	latest, err := h.DB.GetLatestMigration(ctx, manuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to load latest migration", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load latest migration", err)
 		return
 	}
 	if latest == nil {
@@ -617,7 +636,11 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	}
 
 	manuscript, err := h.DB.GetManuscriptByID(ctx, manuscriptID)
-	if err != nil || manuscript == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load manuscript", err)
+		return
+	}
+	if manuscript == nil {
 		http.Error(w, "Manuscript not found", http.StatusNotFound)
 		return
 	}
@@ -635,7 +658,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	// for pre-v3.2 data: earliest review wins, and we log the anomaly.
 	allRows, err := h.DB.GetAllSuggestionsForMigration(ctx, migrationID)
 	if err != nil {
-		http.Error(w, "Failed to load suggestions", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load suggestions", err)
 		return
 	}
 	unreviewed := map[string]bool{}
@@ -675,7 +698,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	// (by design — CANONICALIZE_PLAN.md).
 	allSentences, err := h.DB.GetSentencesByMigration(ctx, migrationID)
 	if err != nil {
-		http.Error(w, "Failed to load migration sentences", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load migration sentences", err)
 		return
 	}
 	orderedIDs := make([]string, 0, len(allSentences))
@@ -730,8 +753,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	// Clone is a no-op when present, and the base commit is reachable from
 	// origin by definition (it was migrated from there).
 	if err := gitRepo.Clone(ctx); err != nil {
-		log.Printf("suggestions: push clone %s: %v", manuscript.Name, err)
-		http.Error(w, "Failed to prepare repository", http.StatusInternalServerError)
+		serverError(w, r, "Failed to prepare repository", err)
 		return
 	}
 
@@ -743,8 +765,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	segmanPath := segmanSiblingPath(manuscript.FilePath)
 	hasSegman, err := gitRepo.PathExistsAtCommit(ctx, latest.CommitHash, segmanPath)
 	if err != nil {
-		log.Printf("suggestions: probe segman sibling %s: %v", segmanPath, err)
-		http.Error(w, "Failed to probe segman sibling", http.StatusInternalServerError)
+		serverError(w, r, "Failed to probe segman sibling", err)
 		return
 	}
 	if hasSegman {
@@ -769,8 +790,7 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	// we own it.
 	commitSHA, err := gitRepo.WriteCommitPushBranch(ctx, latest.CommitHash, branch, files, message, true, session.Username, authorEmail)
 	if err != nil {
-		log.Printf("suggestions: push branch %s: %v", branch, err)
-		http.Error(w, "Failed to push branch", http.StatusInternalServerError)
+		serverError(w, r, "Failed to push branch", err)
 		return
 	}
 
@@ -801,8 +821,7 @@ func (h *SuggestionHandlers) commitLocalSuggestions(
 	head, err := gitRepo.GetLatestCommitHash(ctx)
 	if err != nil {
 		unlock()
-		log.Printf("suggestions: local HEAD %s: %v", manuscript.Name, err)
-		http.Error(w, "Failed to read local repo", http.StatusInternalServerError)
+		serverErrorCtx(ctx, w, "Failed to read local repo", err)
 		return
 	}
 	// The stale-migration guard already ran, but a commit whose migration
@@ -824,8 +843,7 @@ func (h *SuggestionHandlers) commitLocalSuggestions(
 	commitSHA, err := gitRepo.WriteCommitPushBranch(ctx, latest.CommitHash, manuscript.Branch(), files, message, false, username, authorEmail)
 	unlock()
 	if err != nil {
-		log.Printf("suggestions: local commit %s: %v", manuscript.Name, err)
-		http.Error(w, "Failed to commit", http.StatusInternalServerError)
+		serverErrorCtx(ctx, w, "Failed to commit", err)
 		return
 	}
 
@@ -895,7 +913,7 @@ func (h *SuggestionHandlers) HandleSuggestionHistory(w http.ResponseWriter, r *h
 	}
 	options, err := userManuscriptOptions(ctx, h.DB, h.Config, session.Username)
 	if err != nil {
-		http.Error(w, "Failed to load manuscripts", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load manuscripts", err)
 		return
 	}
 	names := map[int]string{}
@@ -917,8 +935,7 @@ func (h *SuggestionHandlers) HandleSuggestionHistory(w http.ResponseWriter, r *h
 	}
 	events, err := h.DB.GetSuggestionReviewEvents(ctx, seeAll, ownOnly, session.Username, limit)
 	if err != nil {
-		log.Printf("suggestions: history for %s: %v", session.Username, err)
-		http.Error(w, "Failed to load history", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load history", err)
 		return
 	}
 	if events == nil {

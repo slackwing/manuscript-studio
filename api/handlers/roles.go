@@ -14,7 +14,6 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -63,8 +62,7 @@ func (h *RoleHandlers) HandleGetPeople(w http.ResponseWriter, r *http.Request) {
 
 	members, err := h.DB.ListRoleMembers(r.Context(), manuscriptID)
 	if err != nil {
-		log.Printf("people: list members: %v", err)
-		http.Error(w, "Failed to list people", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list people", err)
 		return
 	}
 	sort.SliceStable(members, func(i, j int) bool {
@@ -86,7 +84,7 @@ func (h *RoleHandlers) HandleGetPeople(w http.ResponseWriter, r *http.Request) {
 
 	viewerRoles, err := h.DB.GetRolesForUser(r.Context(), session.Username, manuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to load roles", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load roles", err)
 		return
 	}
 	manageable := []string{}
@@ -139,7 +137,7 @@ func (h *RoleHandlers) HandleGrantRole(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := h.DB.GetUserByUsername(r.Context(), req.Username)
 	if err != nil {
-		http.Error(w, "Failed to look up user", http.StatusInternalServerError)
+		serverError(w, r, "Failed to look up user", err)
 		return
 	}
 	if user == nil {
@@ -147,8 +145,7 @@ func (h *RoleHandlers) HandleGrantRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.DB.GrantRole(r.Context(), req.Username, manuscriptID, req.Role); err != nil {
-		log.Printf("roles: grant %s/%s on %d: %v", req.Username, req.Role, manuscriptID, err)
-		http.Error(w, "Failed to grant role", http.StatusInternalServerError)
+		serverError(w, r, "Failed to grant role", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -168,8 +165,7 @@ func (h *RoleHandlers) HandleRevokeRole(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		log.Printf("roles: revoke %s/%s on %d: %v", req.Username, req.Role, manuscriptID, err)
-		http.Error(w, "Failed to revoke role", http.StatusInternalServerError)
+		serverError(w, r, "Failed to revoke role", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

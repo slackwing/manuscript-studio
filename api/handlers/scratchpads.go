@@ -56,7 +56,7 @@ func (h *ScratchpadHandlers) requireOwnedScratchpad(w http.ResponseWriter, r *ht
 	}
 	s, err := h.DB.GetScratchpad(r.Context(), id)
 	if err != nil {
-		http.Error(w, "Failed to load scratchpad", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load scratchpad", err)
 		return nil, false
 	}
 	if s == nil || s.UserID != username {
@@ -73,7 +73,7 @@ func (h *ScratchpadHandlers) HandleList(w http.ResponseWriter, r *http.Request) 
 	}
 	pads, err := h.DB.ListScratchpads(r.Context(), session.Username)
 	if err != nil {
-		http.Error(w, "Failed to list scratchpads", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list scratchpads", err)
 		return
 	}
 	if pads == nil {
@@ -94,7 +94,7 @@ func (h *ScratchpadHandlers) HandleCreate(w http.ResponseWriter, r *http.Request
 	_ = json.NewDecoder(r.Body).Decode(&req) // empty body → Untitled
 	s, err := h.DB.CreateScratchpad(r.Context(), session.Username, req.Title)
 	if err != nil {
-		http.Error(w, "Failed to create scratchpad", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create scratchpad", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -156,7 +156,7 @@ func (h *ScratchpadHandlers) HandleLinkScratchpad(w http.ResponseWriter, r *http
 	}
 
 	if err := h.DB.LinkScratchpad(r.Context(), s.ScratchpadID, manuscriptID); err != nil {
-		http.Error(w, "Failed to link scratchpad", http.StatusInternalServerError)
+		serverError(w, r, "Failed to link scratchpad", err)
 		return
 	}
 
@@ -206,7 +206,7 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 		title = s.Title
 	}
 	if err := h.DB.UpdateScratchpad(r.Context(), s.ScratchpadID, title, req.Doc); err != nil {
-		http.Error(w, "Failed to save scratchpad", http.StatusInternalServerError)
+		serverError(w, r, "Failed to save scratchpad", err)
 		return
 	}
 	// The doc is the truth for which notes sit in this pad; mirror it into
@@ -229,7 +229,7 @@ func (h *ScratchpadHandlers) HandleDelete(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err := h.DB.SoftDeleteScratchpad(r.Context(), s.ScratchpadID); err != nil {
-		http.Error(w, "Failed to delete scratchpad", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete scratchpad", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -246,7 +246,7 @@ func (h *ScratchpadHandlers) HandleOpened(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err := h.DB.TouchScratchpadOpened(r.Context(), s.ScratchpadID); err != nil {
-		http.Error(w, "Failed to stamp", http.StatusInternalServerError)
+		serverError(w, r, "Failed to stamp", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -283,12 +283,12 @@ func (h *ScratchpadHandlers) HandleUploadImage(w http.ResponseWriter, r *http.Re
 	}
 	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {
-		http.Error(w, "Failed to generate id", http.StatusInternalServerError)
+		serverError(w, r, "Failed to generate id", err)
 		return
 	}
 	imageID := hex.EncodeToString(buf)
 	if err := h.DB.CreateScratchpadImage(r.Context(), session.Username, imageID, contentType, data); err != nil {
-		http.Error(w, "Failed to store image", http.StatusInternalServerError)
+		serverError(w, r, "Failed to store image", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -306,7 +306,7 @@ func (h *ScratchpadHandlers) HandleGetImage(w http.ResponseWriter, r *http.Reque
 	imageID := chi.URLParam(r, "image_id")
 	userID, contentType, data, err := h.DB.GetScratchpadImage(r.Context(), imageID)
 	if err != nil {
-		http.Error(w, "Failed to load image", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load image", err)
 		return
 	}
 	if userID == "" || userID != session.Username {

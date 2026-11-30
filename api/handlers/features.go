@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -89,8 +88,7 @@ func (h *FeatureHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 		value = "1"
 	}
 	if err := h.DB.SetUserPref(r.Context(), username, featureKey(name), value); err != nil {
-		log.Printf("features: set %s for %s: %v", name, username, err)
-		http.Error(w, "Failed to save", http.StatusInternalServerError)
+		serverError(w, r, "Failed to save", err)
 		return
 	}
 	if name == "mantras" {
@@ -101,8 +99,7 @@ func (h *FeatureHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 			err = h.DB.DeleteSystemBoard(r.Context(), username, "mantras")
 		}
 		if err != nil {
-			log.Printf("features: mantras board for %s: %v", username, err)
-			http.Error(w, "Failed to update the Mantras board", http.StatusInternalServerError)
+			serverError(w, r, "Failed to update the Mantras board", err)
 			return
 		}
 	}

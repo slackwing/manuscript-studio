@@ -95,8 +95,7 @@ func (h *BoardHandlers) own(w http.ResponseWriter, r *http.Request, username str
 	}
 	b, err := h.DB.GetBoard(r.Context(), username, id)
 	if err != nil {
-		log.Printf("boards: get %d: %v", id, err)
-		http.Error(w, "Failed to load board", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load board", err)
 		return nil
 	}
 	if b == nil {
@@ -129,8 +128,7 @@ func (h *BoardHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 	boards, err := h.DB.ListBoards(r.Context(), username)
 	if err != nil {
-		log.Printf("boards: list: %v", err)
-		http.Error(w, "Failed to list boards", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list boards", err)
 		return
 	}
 	out := make([]boardOut, 0, len(boards))
@@ -170,8 +168,7 @@ func (h *BoardHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	b, err := h.DB.CreateBoard(r.Context(), username, name, req.ManuscriptIDs)
 	if err != nil {
-		log.Printf("boards: create: %v", err)
-		http.Error(w, "Failed to create board", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create board", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -215,8 +212,7 @@ func (h *BoardHandlers) HandleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := h.DB.BoardNotes(r.Context(), username, b)
 	if err != nil {
-		log.Printf("boards: notes %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to list the board's notes", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list the board's notes", err)
 		return
 	}
 	nameOf, manuscripts := h.nameOf(r, username)
@@ -269,8 +265,7 @@ func (h *BoardHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := h.DB.UpdateBoard(r.Context(), username, b.BoardID, req.Name, req.ManuscriptIDs, req.Sort)
 	if err != nil {
-		log.Printf("boards: update %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to update board", http.StatusInternalServerError)
+		serverError(w, r, "Failed to update board", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -292,8 +287,7 @@ func (h *BoardHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.DB.DeleteBoard(r.Context(), username, b.BoardID); err != nil {
-		log.Printf("boards: delete %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to delete board", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete board", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -311,8 +305,7 @@ func (h *BoardHandlers) HandleListRules(w http.ResponseWriter, r *http.Request) 
 	}
 	rules, err := h.DB.ListBoardRules(r.Context(), username, b.BoardID)
 	if err != nil {
-		log.Printf("boards: rules %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to list rules", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list rules", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -388,8 +381,7 @@ func (h *BoardHandlers) HandleDeleteRule(w http.ResponseWriter, r *http.Request)
 	}
 	okDel, err := h.DB.DeleteBoardRule(r.Context(), username, b.BoardID, id)
 	if err != nil {
-		log.Printf("boards: delete rule %d on %d: %v", id, b.BoardID, err)
-		http.Error(w, "Failed to delete rule", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete rule", err)
 		return
 	}
 	if !okDel {
@@ -443,14 +435,12 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 	ctx := r.Context()
 	rules, err := h.DB.ListBoardRules(ctx, username, b.BoardID)
 	if err != nil {
-		log.Printf("boards: rules %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to load board", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load board", err)
 		return
 	}
 	current, err := h.DB.BoardNotes(ctx, username, b)
 	if err != nil {
-		log.Printf("boards: notes %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to load board", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load board", err)
 		return
 	}
 	pick, hasRoom := database.BoardPick(b, rules, current)
@@ -488,14 +478,12 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 		note.ManuscriptID = p.ManuscriptID
 	}
 	if err := h.DB.CreateFreeNote(ctx, note); err != nil {
-		log.Printf("boards: create note on %d: %v", b.BoardID, err)
-		http.Error(w, "Failed to create note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create note", err)
 		return
 	}
 	for _, tag := range p.Tags {
 		if err := h.DB.AddTagToNote(ctx, note.NoteID, tag, username); err != nil {
-			log.Printf("boards: tag %q on note %d: %v", tag, note.NoteID, err)
-			http.Error(w, "Failed to tag the note", http.StatusInternalServerError)
+			serverError(w, r, "Failed to tag the note", err)
 			return
 		}
 	}

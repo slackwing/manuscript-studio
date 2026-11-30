@@ -44,7 +44,7 @@ func (h *MigrationHandlers) HandleGetMigrations(w http.ResponseWriter, r *http.R
 
 	migrations, err := h.DB.GetMigrations(ctx, manuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to get migrations", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get migrations", err)
 		return
 	}
 
@@ -71,7 +71,7 @@ func (h *MigrationHandlers) HandleGetLatestMigration(w http.ResponseWriter, r *h
 
 	migration, err := h.DB.GetLatestMigration(ctx, manuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to get latest migration", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get latest migration", err)
 		return
 	}
 	if migration == nil {
@@ -111,14 +111,18 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 	}
 
 	migration, err := h.DB.GetMigrationByID(ctx, migrationID)
-	if err != nil || migration == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load migration", err)
+		return
+	}
+	if migration == nil {
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
 
 	sentences, err := h.DB.GetSentencesByMigration(ctx, migrationID)
 	if err != nil {
-		http.Error(w, "Failed to get sentences", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get sentences", err)
 		return
 	}
 
@@ -139,14 +143,12 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 	// see them (hidden flags are viewer-relative).
 	seeOthers, err := userHasAction(ctx, h.DB, session.Username, migration.ManuscriptID, perm.SeeOthersNotes)
 	if err != nil {
-		log.Printf("migrations: roles for %s on manuscript %d: %v", session.Username, migration.ManuscriptID, err)
-		http.Error(w, "Failed to get notes", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get notes", err)
 		return
 	}
 	notes, err := h.DB.GetNotesByMigration(ctx, migration.MigrationID, session.Username, seeOthers)
 	if err != nil {
-		log.Printf("migrations: get notes for migration %d: %v", migration.MigrationID, err)
-		http.Error(w, "Failed to get notes", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get notes", err)
 		return
 	}
 	if notes == nil {
@@ -202,7 +204,7 @@ func (h *MigrationHandlers) HandleGetSentenceHistory(w http.ResponseWriter, r *h
 
 	currentSentences, err := h.DB.GetSentencesByMigration(ctx, migrationID)
 	if err != nil {
-		http.Error(w, "Failed to load sentences", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load sentences", err)
 		return
 	}
 
@@ -231,7 +233,7 @@ func (h *MigrationHandlers) HandleGetSentenceHistory(w http.ResponseWriter, r *h
 		}
 		fetched, err := h.DB.GetSentenceTextsByIDs(ctx, ids)
 		if err != nil {
-			http.Error(w, "Failed to walk sentence history", http.StatusInternalServerError)
+			serverError(w, r, "Failed to walk sentence history", err)
 			return
 		}
 
@@ -281,8 +283,7 @@ func (h *MigrationHandlers) HandleGetOutline(w http.ResponseWriter, r *http.Requ
 
 	sentences, err := h.DB.GetSentencesByMigration(ctx, migrationID)
 	if err != nil {
-		log.Printf("outline: get sentences for migration %d: %v", migrationID, err)
-		http.Error(w, "Failed to load sentences", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load sentences", err)
 		return
 	}
 
@@ -311,14 +312,18 @@ func (h *MigrationHandlers) HandleGetWordcountHistory(w http.ResponseWriter, r *
 	}
 	rows, err := h.DB.ListWordcountHistory(r.Context(), manuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to load wordcount history", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load wordcount history", err)
 		return
 	}
 	// The stats pane's one fetch: history rows PLUS the metadata its header
 	// and extrapolations need (birthday, word goal).
 	m, err := h.DB.GetManuscriptByID(r.Context(), manuscriptID)
-	if err != nil || m == nil {
-		http.Error(w, "Failed to load manuscript", http.StatusInternalServerError)
+	if err != nil {
+		serverError(w, r, "Failed to load manuscript", err)
+		return
+	}
+	if m == nil {
+		http.Error(w, "Manuscript not found", http.StatusNotFound)
 		return
 	}
 	newAccepted, err := h.DB.AcceptedNewWords(r.Context(), manuscriptID)
@@ -359,7 +364,11 @@ func (h *MigrationHandlers) HandleGetManuscriptMeta(w http.ResponseWriter, r *ht
 		return
 	}
 	m, err := h.DB.GetManuscriptByID(r.Context(), manuscriptID)
-	if err != nil || m == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load row", err)
+		return
+	}
+	if m == nil {
 		http.Error(w, "Not found", http.StatusNotFound)
 		return
 	}
@@ -412,8 +421,7 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 	}
 	m, err := h.DB.UpdateManuscriptMeta(r.Context(), manuscriptID, birthday, body.WordGoal, body.DisplayName)
 	if err != nil {
-		log.Printf("update manuscript meta %d: %v", manuscriptID, err)
-		http.Error(w, "Failed to update manuscript", http.StatusInternalServerError)
+		serverError(w, r, "Failed to update manuscript", err)
 		return
 	}
 	if m == nil {

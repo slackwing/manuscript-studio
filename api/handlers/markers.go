@@ -44,8 +44,7 @@ func (h *MarkerHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 	markers, err := h.DB.ListMarkerSymbols(r.Context(), session.Username)
 	if err != nil {
-		log.Printf("markers: list: %v", err)
-		http.Error(w, "Failed to list marker symbols", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list marker symbols", err)
 		return
 	}
 	display, err := h.DB.GetUserPref(r.Context(), session.Username, "marker_display")
@@ -77,8 +76,7 @@ func (h *MarkerHandlers) HandleSetDisplay(w http.ResponseWriter, r *http.Request
 		val = "on"
 	}
 	if err := h.DB.SetUserPref(r.Context(), session.Username, "marker_display", val); err != nil {
-		log.Printf("markers: set display: %v", err)
-		http.Error(w, "Failed to save", http.StatusInternalServerError)
+		serverError(w, r, "Failed to save", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -116,8 +114,7 @@ func (h *MarkerHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.DB.UpsertMarkerSymbol(r.Context(), session.Username, slug, body.Symbol, body.Attention); err != nil {
-		log.Printf("markers: set %s: %v", slug, err)
-		http.Error(w, "Failed to save marker symbol", http.StatusInternalServerError)
+		serverError(w, r, "Failed to save marker symbol", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -136,8 +133,7 @@ func (h *MarkerHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.DB.DeleteMarkerSymbol(r.Context(), session.Username, slug); err != nil {
-		log.Printf("markers: delete %s: %v", slug, err)
-		http.Error(w, "Failed to delete marker symbol", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete marker symbol", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

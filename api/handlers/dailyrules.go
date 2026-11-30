@@ -51,8 +51,7 @@ func (h *DailyRuleHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 	rules, err := h.DB.ListDailyRules(r.Context(), session.Username)
 	if err != nil {
-		log.Printf("daily-rules: list: %v", err)
-		http.Error(w, "Failed to list rules", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list rules", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -115,8 +114,7 @@ func (h *DailyRuleHandlers) HandleDelete(w http.ResponseWriter, r *http.Request)
 	}
 	ok, err := h.DB.DeleteDailyRule(r.Context(), session.Username, id)
 	if err != nil {
-		log.Printf("daily-rules: delete %d: %v", id, err)
-		http.Error(w, "Failed to delete rule", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete rule", err)
 		return
 	}
 	if !ok {

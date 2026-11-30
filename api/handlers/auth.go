@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -137,13 +138,13 @@ func (h *AuthHandlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 
 	token, err := h.SessionStore.Create(req.Username)
 	if err != nil {
-		http.Error(w, "Failed to create session", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create session", err)
 		return
 	}
 
 	session, ok := h.SessionStore.Get(token)
 	if !ok {
-		http.Error(w, "Failed to create session", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create session", errors.New("new session not readable"))
 		return
 	}
 
@@ -248,7 +249,7 @@ func (h *AuthHandlers) HandleGetSession(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 	options, err := h.userManuscriptOptions(ctx, session.Username)
 	if err != nil {
-		http.Error(w, "Failed to get manuscript access", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get manuscript access", err)
 		return
 	}
 
@@ -298,7 +299,7 @@ func (h *AuthHandlers) HandleSetLastManuscript(w http.ResponseWriter, r *http.Re
 	}
 	hasAccess, err := h.DB.HasAnyRole(ctx, session.Username, m.ManuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to check access", http.StatusInternalServerError)
+		serverError(w, r, "Failed to check access", err)
 		return
 	}
 	if !hasAccess {
@@ -307,7 +308,7 @@ func (h *AuthHandlers) HandleSetLastManuscript(w http.ResponseWriter, r *http.Re
 	}
 
 	if err := h.DB.SetLastManuscriptName(ctx, session.Username, req.ManuscriptName); err != nil {
-		http.Error(w, "Failed to record last manuscript", http.StatusInternalServerError)
+		serverError(w, r, "Failed to record last manuscript", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 	"regexp"
 
@@ -37,8 +36,7 @@ func (h *TaskTypeHandlers) RequireEditor(next http.Handler) http.Handler {
 		}
 		ok, err := h.DB.HasRoleAnywhere(r.Context(), session.Username, "admin")
 		if err != nil {
-			log.Printf("task types: role check for %s: %v", session.Username, err)
-			http.Error(w, "Failed to check permissions", http.StatusInternalServerError)
+			serverError(w, r, "Failed to check permissions", err)
 			return
 		}
 		if !ok {
@@ -62,8 +60,7 @@ func validTaskTypeColor(c string) bool {
 func (h *TaskTypeHandlers) HandleList(w http.ResponseWriter, r *http.Request) {
 	types, err := h.DB.ListTaskTypes(r.Context())
 	if err != nil {
-		log.Printf("task-types: list: %v", err)
-		http.Error(w, "Failed to list task types", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list task types", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -95,8 +92,7 @@ func (h *TaskTypeHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) 
 		isTask = *body.IsTask
 	}
 	if err := h.DB.AddTaskTypes(r.Context(), body.Names, isTask); err != nil {
-		log.Printf("task-types: add %v: %v", body.Names, err)
-		http.Error(w, "Failed to add task types", http.StatusInternalServerError)
+		serverError(w, r, "Failed to add task types", err)
 		return
 	}
 	h.HandleList(w, r)
@@ -108,8 +104,7 @@ func (h *TaskTypeHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) 
 	name := chi.URLParam(r, "name")
 	ok, err := h.DB.DeleteTaskType(r.Context(), name)
 	if err != nil {
-		log.Printf("task-types: delete %s: %v", name, err)
-		http.Error(w, "Failed to delete task type", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete task type", err)
 		return
 	}
 	if !ok {
@@ -131,8 +126,7 @@ func (h *TaskTypeHandlers) HandleReorder(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := h.DB.SetTaskTypeOrder(r.Context(), body.Names); err != nil {
-		log.Printf("task-types: reorder: %v", err)
-		http.Error(w, "Failed to reorder task types", http.StatusInternalServerError)
+		serverError(w, r, "Failed to reorder task types", err)
 		return
 	}
 	h.HandleList(w, r)
@@ -152,8 +146,7 @@ func (h *TaskTypeHandlers) HandleSetScoresPoints(w http.ResponseWriter, r *http.
 	}
 	ok, err := h.DB.SetTaskTypeScoresPoints(r.Context(), name, *body.ScoresPoints)
 	if err != nil {
-		log.Printf("task-types: points %s=%v: %v", name, *body.ScoresPoints, err)
-		http.Error(w, "Failed to set points", http.StatusInternalServerError)
+		serverError(w, r, "Failed to set points", err)
 		return
 	}
 	if !ok {
@@ -174,8 +167,7 @@ func (h *TaskTypeHandlers) HandleSetColor(w http.ResponseWriter, r *http.Request
 	}
 	ok, err := h.DB.SetTaskTypeColor(r.Context(), name, body.Color)
 	if err != nil {
-		log.Printf("task-types: color %s=%s: %v", name, body.Color, err)
-		http.Error(w, "Failed to set color", http.StatusInternalServerError)
+		serverError(w, r, "Failed to set color", err)
 		return
 	}
 	if !ok {

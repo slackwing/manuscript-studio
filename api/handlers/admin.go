@@ -114,8 +114,7 @@ func (h *AdminHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 	// out over the DB rows bound to it.
 	rows, err := h.DB.GetManuscriptsByGitRepoName(r.Context(), repo.Name)
 	if err != nil {
-		http.Error(w, "failed to look up manuscripts", http.StatusInternalServerError)
-		log.Printf("webhook: manuscripts for repo %q: %v", repo.Name, err)
+		serverError(w, r, "failed to look up manuscripts", err)
 		return
 	}
 	if len(rows) == 0 {
@@ -169,8 +168,7 @@ func (h *AdminHandlers) HandleSync(w http.ResponseWriter, r *http.Request) {
 
 	m, err := h.DB.GetManuscriptByName(r.Context(), req.ManuscriptName)
 	if err != nil {
-		http.Error(w, "failed to look up manuscript", http.StatusInternalServerError)
-		log.Printf("sync: %v", err)
+		serverError(w, r, "failed to look up manuscript", err)
 		return
 	}
 	if m == nil {
@@ -197,8 +195,7 @@ func (h *AdminHandlers) HandleStatus(w http.ResponseWriter, r *http.Request) {
 
 	active, err := h.DB.GetActiveMigrations(r.Context())
 	if err != nil {
-		http.Error(w, "failed to query migrations", http.StatusInternalServerError)
-		log.Printf("HandleStatus: %v", err)
+		serverError(w, r, "failed to query migrations", err)
 		return
 	}
 
@@ -241,7 +238,7 @@ func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request)
 
 	hash, err := auth.HashPassword(req.Password)
 	if err != nil {
-		http.Error(w, "Failed to hash password", http.StatusInternalServerError)
+		serverError(w, r, "Failed to hash password", err)
 		return
 	}
 
@@ -252,8 +249,7 @@ func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request)
 		    SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role
 	`
 	if _, err := h.DB.Pool.Exec(r.Context(), query, req.Username, hash, req.Role); err != nil {
-		log.Printf("Failed to upsert user %s: %v", req.Username, err)
-		http.Error(w, "Failed to create user", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create user", err)
 		return
 	}
 
@@ -296,14 +292,17 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 	}
 
 	m, err := h.DB.GetManuscriptByName(r.Context(), req.ManuscriptName)
-	if err != nil || m == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load manuscript", err)
+		return
+	}
+	if m == nil {
 		http.Error(w, "Manuscript not found", http.StatusNotFound)
 		return
 	}
 	for _, role := range req.Roles {
 		if err := h.DB.GrantRole(r.Context(), req.Username, m.ManuscriptID, role); err != nil {
-			log.Printf("Failed to grant %s %s on %s: %v", req.Username, role, req.ManuscriptName, err)
-			http.Error(w, "Failed to grant access", http.StatusInternalServerError)
+			serverError(w, r, "Failed to grant access", err)
 			return
 		}
 	}
@@ -377,8 +376,7 @@ func (h *AdminHandlers) startMigration(ctx context.Context, w http.ResponseWrite
 			http.Error(w, "migration for this commit is already pending or completed", http.StatusConflict)
 			return
 		}
-		http.Error(w, "failed to start migration", http.StatusInternalServerError)
-		log.Printf("startMigration: %v", err)
+		serverErrorCtx(ctx, w, "failed to start migration", err)
 		return
 	}
 
@@ -546,7 +544,7 @@ func (h *AdminHandlers) runMigration(migrationID int, m *models.Manuscript, comm
 func (h *AdminHandlers) HandleWordcountCompute(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.ComputeWordcountHistory(r.Context(), h.Config.WordcountHistory.Location())
 	if err != nil {
-		http.Error(w, "Wordcount compute failed: "+err.Error(), http.StatusInternalServerError)
+		serverError(w, r, "Wordcount compute failed: "+err.Error(), err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

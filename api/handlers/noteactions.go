@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -45,8 +44,7 @@ func (h *NoteActionHandlers) HandleSetDate(w http.ResponseWriter, r *http.Reques
 	tz := h.Config.WordcountHistory.Location().String()
 	ok, err := h.DB.SetNoteActionDate(r.Context(), session.Username, body.Kind, body.ID, body.Date, tz)
 	if err != nil {
-		log.Printf("note-actions: set date %s/%d → %s: %v", body.Kind, body.ID, body.Date, err)
-		http.Error(w, "Failed to set action date", http.StatusInternalServerError)
+		serverError(w, r, "Failed to set action date", err)
 		return
 	}
 	if !ok {
@@ -66,8 +64,7 @@ func (h *NoteActionHandlers) HandleList(w http.ResponseWriter, r *http.Request) 
 	}
 	actions, err := h.DB.ListNoteActions(r.Context(), session.Username, 20)
 	if err != nil {
-		log.Printf("note-actions: list: %v", err)
-		http.Error(w, "Failed to list note actions", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list note actions", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -90,8 +87,7 @@ func (h *NoteActionHandlers) HandleGetNote(w http.ResponseWriter, r *http.Reques
 	}
 	n, err := h.DB.GetHomeNoteByID(r.Context(), session.Username, noteID)
 	if err != nil {
-		log.Printf("note-actions: get note %d: %v", noteID, err)
-		http.Error(w, "Failed to load note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load note", err)
 		return
 	}
 	if n == nil {
@@ -133,8 +129,7 @@ func (h *NoteActionHandlers) HandleUnaward(w http.ResponseWriter, r *http.Reques
 	}
 	ok, err := h.DB.DeletePointEvent(r.Context(), id, session.Username)
 	if err != nil {
-		log.Printf("note-actions: unaward %d: %v", id, err)
-		http.Error(w, "Failed to unaward points", http.StatusInternalServerError)
+		serverError(w, r, "Failed to unaward points", err)
 		return
 	}
 	if !ok {
@@ -167,8 +162,7 @@ func (h *NoteActionHandlers) HandleEditPoints(w http.ResponseWriter, r *http.Req
 	}
 	ok, err := h.DB.UpdatePointEvent(r.Context(), id, session.Username, body.Points)
 	if err != nil {
-		log.Printf("note-actions: edit points %d → %d: %v", id, body.Points, err)
-		http.Error(w, "Failed to edit points", http.StatusInternalServerError)
+		serverError(w, r, "Failed to edit points", err)
 		return
 	}
 	if !ok {
@@ -192,8 +186,7 @@ func (h *NoteActionHandlers) noteUndo(w http.ResponseWriter, r *http.Request,
 	}
 	ok, err := undo(session.Username, id)
 	if err != nil {
-		log.Printf("note-actions: %s %d: %v", verb, id, err)
-		http.Error(w, "Failed to "+verb+" note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to "+verb+" note", err)
 		return
 	}
 	if !ok {

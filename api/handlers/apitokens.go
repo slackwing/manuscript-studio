@@ -69,8 +69,7 @@ func (h *AdminHandlers) HandleCreateAPIToken(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err != nil {
-		log.Printf("api-tokens: create for %s: %v", req.Username, err)
-		http.Error(w, "Failed to create token", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create token", err)
 		return
 	}
 	log.Printf("api-tokens: minted %s (%q, %v) for %s", t.Prefix, t.Name, t.Scopes, t.Username)
@@ -84,8 +83,7 @@ func (h *AdminHandlers) HandleCreateAPIToken(w http.ResponseWriter, r *http.Requ
 func (h *AdminHandlers) HandleListAPITokens(w http.ResponseWriter, r *http.Request) {
 	tokens, err := h.APITokens.List(r.Context(), r.URL.Query().Get("username"))
 	if err != nil {
-		log.Printf("api-tokens: list: %v", err)
-		http.Error(w, "Failed to list tokens", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list tokens", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -101,8 +99,7 @@ func (h *AdminHandlers) HandleRevokeAPIToken(w http.ResponseWriter, r *http.Requ
 	}
 	ok, err := h.APITokens.Revoke(r.Context(), id)
 	if err != nil {
-		log.Printf("api-tokens: revoke %d: %v", id, err)
-		http.Error(w, "Failed to revoke token", http.StatusInternalServerError)
+		serverError(w, r, "Failed to revoke token", err)
 		return
 	}
 	if !ok {

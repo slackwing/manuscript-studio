@@ -102,7 +102,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 
 	options, err := userManuscriptOptions(ctx, h.DB, h.Config, session.Username)
 	if err != nil {
-		http.Error(w, "Failed to list manuscripts", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list manuscripts", err)
 		return
 	}
 	opened, err := h.DB.GetManuscriptOpenedMap(ctx, session.Username)
@@ -153,7 +153,7 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 
 	pads, err := h.DB.ListScratchpadsWithDocs(ctx, session.Username)
 	if err != nil {
-		http.Error(w, "Failed to list scratchpads", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list scratchpads", err)
 		return
 	}
 	scratchpads := make([]homeScratchpad, 0, len(pads))
@@ -250,7 +250,7 @@ func (h *HomeHandlers) HandleManuscriptOpened(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err := h.DB.UpsertManuscriptOpened(r.Context(), session.Username, manuscriptID); err != nil {
-		http.Error(w, "Failed to stamp", http.StatusInternalServerError)
+		serverError(w, r, "Failed to stamp", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -281,8 +281,7 @@ func (h *HomeHandlers) HandleDailyTasks(w http.ResponseWriter, r *http.Request) 
 	loc := h.Config.WordcountHistory.Location()
 	rows, seed, err := h.DB.DailyBoard(ctx, session.Username, manuscriptID, time.Now(), loc)
 	if err != nil {
-		log.Printf("daily-tasks: board (manuscript %d): %v", manuscriptID, err)
-		http.Error(w, "Failed to list daily tasks", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list daily tasks", err)
 		return
 	}
 	name := manuscriptDisplayName(ctx, h.DB, h.Config, manuscriptID)
@@ -339,14 +338,12 @@ func (h *HomeHandlers) HandleRecentNotes(w http.ResponseWriter, r *http.Request)
 	// see-others-notes (a role row alone is not enough).
 	visible, err := manuscriptsWithAction(ctx, h.DB, session.Username, perm.SeeOthersNotes)
 	if err != nil {
-		log.Printf("recent notes: roles for %s: %v", session.Username, err)
-		http.Error(w, "Failed to list notes", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list notes", err)
 		return
 	}
 	rows, err := h.DB.ListRecentNotesForUser(ctx, session.Username, q, limit, visible)
 	if err != nil {
-		log.Printf("recent notes: %v", err)
-		http.Error(w, "Failed to list notes", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list notes", err)
 		return
 	}
 	names := map[int]string{}
@@ -414,8 +411,7 @@ func (h *HomeHandlers) HandleDailyPoints(w http.ResponseWriter, r *http.Request)
 	}
 	days, err := h.DB.ListDailyPoints(r.Context(), username, tz)
 	if err != nil {
-		log.Printf("points-daily: list: %v", err)
-		http.Error(w, "Failed to list daily points", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list daily points", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

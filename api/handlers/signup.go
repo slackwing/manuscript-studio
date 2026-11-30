@@ -7,7 +7,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -75,7 +74,7 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 
 	hash, err := auth.HashPassword(req.Password)
 	if err != nil {
-		http.Error(w, "Failed to create account", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create account", err)
 		return
 	}
 	err = h.DB.CreateUserWithInvite(ctx, req.Username, hash, req.Email, req.InviteCode)
@@ -90,8 +89,7 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid invite code", http.StatusForbidden)
 		return
 	case err != nil:
-		log.Printf("signup %q: %v", req.Username, err)
-		http.Error(w, "Failed to create account", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create account", err)
 		return
 	}
 
@@ -132,8 +130,7 @@ func (h *SignupHandlers) HandleMintInvite(w http.ResponseWriter, r *http.Request
 	}
 	code, expires, err := h.DB.MintInvite(r.Context(), time.Duration(req.Days)*24*time.Hour, req.Note)
 	if err != nil {
-		log.Printf("mint invite: %v", err)
-		http.Error(w, "Failed to mint invite", http.StatusInternalServerError)
+		serverError(w, r, "Failed to mint invite", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -159,7 +156,7 @@ func (h *SignupHandlers) HandleSearchUsers(w http.ResponseWriter, r *http.Reques
 	}
 	users, err := h.DB.SearchUsers(r.Context(), q, 8)
 	if err != nil {
-		http.Error(w, "Search failed", http.StatusInternalServerError)
+		serverError(w, r, "Search failed", err)
 		return
 	}
 	if users == nil {

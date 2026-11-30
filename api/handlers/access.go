@@ -60,7 +60,7 @@ func requireAction(w http.ResponseWriter, r *http.Request,
 	}
 	roles, err := db.GetRolesForUser(r.Context(), session.Username, manuscriptID)
 	if err != nil {
-		http.Error(w, "Failed to check permissions", http.StatusInternalServerError)
+		serverError(w, r, "Failed to check permissions", err)
 		return false
 	}
 	if len(roles) == 0 {
@@ -81,7 +81,7 @@ func requireActionForMigration(w http.ResponseWriter, r *http.Request,
 ) (manuscriptID int, ok bool) {
 	migration, err := db.GetMigrationByID(r.Context(), migrationID)
 	if err != nil {
-		http.Error(w, "Failed to load migration", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load migration", err)
 		return 0, false
 	}
 	if migration == nil {
@@ -101,7 +101,7 @@ func requireActionForSentence(w http.ResponseWriter, r *http.Request,
 ) bool {
 	migrationID, err := db.GetMigrationIDForSentence(r.Context(), sentenceID)
 	if err != nil {
-		http.Error(w, "Failed to load sentence", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load sentence", err)
 		return false
 	}
 	if migrationID == 0 {

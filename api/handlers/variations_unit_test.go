@@ -40,7 +40,7 @@ func TestWriteVariationError_Mapping(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			writeVariationError(rec, tc.err)
+			writeVariationError(rec, httptest.NewRequest(http.MethodGet, "/", nil), tc.err)
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("status = %d, want %d (body %q)", rec.Code, tc.wantStatus, rec.Body.String())
 			}
@@ -52,7 +52,7 @@ func TestWriteVariationError_Mapping(t *testing.T) {
 
 	// The 500 branch must not echo internal error text to the client.
 	rec := httptest.NewRecorder()
-	writeVariationError(rec, errors.New("secret dsn: postgres://user:pass@host"))
+	writeVariationError(rec, httptest.NewRequest(http.MethodGet, "/", nil), errors.New("secret dsn: postgres://user:pass@host"))
 	if strings.Contains(rec.Body.String(), "postgres://") {
 		t.Errorf("internal error leaked to client: %q", rec.Body.String())
 	}

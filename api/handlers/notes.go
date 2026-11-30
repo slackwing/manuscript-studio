@@ -80,8 +80,7 @@ func (h *NoteHandlers) requireOwnedNote(w http.ResponseWriter, r *http.Request,
 ) *models.Note {
 	existing, err := h.DB.GetNoteByID(r.Context(), noteID)
 	if err != nil {
-		log.Printf("notes: load %d: %v", noteID, err)
-		http.Error(w, "Failed to get note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get note", err)
 		return nil
 	}
 	if existing == nil {
@@ -108,8 +107,7 @@ func (h *NoteHandlers) requireOwnedNote(w http.ResponseWriter, r *http.Request,
 func (h *NoteHandlers) requireAccessToAPlacedManuscript(w http.ResponseWriter, r *http.Request, noteID int) bool {
 	mids, err := h.DB.ManuscriptIDsForNote(r.Context(), noteID)
 	if err != nil {
-		log.Printf("notes: manuscripts for %d: %v", noteID, err)
-		http.Error(w, "Failed to load note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load note", err)
 		return false
 	}
 	if len(mids) == 0 {
@@ -138,8 +136,7 @@ func (h *NoteHandlers) requireNoteWithAction(w http.ResponseWriter, r *http.Requ
 ) *models.Note {
 	existing, err := h.DB.GetNoteByID(r.Context(), noteID)
 	if err != nil {
-		log.Printf("notes: load %d: %v", noteID, err)
-		http.Error(w, "Failed to get note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get note", err)
 		return nil
 	}
 	if existing == nil {
@@ -156,8 +153,7 @@ func (h *NoteHandlers) requireNoteWithAction(w http.ResponseWriter, r *http.Requ
 	// or — unplaced — on the manuscript it is about.
 	mids, err := h.DB.ManuscriptIDsForNote(r.Context(), noteID)
 	if err != nil {
-		log.Printf("notes: manuscripts for %d: %v", noteID, err)
-		http.Error(w, "Failed to load note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load note", err)
 		return nil
 	}
 	if len(mids) == 0 && existing.ManuscriptID != nil {
@@ -236,8 +232,7 @@ func (h *NoteHandlers) HandleGetNotesBySentence(w http.ResponseWriter, r *http.R
 		notes, err = h.DB.GetNotesBySentence(ctx, sentenceID, session.Username)
 	}
 	if err != nil {
-		log.Printf("notes: list by sentence %s: %v", sentenceID, err)
-		http.Error(w, "Failed to get notes", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get notes", err)
 		return
 	}
 	h.fillManuscriptNames(ctx, notes)
@@ -325,8 +320,7 @@ func (h *NoteHandlers) HandleLinkNoteManuscript(w http.ResponseWriter, r *http.R
 	}
 
 	if err := h.DB.SetNoteManuscript(ctx, noteID, manuscriptID); err != nil {
-		log.Printf("notes: link %d → manuscript %v: %v", noteID, manuscriptID, err)
-		http.Error(w, "Failed to link note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to link note", err)
 		return
 	}
 
@@ -374,7 +368,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 	if req.ScratchpadID != nil {
 		s, err := h.DB.GetScratchpad(ctx, *req.ScratchpadID)
 		if err != nil {
-			http.Error(w, "Failed to load scratchpad", http.StatusInternalServerError)
+			serverError(w, r, "Failed to load scratchpad", err)
 			return
 		}
 		if s == nil || s.UserID != session.Username {
@@ -394,8 +388,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 			ManuscriptID: s.LinkedManuscriptID,
 		}
 		if err := h.DB.CreateScratchpadNote(ctx, note, *req.ScratchpadID); err != nil {
-			log.Printf("notes: create on scratchpad %d: %v", *req.ScratchpadID, err)
-			http.Error(w, "Failed to create note", http.StatusInternalServerError)
+			serverError(w, r, "Failed to create note", err)
 			return
 		}
 		// Return the inherited manuscript (from a linked pad) so the just-opened
@@ -429,8 +422,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 			note.ManuscriptID = req.ManuscriptID
 		}
 		if err := h.DB.CreateFreeNote(ctx, note); err != nil {
-			log.Printf("notes: create free note: %v", err)
-			http.Error(w, "Failed to create note", http.StatusInternalServerError)
+			serverError(w, r, "Failed to create note", err)
 			return
 		}
 		resp := map[string]interface{}{"note_id": note.NoteID}
@@ -464,8 +456,7 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := h.DB.CreateNote(ctx, note, version); err != nil {
-		log.Printf("notes: create on sentence %s: %v", req.SentenceID, err)
-		http.Error(w, "Failed to create note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create note", err)
 		return
 	}
 	// Its default text (052), shown while its own text is blank.
@@ -559,8 +550,7 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 	version := &models.NoteVersion{}
 	updated, err := h.DB.PatchNote(ctx, noteID, patch, version)
 	if err != nil {
-		log.Printf("notes: update %d: %v", noteID, err)
-		http.Error(w, "Failed to update note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to update note", err)
 		return
 	}
 	if updated == nil {
@@ -606,8 +596,7 @@ func (h *NoteHandlers) HandleReorderNote(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := h.DB.ReorderNote(ctx, noteID, req.SentenceID, req.NewIndex); err != nil {
-		log.Printf("notes: reorder %d: %v", noteID, err)
-		http.Error(w, "Failed to reorder", http.StatusInternalServerError)
+		serverError(w, r, "Failed to reorder", err)
 		return
 	}
 
@@ -642,8 +631,7 @@ func (h *NoteHandlers) HandleDeleteNote(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := h.DB.SoftDeleteNote(ctx, noteID); err != nil {
-		log.Printf("notes: delete %d: %v", noteID, err)
-		http.Error(w, "Failed to delete", http.StatusInternalServerError)
+		serverError(w, r, "Failed to delete", err)
 		return
 	}
 
@@ -670,8 +658,7 @@ func (h *NoteHandlers) HandleCompleteNote(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := h.DB.CompleteNote(ctx, noteID); err != nil {
-		log.Printf("notes: complete %d: %v", noteID, err)
-		http.Error(w, "Failed to complete", http.StatusInternalServerError)
+		serverError(w, r, "Failed to complete", err)
 		return
 	}
 
@@ -709,8 +696,7 @@ func (h *NoteHandlers) setPinned(w http.ResponseWriter, r *http.Request, pinned 
 		return
 	}
 	if err := h.DB.SetNotePinned(r.Context(), noteID, pinned); err != nil {
-		log.Printf("notes: pin %d (%v): %v", noteID, pinned, err)
-		http.Error(w, "Failed to pin", http.StatusInternalServerError)
+		serverError(w, r, "Failed to pin", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -735,7 +721,11 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 	// v3: scoring is the POINTER surface (award-points) — ownership does
 	// not bypass. Scratchpad/free notes fall back to pointer-anywhere.
 	note, err := h.DB.GetNoteByID(ctx, noteID)
-	if err != nil || note == nil {
+	if err != nil {
+		serverError(w, r, "Failed to load note", err)
+		return
+	}
+	if note == nil {
 		http.Error(w, "Note not found", http.StatusNotFound)
 		return
 	}
@@ -760,8 +750,7 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 	}
 	scores, err := h.DB.TaskTypeScores(ctx, note.TaskType)
 	if err != nil {
-		log.Printf("notes: score %d: type lookup %q: %v", noteID, note.TaskType, err)
-		http.Error(w, "Failed to check task type", http.StatusInternalServerError)
+		serverError(w, r, "Failed to check task type", err)
 		return
 	}
 	if !scores {
@@ -787,8 +776,7 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 		fromDaily = on
 	}
 	if err := h.DB.ScorePoints(ctx, noteID, body.Points, fromDaily); err != nil {
-		log.Printf("notes: score %d on %d: %v", body.Points, noteID, err)
-		http.Error(w, "Failed to score points", http.StatusInternalServerError)
+		serverError(w, r, "Failed to score points", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -814,8 +802,7 @@ func (h *NoteHandlers) HandleGetNotePlacements(w http.ResponseWriter, r *http.Re
 	}
 	p, err := h.DB.GetNotePlacements(r.Context(), noteID)
 	if err != nil {
-		log.Printf("notes: placements %d: %v", noteID, err)
-		http.Error(w, "Failed to load placements", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load placements", err)
 		return
 	}
 	names := map[int]string{}
@@ -855,8 +842,7 @@ func (h *NoteHandlers) HandleAttachSentence(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := h.DB.AttachNoteToSentence(ctx, noteID, sentenceID); err != nil {
-		log.Printf("notes: attach %d → %s: %v", noteID, sentenceID, err)
-		http.Error(w, "Failed to place note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to place note", err)
 		return
 	}
 	// Its default text follows its primary placement (052).
@@ -865,8 +851,7 @@ func (h *NoteHandlers) HandleAttachSentence(w http.ResponseWriter, r *http.Reque
 	}
 	p, err := h.DB.GetNotePlacements(ctx, noteID)
 	if err != nil {
-		log.Printf("notes: placements %d: %v", noteID, err)
-		http.Error(w, "Failed to load placements", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load placements", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -894,8 +879,7 @@ func (h *NoteHandlers) HandleDetachSentence(w http.ResponseWriter, r *http.Reque
 	}
 	ok, err := h.DB.DetachNoteFromSentence(ctx, noteID, sentenceID)
 	if err != nil {
-		log.Printf("notes: detach %d from %s: %v", noteID, sentenceID, err)
-		http.Error(w, "Failed to remove placement", http.StatusInternalServerError)
+		serverError(w, r, "Failed to remove placement", err)
 		return
 	}
 	if !ok {
@@ -904,8 +888,7 @@ func (h *NoteHandlers) HandleDetachSentence(w http.ResponseWriter, r *http.Reque
 	}
 	p, err := h.DB.GetNotePlacements(ctx, noteID)
 	if err != nil {
-		log.Printf("notes: placements %d: %v", noteID, err)
-		http.Error(w, "Failed to load placements", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load placements", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -922,8 +905,7 @@ func (h *NoteHandlers) HandleTagCounts(w http.ResponseWriter, r *http.Request) {
 	}
 	counts, err := h.DB.ListTagCounts(r.Context(), session.Username)
 	if err != nil {
-		log.Printf("tags: counts: %v", err)
-		http.Error(w, "Failed to list tag counts", http.StatusInternalServerError)
+		serverError(w, r, "Failed to list tag counts", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -950,8 +932,7 @@ func (h *NoteHandlers) HandleGetTagsForNote(w http.ResponseWriter, r *http.Reque
 
 	tags, err := h.DB.GetTagsForNote(ctx, noteID)
 	if err != nil {
-		log.Printf("notes: get tags for %d: %v", noteID, err)
-		http.Error(w, "Failed to get tags", http.StatusInternalServerError)
+		serverError(w, r, "Failed to get tags", err)
 		return
 	}
 
@@ -997,8 +978,7 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 	// manuscript version. This is what lets scratchpad / free notes (which have
 	// no sentence, hence no migration) be tagged at all.
 	if err := h.DB.AddTagToNote(ctx, noteID, req.TagName, session.Username); err != nil {
-		log.Printf("notes: add tag to %d: %v", noteID, err)
-		http.Error(w, "Failed to add tag", http.StatusInternalServerError)
+		serverError(w, r, "Failed to add tag", err)
 		return
 	}
 
@@ -1007,8 +987,7 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 	// reads `data.tags`.
 	tags, err := h.DB.GetTagsForNote(ctx, noteID)
 	if err != nil {
-		log.Printf("notes: load tags after add for %d: %v", noteID, err)
-		http.Error(w, "Failed to load tags after add", http.StatusInternalServerError)
+		serverError(w, r, "Failed to load tags after add", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1042,8 +1021,7 @@ func (h *NoteHandlers) HandleRemoveTagFromNote(w http.ResponseWriter, r *http.Re
 	}
 
 	if err := h.DB.RemoveTagFromNote(ctx, noteID, tagID); err != nil {
-		log.Printf("notes: remove tag %d from %d: %v", tagID, noteID, err)
-		http.Error(w, "Failed to remove tag", http.StatusInternalServerError)
+		serverError(w, r, "Failed to remove tag", err)
 		return
 	}
 
@@ -1068,8 +1046,7 @@ func (h *NoteHandlers) HandleTouchNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.DB.TouchNote(r.Context(), session.Username, noteID); err != nil {
-		log.Printf("notes: touch %d: %v", noteID, err)
-		http.Error(w, "Failed to touch note", http.StatusInternalServerError)
+		serverError(w, r, "Failed to touch note", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -1104,8 +1081,7 @@ func (h *NoteHandlers) handleHideUnhide(w http.ResponseWriter, r *http.Request, 
 		err = h.DB.UnhideNote(r.Context(), session.Username, noteID)
 	}
 	if err != nil {
-		log.Printf("notes: hide=%t %d: %v", hide, noteID, err)
-		http.Error(w, "Failed to update visibility", http.StatusInternalServerError)
+		serverError(w, r, "Failed to update visibility", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

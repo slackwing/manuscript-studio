@@ -105,8 +105,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		return
 	}
 	if err != nil {
-		log.Printf("create manuscript: %v", err)
-		http.Error(w, "Failed to create manuscript", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create manuscript", err)
 		return
 	}
 
@@ -117,7 +116,7 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		if dErr := h.DB.DeleteManuscriptRow(ctx, row.ManuscriptID); dErr != nil {
 			log.Printf("create manuscript %q: rollback failed: %v", name, dErr)
 		}
-		http.Error(w, "Failed to create manuscript", http.StatusInternalServerError)
+		serverError(w, r, "Failed to create manuscript", err)
 	}
 
 	gitRepo, err := gitRepoForManuscript(h.Config, row)

@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -61,9 +63,14 @@ func ManuscriptID(r *http.Request) int {
 func Need(db *database.DB, action string, from Resource) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			id, status, msg := resolveManuscript(r, db, from)
-			if status != 0 {
-				http.Error(w, msg, status)
+			id, err := resolveManuscript(r, db, from)
+			var d denial
+			switch {
+			case errors.As(err, &d):
+				http.Error(w, d.msg, d.status)
+				return
+			case err != nil:
+				serverError(w, r, "Failed to resolve the manuscript", err)
 				return
 			}
 			if !requireAction(w, r, db, id, action) {
@@ -74,8 +81,27 @@ func Need(db *database.DB, action string, from Resource) func(http.Handler) http
 	}
 }
 
-func resolveManuscript(r *http.Request, db *database.DB, from Resource) (id, status int, msg string) {
+// denial is a 4xx the guard answers itself (bad or unknown id); any other
+// error from resolveManuscript is a failure to look it up.
+type denial struct {
+	status int
+	msg    string
+}
+
+func (d denial) Error() string { return d.msg }
+
+func resolveManuscript(r *http.Request, db *database.DB, from Resource) (int, error) {
 	ctx := r.Context()
+	byMigration := func(n int) (int, error) {
+		m, err := db.GetMigrationByID(ctx, n)
+		if err != nil {
+			return 0, fmt.Errorf("load migration %d: %w", n, err)
+		}
+		if m == nil {
+			return 0, denial{http.StatusNotFound, "Migration not found"}
+		}
+		return m.ManuscriptID, nil
+	}
 	switch from {
 	case ByManuscript, ByManuscriptQuery:
 		raw := chi.URLParam(r, "manuscript_id")
@@ -84,42 +110,28 @@ func resolveManuscript(r *http.Request, db *database.DB, from Resource) (id, sta
 		}
 		n, err := strconv.Atoi(raw)
 		if err != nil || n <= 0 {
-			return 0, http.StatusBadRequest, "manuscript_id required"
+			return 0, denial{http.StatusBadRequest, "manuscript_id required"}
 		}
-		return n, 0, ""
+		return n, nil
 	case ByMigration:
 		n, err := strconv.Atoi(chi.URLParam(r, "migration_id"))
 		if err != nil || n <= 0 {
-			return 0, http.StatusBadRequest, "Invalid migration_id"
+			return 0, denial{http.StatusBadRequest, "Invalid migration_id"}
 		}
-		m, err := db.GetMigrationByID(ctx, n)
-		if err != nil {
-			return 0, http.StatusInternalServerError, "Failed to load migration"
-		}
-		if m == nil {
-			return 0, http.StatusNotFound, "Migration not found"
-		}
-		return m.ManuscriptID, 0, ""
+		return byMigration(n)
 	case BySentence:
 		sid := chi.URLParam(r, "sentence_id")
 		if sid == "" {
-			return 0, http.StatusBadRequest, "sentence_id required"
+			return 0, denial{http.StatusBadRequest, "sentence_id required"}
 		}
 		migrationID, err := db.GetMigrationIDForSentence(ctx, sid)
 		if err != nil {
-			return 0, http.StatusInternalServerError, "Failed to load sentence"
+			return 0, fmt.Errorf("load sentence %s: %w", sid, err)
 		}
 		if migrationID == 0 {
-			return 0, http.StatusNotFound, "Sentence not found"
+			return 0, denial{http.StatusNotFound, "Sentence not found"}
 		}
-		m, err := db.GetMigrationByID(ctx, migrationID)
-		if err != nil {
-			return 0, http.StatusInternalServerError, "Failed to load migration"
-		}
-		if m == nil {
-			return 0, http.StatusNotFound, "Migration not found"
-		}
-		return m.ManuscriptID, 0, ""
+		return byMigration(migrationID)
 	}
-	return 0, http.StatusInternalServerError, "route guard: unknown resource"
+	return 0, fmt.Errorf("route guard: unknown resource %d", from)
 }
