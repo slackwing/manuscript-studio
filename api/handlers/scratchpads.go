@@ -46,15 +46,6 @@ func (h *ScratchpadHandlers) requireSession(w http.ResponseWriter, r *http.Reque
 	return session, true
 }
 
-func (h *ScratchpadHandlers) requireCSRF(w http.ResponseWriter, r *http.Request) bool {
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return false
-	}
-	return true
-}
-
 // requireOwnedScratchpad loads the scratchpad and verifies ownership.
 // Missing and not-owned are both 404 (don't leak existence).
 func (h *ScratchpadHandlers) requireOwnedScratchpad(w http.ResponseWriter, r *http.Request, username string) (*models.Scratchpad, bool) {
@@ -94,7 +85,7 @@ func (h *ScratchpadHandlers) HandleList(w http.ResponseWriter, r *http.Request) 
 
 func (h *ScratchpadHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	var req struct {
@@ -140,7 +131,7 @@ func (h *ScratchpadHandlers) fillLinkedManuscriptName(r *http.Request, s *models
 // the pad + has access to the target manuscript.
 func (h *ScratchpadHandlers) HandleLinkScratchpad(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	s, ok := h.requireOwnedScratchpad(w, r, session.Username)
@@ -182,7 +173,7 @@ func (h *ScratchpadHandlers) HandleLinkScratchpad(w http.ResponseWriter, r *http
 
 func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	s, ok := h.requireOwnedScratchpad(w, r, session.Username)
@@ -230,7 +221,7 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 
 func (h *ScratchpadHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	s, ok := h.requireOwnedScratchpad(w, r, session.Username)
@@ -247,7 +238,7 @@ func (h *ScratchpadHandlers) HandleDelete(w http.ResponseWriter, r *http.Request
 // HandleOpened stamps landing-page recency (modal open, fire-and-forget).
 func (h *ScratchpadHandlers) HandleOpened(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	s, ok := h.requireOwnedScratchpad(w, r, session.Username)
@@ -263,7 +254,7 @@ func (h *ScratchpadHandlers) HandleOpened(w http.ResponseWriter, r *http.Request
 
 func (h *ScratchpadHandlers) HandleUploadImage(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	if err := r.ParseMultipartForm(maxScratchpadImageBytes); err != nil {

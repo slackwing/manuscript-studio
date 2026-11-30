@@ -41,9 +41,6 @@ func (h *MigrationHandlers) HandleGetMigrations(w http.ResponseWriter, r *http.R
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
-		return
-	}
 
 	migrations, err := h.DB.GetMigrations(ctx, manuscriptID)
 	if err != nil {
@@ -69,9 +66,6 @@ func (h *MigrationHandlers) HandleGetLatestMigration(w http.ResponseWriter, r *h
 	manuscriptID, err := strconv.Atoi(manuscriptIDStr)
 	if err != nil {
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
-		return
-	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
 		return
 	}
 
@@ -113,9 +107,6 @@ func (h *MigrationHandlers) HandleGetManuscriptByMigration(w http.ResponseWriter
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
-		return
-	}
-	if _, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeManuscript); !ok {
 		return
 	}
 
@@ -206,9 +197,6 @@ func (h *MigrationHandlers) HandleGetSentenceHistory(w http.ResponseWriter, r *h
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	if _, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeManuscript); !ok {
-		return
-	}
 
 	const historyCommitsBack = 4
 
@@ -290,9 +278,6 @@ func (h *MigrationHandlers) HandleGetOutline(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	if _, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeOutline); !ok {
-		return
-	}
 
 	sentences, err := h.DB.GetSentencesByMigration(ctx, migrationID)
 	if err != nil {
@@ -322,9 +307,6 @@ func (h *MigrationHandlers) HandleGetWordcountHistory(w http.ResponseWriter, r *
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
-		return
-	}
-	if !requireAction(w, r, h.DB, manuscriptID, perm.SeeStatistics) {
 		return
 	}
 	rows, err := h.DB.ListWordcountHistory(r.Context(), manuscriptID)
@@ -376,9 +358,6 @@ func (h *MigrationHandlers) HandleGetManuscriptMeta(w http.ResponseWriter, r *ht
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
 		return
 	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
-		return
-	}
 	m, err := h.DB.GetManuscriptByID(r.Context(), manuscriptID)
 	if err != nil || m == nil {
 		http.Error(w, "Not found", http.StatusNotFound)
@@ -395,9 +374,6 @@ func (h *MigrationHandlers) HandleUpdateManuscriptMeta(w http.ResponseWriter, r 
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
-		return
-	}
-	if !requireAction(w, r, h.DB, manuscriptID, perm.ManageManuscript) {
 		return
 	}
 	var body struct {

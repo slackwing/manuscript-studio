@@ -56,10 +56,6 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 
 	var body struct {
 		DisplayName string  `json:"display_name"`

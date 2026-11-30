@@ -278,12 +278,6 @@ func (h *AuthHandlers) HandleSetLastManuscript(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
 	var req struct {
 		ManuscriptName string `json:"manuscript_name"`
 	}

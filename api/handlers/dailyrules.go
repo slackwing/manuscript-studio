@@ -67,10 +67,6 @@ func (h *DailyRuleHandlers) HandleCreate(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	var rule database.DailyRule
 	if err := json.NewDecoder(r.Body).Decode(&rule); err != nil {
 		http.Error(w, "Invalid body", http.StatusBadRequest)
@@ -110,10 +106,6 @@ func (h *DailyRuleHandlers) HandleDelete(w http.ResponseWriter, r *http.Request)
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "rule_id"))

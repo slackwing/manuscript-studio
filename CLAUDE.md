@@ -62,10 +62,16 @@ disagree, fix one of them in the same change.
    element; panels talk to the shell through one bridge, not `window.top.*`.
    *Why:* a modal covering both panes of a split.
 
-4. **Declare guards once, enforce by construction.** Session, CSRF and
-   permission checks are router middleware on route groups; the client has
-   one HTTP client that owns CSRF, 401 handling and error parsing. A check
-   that each call site must remember will be forgotten.
+4. **Declare guards once, enforce by construction.** Every `/api` route and
+   its policy live in one table, `api/routes.go` (public · session · site
+   admin · `need(action, from)` · system token · webhook · API token); the
+   router is built from it and `api/routes_test.go` holds every route to its
+   declared policy. A new route is a new table row — never a check inside
+   the handler. A handler behind `need(...)` reads `handlers.ManuscriptID(r)`;
+   checks that depend on the request body (the role being granted, the
+   manuscript named in the JSON) stay in the handler and the row says so.
+   The client has one HTTP client that owns CSRF, 401 handling and error
+   parsing. A check that each call site must remember will be forgotten.
    *Why:* six hand-rolled guard styles left four routes open; thirteen CSRF
    getters, one of them reversed.
 

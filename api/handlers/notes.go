@@ -216,9 +216,6 @@ func manuscriptIDForSentence(ctx context.Context, db *database.DB, sentenceID st
 func (h *NoteHandlers) HandleGetNotesBySentence(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	sentenceID := chi.URLParam(r, "sentence_id")
-	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
-		return
-	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
@@ -304,10 +301,6 @@ func (h *NoteHandlers) HandleLinkNoteManuscript(w http.ResponseWriter, r *http.R
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	var req struct {
 		ManuscriptID int `json:"manuscript_id"`
 	}
@@ -362,12 +355,6 @@ func (h *NoteHandlers) HandleCreateNote(w http.ResponseWriter, r *http.Request) 
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 
@@ -516,12 +503,6 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
 	existing := h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes)
 	if existing == nil {
 		return
@@ -614,12 +595,6 @@ func (h *NoteHandlers) HandleReorderNote(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
 	if h.requireOwnedNote(w, r, noteID, session.Username) == nil {
 		return
 	}
@@ -652,12 +627,6 @@ func (h *NoteHandlers) HandleDeleteNote(w http.ResponseWriter, r *http.Request) 
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 
@@ -696,12 +665,6 @@ func (h *NoteHandlers) HandleCompleteNote(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
 	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes) == nil {
 		return
 	}
@@ -737,10 +700,6 @@ func (h *NoteHandlers) setPinned(w http.ResponseWriter, r *http.Request, pinned 
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	note := h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes)
 	if note == nil {
 		return
@@ -771,10 +730,6 @@ func (h *NoteHandlers) HandleScoreNotePoints(w http.ResponseWriter, r *http.Requ
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	// v3: scoring is the POINTER surface (award-points) — ownership does
@@ -895,15 +850,8 @@ func (h *NoteHandlers) HandleAttachSentence(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	note := h.requireOwnedNote(w, r, noteID, session.Username)
 	if note == nil {
-		return
-	}
-	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
 		return
 	}
 	if err := h.DB.AttachNoteToSentence(ctx, noteID, sentenceID); err != nil {
@@ -939,10 +887,6 @@ func (h *NoteHandlers) HandleDetachSentence(w http.ResponseWriter, r *http.Reque
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	if h.requireOwnedNote(w, r, noteID, session.Username) == nil {
@@ -1035,12 +979,6 @@ func (h *NoteHandlers) HandleAddTagToNote(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
 	var req AddTagRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
@@ -1099,12 +1037,6 @@ func (h *NoteHandlers) HandleRemoveTagFromNote(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
-
 	if h.requireNoteWithAction(w, r, noteID, session.Username, perm.ManageOthersNotes) == nil {
 		return
 	}
@@ -1135,10 +1067,6 @@ func (h *NoteHandlers) HandleTouchNote(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	if err := h.DB.TouchNote(r.Context(), session.Username, noteID); err != nil {
 		log.Printf("notes: touch %d: %v", noteID, err)
 		http.Error(w, "Failed to touch note", http.StatusInternalServerError)
@@ -1164,10 +1092,6 @@ func (h *NoteHandlers) handleHideUnhide(w http.ResponseWriter, r *http.Request, 
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	// Visibility gate doubles as the hide gate.

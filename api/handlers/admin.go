@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -158,10 +157,6 @@ func (h *AdminHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 
 // HandleSync manually triggers a sync for a manuscript.
 func (h *AdminHandlers) HandleSync(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 
 	var req struct {
 		ManuscriptName string `json:"manuscript_name"`
@@ -199,10 +194,6 @@ func (h *AdminHandlers) HandleSync(w http.ResponseWriter, r *http.Request) {
 // HandleStatus returns migrations currently at status='pending' or 'running'.
 // An empty list means nothing is in progress.
 func (h *AdminHandlers) HandleStatus(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 
 	active, err := h.DB.GetActiveMigrations(r.Context())
 	if err != nil {
@@ -226,10 +217,6 @@ func (h *AdminHandlers) HandleStatus(w http.ResponseWriter, r *http.Request) {
 
 // HandleCreateUser upserts a user. Body: {"username","password","role?"}. Requires system token.
 func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 
 	var req struct {
 		Username string `json:"username"`
@@ -284,10 +271,6 @@ func (h *AdminHandlers) HandleCreateUser(w http.ResponseWriter, r *http.Request)
 // granted — matching the 038 data migration, so ops/tests that predate v3
 // keep full capability. Requires system token.
 func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 
 	var req struct {
 		Username       string   `json:"username"`
@@ -332,17 +315,6 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 		"manuscript_name": req.ManuscriptName,
 		"roles":           req.Roles,
 	})
-}
-
-// checkSystemToken compares the Authorization header to the configured system
-// token in constant time to avoid byte-level timing leaks.
-func (h *AdminHandlers) checkSystemToken(r *http.Request) bool {
-	if h.Config.Auth.SystemToken == "" {
-		return false
-	}
-	authHeader := r.Header.Get("Authorization")
-	expected := "Bearer " + h.Config.Auth.SystemToken
-	return subtle.ConstantTimeCompare([]byte(authHeader), []byte(expected)) == 1
 }
 
 // webhookTargets filters a repo's manuscripts to the ones a push actually
@@ -572,10 +544,6 @@ func (h *AdminHandlers) runMigration(migrationID int, m *models.Manuscript, comm
 // — useful for tests and one-off refreshes; only serving switches on the
 // config flag.
 func (h *AdminHandlers) HandleWordcountCompute(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 	rows, err := h.DB.ComputeWordcountHistory(r.Context(), h.Config.WordcountHistory.Location())
 	if err != nil {
 		http.Error(w, "Wordcount compute failed: "+err.Error(), http.StatusInternalServerError)

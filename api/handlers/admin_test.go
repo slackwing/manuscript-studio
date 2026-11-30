@@ -16,50 +16,6 @@ import (
 // An empty configured token must never authorize, even when the request also
 // sends an empty header — guards against a misconfigured prod server treating
 // "no token at all" as authorization.
-func TestCheckSystemToken_RejectsEmpty(t *testing.T) {
-	h := &AdminHandlers{Config: &config.Config{}}
-	r := httptest.NewRequest(http.MethodGet, "/api/admin/status", nil)
-	if h.checkSystemToken(r) {
-		t.Fatal("expected reject when system token is empty")
-	}
-	r.Header.Set("Authorization", "")
-	if h.checkSystemToken(r) {
-		t.Fatal("expected reject when system token is empty (with empty header)")
-	}
-	r.Header.Set("Authorization", "Bearer ")
-	if h.checkSystemToken(r) {
-		t.Fatal("expected reject when system token is empty (with Bearer-only header)")
-	}
-}
-
-func TestCheckSystemToken_AcceptsExactMatch(t *testing.T) {
-	h := &AdminHandlers{Config: &config.Config{
-		Auth: config.AuthConfig{SystemToken: "the-token"},
-	}}
-	r := httptest.NewRequest(http.MethodGet, "/api/admin/status", nil)
-	r.Header.Set("Authorization", "Bearer the-token")
-	if !h.checkSystemToken(r) {
-		t.Fatal("expected accept on exact match")
-	}
-}
-
-func TestCheckSystemToken_RejectsMismatch(t *testing.T) {
-	h := &AdminHandlers{Config: &config.Config{
-		Auth: config.AuthConfig{SystemToken: "the-token"},
-	}}
-	cases := []string{"", "the-token", "Bearer wrong-token", "Bearer", "bearer the-token"}
-	for _, hdr := range cases {
-		r := httptest.NewRequest(http.MethodGet, "/api/admin/status", nil)
-		if hdr != "" {
-			r.Header.Set("Authorization", hdr)
-		}
-		if h.checkSystemToken(r) {
-			t.Errorf("expected reject for header %q", hdr)
-		}
-	}
-}
-
-// An empty webhook secret must not reduce validation to a no-op.
 func TestValidateGitHubSignature_RejectsEmptySecret(t *testing.T) {
 	h := &AdminHandlers{}
 	if h.validateGitHubSignature([]byte("body"), "sha256=anything", "") {
@@ -91,10 +47,10 @@ func TestMatchGitRepoForWebhook(t *testing.T) {
 	}
 
 	cases := []struct {
-		name      string
-		fullName  string
-		cloneURL  string
-		wantName  string // empty = expect no match
+		name     string
+		fullName string
+		cloneURL string
+		wantName string // empty = expect no match
 	}{
 		{
 			name:     "slug matches full_name regardless of url form",

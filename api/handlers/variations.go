@@ -37,14 +37,6 @@ func (h *VariationHandlers) requireSession(w http.ResponseWriter, r *http.Reques
 	return session, true
 }
 
-func (h *VariationHandlers) requireCSRF(w http.ResponseWriter, r *http.Request) bool {
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return false
-	}
-	return true
-}
-
 // writeVariationError maps the database sentinel errors onto HTTP statuses.
 func writeVariationError(w http.ResponseWriter, err error) {
 	switch {
@@ -80,7 +72,7 @@ func optScratchpadID(v int) *int {
 // freezing.)
 func (h *VariationHandlers) HandleCreateSketch(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	var req struct {
@@ -216,7 +208,7 @@ func (h *VariationHandlers) HandleListDeletedVariations(w http.ResponseWriter, r
 // HandleDeleteVariation: DELETE /api/variations/{id} — soft-delete (sets deleted_at).
 func (h *VariationHandlers) HandleDeleteVariation(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	id, ok := h.variationID(w, r)
@@ -234,7 +226,7 @@ func (h *VariationHandlers) HandleDeleteVariation(w http.ResponseWriter, r *http
 // returns the restored variation context (the widget payload).
 func (h *VariationHandlers) HandleRestoreVariation(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	id, ok := h.variationID(w, r)
@@ -310,7 +302,7 @@ func (h *VariationHandlers) HandleGetVariationHome(w http.ResponseWriter, r *htt
 // HandleUpdateVariation: PUT /api/variations/{id} {text} — autosave. 409 while frozen.
 func (h *VariationHandlers) HandleUpdateVariation(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	id, ok := h.variationID(w, r)
@@ -336,7 +328,7 @@ func (h *VariationHandlers) HandleUpdateVariation(w http.ResponseWriter, r *http
 // exclusive — setting either cancels the other.
 func (h *VariationHandlers) HandleSetVariationState(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	id, ok := h.variationID(w, r)
@@ -365,7 +357,7 @@ func (h *VariationHandlers) HandleSetVariationState(w http.ResponseWriter, r *ht
 // every lettered variation in a group (canonize's "Freeze all variations?").
 func (h *VariationHandlers) HandleFreezeAllVariations(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	sketchID := chi.URLParam(r, "sketch_id")
@@ -379,7 +371,7 @@ func (h *VariationHandlers) HandleFreezeAllVariations(w http.ResponseWriter, r *
 // HandleLinkSketch: PUT /api/sketches/{sketch_id}/link {manuscript_id}.
 func (h *VariationHandlers) HandleLinkSketch(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	sketchID := chi.URLParam(r, "sketch_id")
@@ -416,7 +408,7 @@ func (h *VariationHandlers) HandleLinkSketch(w http.ResponseWriter, r *http.Requ
 // legacy anchors) return a non-ok status and the client falls back.
 func (h *VariationHandlers) HandlePlacePlan(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	sketchID := chi.URLParam(r, "sketch_id")
@@ -590,7 +582,7 @@ func (h *VariationHandlers) HandleSketchHome(w http.ResponseWriter, r *http.Requ
 // HandleCanonizeVariation: POST /api/variations/{id}/canonize {manuscript_id}.
 func (h *VariationHandlers) HandleCanonizeVariation(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
-	if !ok || !h.requireCSRF(w, r) {
+	if !ok {
 		return
 	}
 	id, ok := h.variationID(w, r)

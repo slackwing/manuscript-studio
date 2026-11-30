@@ -58,10 +58,7 @@ func (h *SuggestionHandlers) HandleGetSuggestionsForMigration(w http.ResponseWri
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
 		return
 	}
-	manuscriptID, ok := requireActionForMigration(w, r, h.DB, migrationID, perm.SeeManuscript)
-	if !ok {
-		return
-	}
+	manuscriptID := ManuscriptID(r) // resolved + authorized by the route guard
 
 	session, err := auth.GetSession(r)
 	if err != nil {
@@ -124,10 +121,6 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	var req struct {
 		Username string  `json:"username"`
 		Status   *string `json:"status"`
@@ -152,9 +145,6 @@ func (h *SuggestionHandlers) HandleReviewSuggestion(w http.ResponseWriter, r *ht
 	migration, err := h.DB.GetMigrationByID(ctx, migrationID)
 	if err != nil || migration == nil {
 		http.Error(w, "Migration not found", http.StatusNotFound)
-		return
-	}
-	if !requireAction(w, r, h.DB, migration.ManuscriptID, perm.ManageSuggestions) {
 		return
 	}
 	found, err := h.DB.SetSuggestionReview(ctx, target, req.Username, req.Status, session.Username)
@@ -190,16 +180,9 @@ func (h *SuggestionHandlers) HandleAcceptUncontested(w http.ResponseWriter, r *h
 		http.Error(w, "Migration not found", http.StatusNotFound)
 		return
 	}
-	if !requireAction(w, r, h.DB, mig.ManuscriptID, perm.ManageSuggestions) {
-		return
-	}
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	var body struct {
@@ -239,19 +222,10 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 		http.Error(w, "sentence_id required", http.StatusBadRequest)
 		return
 	}
-	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
-		return
-	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 
@@ -316,19 +290,10 @@ func (h *SuggestionHandlers) HandleDeleteSuggestion(w http.ResponseWriter, r *ht
 		http.Error(w, "sentence_id required", http.StatusBadRequest)
 		return
 	}
-	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
-		return
-	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 
@@ -433,9 +398,6 @@ func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.Respon
 func (h *SuggestionHandlers) HandleCurrentSentence(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	sentenceID := chi.URLParam(r, "sentence_id")
-	if !requireActionForSentence(w, r, h.DB, sentenceID, perm.SeeManuscript) {
-		return
-	}
 	migrationID, err := h.DB.GetMigrationIDForSentence(ctx, sentenceID)
 	if err != nil || migrationID == 0 {
 		http.Error(w, "Sentence not found", http.StatusNotFound)
@@ -506,9 +468,6 @@ func (h *SuggestionHandlers) HandleGetPushState(w http.ResponseWriter, r *http.R
 	migrationID, err := strconv.Atoi(migrationIDStr)
 	if err != nil {
 		http.Error(w, "Invalid migration_id", http.StatusBadRequest)
-		return
-	}
-	if !requireAction(w, r, h.DB, manuscriptID, perm.SeeManuscript) {
 		return
 	}
 	session, err := auth.GetSession(r)
@@ -612,19 +571,10 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	}
 	// v3: the Push/Commit button is a real permission — same action for
 	// github and local storage (PERMISSIONS_PLAN §2).
-	if !requireAction(w, r, h.DB, manuscriptID, perm.CommitAndPushSuggestions) {
-		return
-	}
 
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 

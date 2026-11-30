@@ -59,9 +59,6 @@ func (h *RoleHandlers) HandleGetPeople(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
 		return
 	}
-	if !requireAction(w, r, h.DB, manuscriptID, perm.SeeManuscript) {
-		return
-	}
 	session, _ := auth.GetSession(r)
 
 	members, err := h.DB.ListRoleMembers(r.Context(), manuscriptID)
@@ -117,10 +114,6 @@ func (h *RoleHandlers) roleChangePrelude(w http.ResponseWriter, r *http.Request)
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
-		return 0, req, false
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return 0, req, false
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Username == "" || req.Role == "" {

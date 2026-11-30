@@ -29,10 +29,6 @@ type mintedAPIToken struct {
 // HandleCreateAPIToken mints a token. The response carries the token
 // itself; nothing else ever will.
 func (h *AdminHandlers) HandleCreateAPIToken(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 	var req struct {
 		Username  string     `json:"username"`
 		Name      string     `json:"name"`
@@ -86,10 +82,6 @@ func (h *AdminHandlers) HandleCreateAPIToken(w http.ResponseWriter, r *http.Requ
 // HandleListAPITokens lists tokens (a user's, with ?username=), without
 // their secrets.
 func (h *AdminHandlers) HandleListAPITokens(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 	tokens, err := h.APITokens.List(r.Context(), r.URL.Query().Get("username"))
 	if err != nil {
 		log.Printf("api-tokens: list: %v", err)
@@ -102,10 +94,6 @@ func (h *AdminHandlers) HandleListAPITokens(w http.ResponseWriter, r *http.Reque
 
 // HandleRevokeAPIToken stops a token working (the row stays, for the audit).
 func (h *AdminHandlers) HandleRevokeAPIToken(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 	id, err := strconv.Atoi(chi.URLParam(r, "token_id"))
 	if err != nil {
 		http.Error(w, "Invalid token_id", http.StatusBadRequest)

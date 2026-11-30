@@ -13,8 +13,8 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/auth"
 	"github.com/slackwing/manuscript-studio/internal/config"
 	"github.com/slackwing/manuscript-studio/internal/database"
-	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/models"
+	"github.com/slackwing/manuscript-studio/internal/perm"
 	"github.com/slackwing/manuscript-studio/internal/scratchpad"
 )
 
@@ -244,17 +244,9 @@ func (h *HomeHandlers) HandleManuscriptOpened(w http.ResponseWriter, r *http.Req
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	csrfToken := r.Header.Get("X-CSRF-Token")
-	if !auth.ValidateCSRFToken(r, h.SessionStore, csrfToken) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	manuscriptID, err := strconv.Atoi(chi.URLParam(r, "manuscript_id"))
 	if err != nil {
 		http.Error(w, "Invalid manuscript_id", http.StatusBadRequest)
-		return
-	}
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
 		return
 	}
 	if err := h.DB.UpsertManuscriptOpened(r.Context(), session.Username, manuscriptID); err != nil {
@@ -283,9 +275,6 @@ func (h *HomeHandlers) HandleDailyTasks(w http.ResponseWriter, r *http.Request) 
 	}
 	// A pointer's own tasks need only a role on the manuscript; a user with
 	// none must not learn the manuscript's name.
-	if !requireManuscriptAccess(w, r, h.DB, h.Config, manuscriptID) {
-		return
-	}
 	// The board (049: one function shared with the points stamp and
 	// backfill): pins first (048), then the day's date-seeded pick under
 	// the rules — pins overrule them but count against them.

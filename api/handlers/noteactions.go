@@ -33,10 +33,6 @@ func (h *NoteActionHandlers) HandleSetDate(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	var body struct {
 		Kind string `json:"kind"`
 		ID   int    `json:"id"`
@@ -130,10 +126,6 @@ func (h *NoteActionHandlers) HandleUnaward(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return
-	}
 	id, err := strconv.Atoi(chi.URLParam(r, "event_id"))
 	if err != nil {
 		http.Error(w, "Invalid event id", http.StatusBadRequest)
@@ -159,10 +151,6 @@ func (h *NoteActionHandlers) HandleEditPoints(w http.ResponseWriter, r *http.Req
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "event_id"))
@@ -195,10 +183,6 @@ func (h *NoteActionHandlers) noteUndo(w http.ResponseWriter, r *http.Request,
 	session, err := auth.GetSession(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "note_id"))

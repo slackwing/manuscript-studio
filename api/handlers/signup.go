@@ -6,7 +6,6 @@ package handlers
 // POST /api/admin/invites (system token) or debug/mint_invite.sh.
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -123,10 +122,6 @@ func (h *SignupHandlers) HandleSignup(w http.ResponseWriter, r *http.Request) {
 // HandleMintInvite (system token): {"days":365?, "note":"ronnie"?} → a
 // fresh single-use code.
 func (h *SignupHandlers) HandleMintInvite(w http.ResponseWriter, r *http.Request) {
-	if !h.checkSystemToken(r) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 	var req struct {
 		Days int    `json:"days"`
 		Note string `json:"note"`
@@ -172,12 +167,4 @@ func (h *SignupHandlers) HandleSearchUsers(w http.ResponseWriter, r *http.Reques
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string][]string{"users": users})
-}
-
-func (h *SignupHandlers) checkSystemToken(r *http.Request) bool {
-	if h.Config.Auth.SystemToken == "" {
-		return false
-	}
-	expected := "Bearer " + h.Config.Auth.SystemToken
-	return subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte(expected)) == 1
 }

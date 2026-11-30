@@ -53,10 +53,6 @@ func (h *FeatureHandlers) session(w http.ResponseWriter, r *http.Request, csrf b
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return "", false
 	}
-	if csrf && !auth.ValidateCSRFToken(r, h.SessionStore, r.Header.Get("X-CSRF-Token")) {
-		http.Error(w, "Invalid CSRF token", http.StatusForbidden)
-		return "", false
-	}
 	return s.Username, true
 }
 
