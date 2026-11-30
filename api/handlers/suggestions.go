@@ -24,6 +24,7 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/repos"
 	"github.com/slackwing/manuscript-studio/internal/segman"
 	"github.com/slackwing/manuscript-studio/internal/sentence"
+	"github.com/slackwing/manuscript-studio/internal/suggestion"
 )
 
 // segmanSiblingPath returns the .segman counterpart for a manuscript
@@ -644,9 +645,9 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 	}
 	_ = json.NewDecoder(r.Body).Decode(&pushBody)
 	if pushBody.Scope == "" {
-		pushBody.Scope = "all-accepted"
+		pushBody.Scope = suggestion.ScopeAllAccepted
 	}
-	if pushBody.Scope != "all-accepted" && pushBody.Scope != "own-accepted" {
+	if pushBody.Scope != suggestion.ScopeAllAccepted && pushBody.Scope != suggestion.ScopeOwnAccepted {
 		httperr.Write(w, http.StatusBadRequest, "scope must be all-accepted or own-accepted")
 		return
 	}
@@ -682,92 +683,35 @@ func (h *SuggestionHandlers) HandlePushSuggestions(w http.ResponseWriter, r *htt
 		return
 	}
 
-	// The push applies EXACTLY the accepted set, and only on FULLY-REVIEWED
-	// sentences — every suggested edit there (stale included) must carry a
-	// verdict before the sentence commits (SUGGESTION_REVIEW_RULES.md).
-	// Review state needs the WHOLE group, so all rows load regardless of
-	// scope; scope only filters WHOSE acceptances apply. Defensive dedupe
-	// for pre-v3.2 data: earliest review wins, and we log the anomaly.
+	// What the push applies and the file it writes are pure rules
+	// (suggestion.PushSet / Rebuild): accepted edits on fully reviewed
+	// sentences, scoped; the whole manuscript rebuilt canonically from the
+	// migration's sentences. Review state needs the WHOLE group, so every
+	// row loads regardless of scope.
 	allRows, err := h.DB.GetAllSuggestionsForMigration(ctx, migrationID)
 	if err != nil {
 		serverError(w, r, "Failed to load suggestions", err)
 		return
 	}
-	unreviewed := map[string]bool{}
-	for _, s := range allRows {
-		if s.ReviewStatus == nil {
-			unreviewed[s.SentenceID] = true
-		}
+	set, dupes := suggestion.PushSet(allRows, pushBody.Scope, session.Username)
+	for _, sid := range dupes {
+		log.Printf("suggestions: push %d: multiple accepted on %s (pre-v3.2 data?) — keeping the first", migrationID, sid)
 	}
-	var suggestions []models.SuggestedChange
-	seenSentence := map[string]bool{}
-	for _, s := range allRows {
-		if s.Stale || s.ReviewStatus == nil || *s.ReviewStatus != models.ReviewAccepted {
-			continue
-		}
-		if unreviewed[s.SentenceID] {
-			continue // still pending — the group migrates whole instead
-		}
-		if pushBody.Scope == "own-accepted" && s.UserID != session.Username {
-			continue
-		}
-		if seenSentence[s.SentenceID] {
-			log.Printf("suggestions: push %d: multiple accepted on %s (pre-v3.2 data?) — keeping the first", migrationID, s.SentenceID)
-			continue
-		}
-		seenSentence[s.SentenceID] = true
-		suggestions = append(suggestions, s)
-	}
-	if len(suggestions) == 0 {
+	if len(set) == 0 {
 		httperr.Write(w, http.StatusBadRequest, "Nothing to push — an accepted edit pushes only once ALL suggested edits on its sentence are reviewed")
 		return
 	}
-	// Rebuild the WHOLE manuscript in canonical form from the migration's
-	// sentences overlaid with this user's suggestions — the same per-sentence
-	// Canonicalize the client render loop runs, so "what you see is what you
-	// push". This replaces the old substring-replace (ApplySuggestions); the
-	// pushed file is now canonical, so the FIRST push reformats the whole file
-	// (by design — CANONICALIZE_PLAN.md).
 	allSentences, err := h.DB.GetSentencesByMigration(ctx, migrationID)
 	if err != nil {
 		serverError(w, r, "Failed to load migration sentences", err)
 		return
 	}
-	orderedIDs := make([]string, 0, len(allSentences))
-	committedByID := make(map[string]string, len(allSentences))
-	for _, s := range allSentences {
-		orderedIDs = append(orderedIDs, s.SentenceID)
-		committedByID[s.SentenceID] = s.Text
-	}
-
-	suggestionByID := make(map[string]string, len(suggestions))
-	for _, s := range suggestions {
-		suggestionByID[s.SentenceID] = s.Text
-	}
-
-	// applied = suggestions that overlay a sentence still present in the
-	// migration; skipped = suggestions whose sentence vanished (defensive —
-	// the stale guard above makes this rare). results mirrors the old shape.
-	applied, skipped := 0, 0
-	results := make([]sentence.SuggestionApplyResult, 0, len(suggestions))
-	for _, s := range suggestions {
-		if _, ok := committedByID[s.SentenceID]; ok {
-			applied++
-			results = append(results, sentence.SuggestionApplyResult{SentenceID: s.SentenceID, Applied: true})
-		} else {
-			skipped++
-			results = append(results, sentence.SuggestionApplyResult{
-				SentenceID: s.SentenceID, Applied: false,
-				Reason: "sentence not present in latest migration",
-			})
-		}
-	}
+	rebuilt, results, applied, skipped := suggestion.Rebuild(allSentences, set)
 	if applied == 0 {
 		httperr.Write(w, http.StatusConflict, "No suggestions applied (none target a current sentence)")
 		return
 	}
-
-	newContent := []byte(sentence.RebuildManuscript(orderedIDs, committedByID, suggestionByID))
+	newContent := []byte(rebuilt)
 
 	files := map[string][]byte{
 		manuscript.FilePath: newContent,
