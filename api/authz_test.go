@@ -119,7 +119,7 @@ func newAuthzFixture(t *testing.T) *authzFixture {
 			`DELETE FROM suggested_change WHERE user_id = ANY($1)`,
 			`DELETE FROM point_event WHERE note_id IN (SELECT note_id FROM note WHERE user_id = ANY($1))`,
 			`DELETE FROM note WHERE user_id = ANY($1)`,
-			`UPDATE sketch SET canon_variation_id = NULL, placed_from_variation_id = NULL WHERE user_id = ANY($1)`,
+			`UPDATE sketch SET canon_variation_id = NULL WHERE user_id = ANY($1)`,
 			`DELETE FROM variation_revision WHERE variation_id IN (SELECT variation_id FROM variation WHERE sketch_id IN (SELECT sketch_id FROM sketch WHERE user_id = ANY($1)))`,
 			`DELETE FROM variation WHERE sketch_id IN (SELECT sketch_id FROM sketch WHERE user_id = ANY($1))`,
 			`DELETE FROM sketch WHERE user_id = ANY($1)`,

@@ -107,7 +107,7 @@ func (db *DB) ComputeWordcountHistory(ctx context.Context, loc *time.Location) (
 		FROM sketch s
 		JOIN LATERAL (
 			SELECT text FROM variation
-			WHERE sketch_id = s.sketch_id AND ordinal IS NOT NULL AND deleted_at IS NULL
+			WHERE sketch_id = s.sketch_id AND deleted_at IS NULL
 			  AND state <> 'superseded'
 			ORDER BY updated_at DESC LIMIT 1
 		) v ON true

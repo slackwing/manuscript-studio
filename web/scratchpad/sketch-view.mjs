@@ -298,7 +298,9 @@ export class SketchView {
   }
 
   peerEntries() {
-    const lastPlaced = this.ctx.sketch.placed_from_variation_id || 0;
+    // The placed variation (canon_variation_id: a legacy name — "canon" has
+    // meant "placed" since 034/036).
+    const lastPlaced = this.ctx.sketch.canon_variation_id || 0;
     const entries = (this.ctx.siblings || [])
       .filter((x) => x.variation_id !== this.variationId)
       .map((x) => {

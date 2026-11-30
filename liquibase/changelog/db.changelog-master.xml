@@ -71,5 +71,6 @@
     <include file="changelog/062-scratchpad-revision.xml"/>
     <include file="changelog/063-site-admin.xml"/>
     <include file="changelog/064-user-foreign-keys.xml"/>
+    <include file="changelog/065-variation-ordinal-required.xml"/>
 
 </databaseChangeLog>

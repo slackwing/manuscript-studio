@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -87,7 +88,7 @@ func newVarFixture(t *testing.T) *varFixture {
 func (f *varFixture) cleanup(t *testing.T) {
 	t.Helper()
 	stmts := []string{
-		`UPDATE sketch SET canon_variation_id = NULL, placed_from_variation_id = NULL WHERE user_id = $1 OR user_id = $2`,
+		`UPDATE sketch SET canon_variation_id = NULL WHERE user_id = $1 OR user_id = $2`,
 		`DELETE FROM variation_revision WHERE variation_id IN (
 			SELECT v.variation_id FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
 			WHERE s.user_id = $1 OR s.user_id = $2)`,
@@ -138,9 +139,9 @@ func (f *varFixture) newSketch(t *testing.T, padID *int) *VariationContext {
 	return vc
 }
 
-// insertVariation writes a variation row directly (for canon NULL-ordinal
-// rows and ordinal-cap seeding that the public API can't produce).
-func (f *varFixture) insertVariation(t *testing.T, sketchID string, ordinal *int, text, state string) int {
+// insertVariation writes a variation row directly (ordinal-cap seeding the
+// public API can't produce).
+func (f *varFixture) insertVariation(t *testing.T, sketchID string, ordinal int, text, state string) int {
 	t.Helper()
 	var id int
 	if err := f.pool.QueryRow(f.ctx, `
@@ -151,8 +152,6 @@ func (f *varFixture) insertVariation(t *testing.T, sketchID string, ordinal *int
 	}
 	return id
 }
-
-func intPtr(n int) *int { return &n }
 
 // ---------------------------------------------------------------- #75
 
@@ -190,7 +189,7 @@ func TestCreateSketch_MintsVariationA_AndNote(t *testing.T) {
 
 	vc := f.newSketch(t, &padID)
 
-	if vc.Variation.Ordinal == nil || *vc.Variation.Ordinal != 1 {
+	if vc.Variation.Ordinal != 1 {
 		t.Errorf("variation A ordinal = %v, want 1", vc.Variation.Ordinal)
 	}
 	if vc.Variation.State != "draft" {
@@ -311,7 +310,7 @@ func TestCreateVariationFrom_NextLetter_TextCopied(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateVariationFrom: %v", err)
 	}
-	if b.Variation.Ordinal == nil || *b.Variation.Ordinal != 2 {
+	if b.Variation.Ordinal != 2 {
 		t.Errorf("B ordinal = %v, want 2", b.Variation.Ordinal)
 	}
 	if b.Variation.Text != "the source text" {
@@ -332,15 +331,9 @@ func TestCreateVariationFrom_NextLetter_TextCopied(t *testing.T) {
 		t.Errorf("siblings = %d, want 2", len(b.Siblings))
 	}
 
-	// Basing on the canon variation (NULL ordinal) is refused.
-	canonID := f.insertVariation(t, a.Sketch.SketchID, nil, "snapshot", "frozen")
-	if _, err := f.db.CreateVariationFrom(f.ctx, f.user, canonID, nil); !errors.Is(err, ErrVariationNoLetter) {
-		t.Errorf("canon source: err = %v, want ErrVariationNoLetter", err)
-	}
-
 	// 27th letter is refused.
 	capSketch := f.newSketch(t, nil)
-	f.insertVariation(t, capSketch.Sketch.SketchID, intPtr(MaxVariationOrdinal), "z text", "draft")
+	f.insertVariation(t, capSketch.Sketch.SketchID, MaxVariationOrdinal, "z text", "draft")
 	if _, err := f.db.CreateVariationFrom(f.ctx, f.user, capSketch.Variation.VariationID, nil); !errors.Is(err, ErrOrdinalCap) {
 		t.Errorf("27th variation: err = %v, want ErrOrdinalCap", err)
 	}
@@ -378,8 +371,8 @@ func TestCreateVariationFrom_ConcurrentOrdinalRace(t *testing.T) {
 			defer wg.Done()
 			vc, err := f.db.CreateVariationFrom(f.ctx, f.user, src, nil)
 			errs[i] = err
-			if err == nil && vc.Variation.Ordinal != nil {
-				ords[i] = *vc.Variation.Ordinal
+			if err == nil {
+				ords[i] = vc.Variation.Ordinal
 			}
 		}(i, src)
 	}
@@ -433,10 +426,10 @@ func TestGetVariationContext_FullPayload(t *testing.T) {
 	if len(vc.Siblings) != 2 {
 		t.Fatalf("siblings = %+v, want [A B] (deleted C excluded)", vc.Siblings)
 	}
-	if *vc.Siblings[0].Ordinal != 1 || *vc.Siblings[1].Ordinal != 2 {
+	if vc.Siblings[0].Ordinal != 1 || vc.Siblings[1].Ordinal != 2 {
 		t.Errorf("siblings not letter-ordered: %+v", vc.Siblings)
 	}
-	if vc.Sketch.CanonVariationID != bID || vc.Sketch.PlacedFromVariationID != bID {
+	if vc.Sketch.CanonVariationID != bID {
 		t.Errorf("sketch facts = %+v, want canon/placed-from = %d", vc.Sketch, bID)
 	}
 	if vc.Sketch.LinkedManuscriptID != mID || vc.Sketch.LinkedManuscriptName != "My Book" {
@@ -475,8 +468,8 @@ func TestGetVariationContext_CanonUndeletable(t *testing.T) {
 		t.Fatalf("canonize A: %v", err)
 	}
 
-	if err := f.db.SoftDeleteVariation(f.ctx, f.user, aID); !errors.Is(err, ErrVariationCanon) {
-		t.Fatalf("deleting the placed canon variation: err = %v, want ErrVariationCanon", err)
+	if err := f.db.SoftDeleteVariation(f.ctx, f.user, aID); !errors.Is(err, ErrVariationPlaced) {
+		t.Fatalf("deleting the placed variation: err = %v, want ErrVariationPlaced", err)
 	}
 }
 
@@ -525,12 +518,6 @@ func TestUpdateVariationText_StateGates(t *testing.T) {
 		t.Errorf("superseded: err = %v, want ErrVariationSuperseded", err)
 	}
 
-	// Canon (NULL ordinal) refuses.
-	canonID := f.insertVariation(t, a.Sketch.SketchID, nil, "snapshot", "frozen")
-	if err := f.db.UpdateVariationText(f.ctx, f.user, canonID, "sneaky"); !errors.Is(err, ErrVariationCanon) {
-		t.Errorf("canon: err = %v, want ErrVariationCanon", err)
-	}
-
 	// No refusal wrote anything.
 	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM variation_revision WHERE variation_id = $1`, aID).Scan(&revisions); err != nil {
 		t.Fatalf("recount revisions: %v", err)
@@ -568,11 +555,6 @@ func TestSetVariationState_ValidatesAndGuardsCanon(t *testing.T) {
 		if vc.Variation.State != state {
 			t.Errorf("state = %q, want %q", vc.Variation.State, state)
 		}
-	}
-
-	canonID := f.insertVariation(t, a.Sketch.SketchID, nil, "snapshot", "frozen")
-	if err := f.db.SetVariationState(f.ctx, f.user, canonID, "draft"); !errors.Is(err, ErrVariationCanon) {
-		t.Errorf("canon: err = %v, want ErrVariationCanon", err)
 	}
 
 	if err := f.db.SetVariationState(f.ctx, f.other, aID, "frozen"); !errors.Is(err, ErrNotOwner) {
@@ -638,11 +620,7 @@ func TestListVariationsForPicker_Filters(t *testing.T) {
 	if _, err := f.db.CanonizeVariation(f.ctx, f.user, s1.Variation.VariationID, mID, "Book One"); err != nil {
 		t.Fatalf("canonize s1: %v", err)
 	}
-	// Canonize freezes nothing by itself but mints no snapshot rows either;
-	// add a legacy-style canon row to prove NULL ordinals never list.
-	// (idx_variation_sketch_canon allows one per sketch.)
 	s2 := f.newSketch(t, nil)
-	f.insertVariation(t, s2.Sketch.SketchID, nil, "hidden canon needle", "frozen")
 	if err := f.db.UpdateVariationText(f.ctx, f.user, s2.Variation.VariationID, "plain draft, no match"); err != nil {
 		t.Fatalf("seed s2: %v", err)
 	}
@@ -742,12 +720,6 @@ func TestSoftDeleteRestoreListDeletedVariations(t *testing.T) {
 	}
 	if err := f.db.SetVariationState(f.ctx, f.user, bID, "frozen"); err != nil {
 		t.Fatalf("freeze B: %v", err)
-	}
-
-	// The canon variation (NULL ordinal) can't be deleted.
-	canonID := f.insertVariation(t, a.Sketch.SketchID, nil, "snapshot", "frozen")
-	if err := f.db.SoftDeleteVariation(f.ctx, f.user, canonID); !errors.Is(err, ErrVariationCanon) {
-		t.Errorf("canon delete: err = %v, want ErrVariationCanon", err)
 	}
 
 	if err := f.db.SoftDeleteVariation(f.ctx, f.user, bID); err != nil {
@@ -854,41 +826,24 @@ func TestLinkSketch_ClearAndCanonizedRefusal(t *testing.T) {
 
 // ---------------------------------------------------------------- #87
 
-func TestCanonizeVariation_RepointAndLegacyDrop(t *testing.T) {
+func TestCanonizeVariation_Repoint(t *testing.T) {
 	f := newVarFixture(t)
 	mID := f.newManuscript(t)
 	a := f.newSketch(t, nil)
 	aID := a.Variation.VariationID
-	sketchID := a.Sketch.SketchID
 	b, err := f.db.CreateVariationFrom(f.ctx, f.user, aID, nil)
 	if err != nil {
 		t.Fatalf("create B: %v", err)
 	}
 	bID := b.Variation.VariationID
 
-	// Seed a legacy hidden snapshot (ordinal NULL) as the current canon.
-	legacyID := f.insertVariation(t, sketchID, nil, "old snapshot copy", "frozen")
-	if _, err := f.pool.Exec(f.ctx, `
-		UPDATE sketch SET canon_variation_id = $2, linked_manuscript_id = $3, linked_manuscript_name = 'Book One'
-		WHERE sketch_id = $1
-	`, sketchID, legacyID, mID); err != nil {
-		t.Fatalf("seed legacy canon: %v", err)
-	}
-
-	// Canonize A: pointer → A, placed-from → A, legacy snapshot dropped.
+	// Place A: the pointer → A, the group linked.
 	vc, err := f.db.CanonizeVariation(f.ctx, f.user, aID, mID, "Book One")
 	if err != nil {
 		t.Fatalf("canonize A: %v", err)
 	}
-	if vc.Sketch.CanonVariationID != aID || vc.Sketch.PlacedFromVariationID != aID {
-		t.Errorf("after canonize: %+v, want canon/placed-from = A(%d)", vc.Sketch, aID)
-	}
-	var legacyLeft int
-	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM variation WHERE variation_id = $1`, legacyID).Scan(&legacyLeft); err != nil {
-		t.Fatalf("count legacy: %v", err)
-	}
-	if legacyLeft != 0 {
-		t.Errorf("legacy NULL-ordinal snapshot survived re-canonize")
+	if vc.Sketch.CanonVariationID != aID || vc.Sketch.LinkedManuscriptID != mID {
+		t.Errorf("after canonize: %+v, want placed = A(%d) linked to %d", vc.Sketch, aID, mID)
 	}
 
 	// Re-canonize with B just repoints; A (lettered) is NOT deleted.
@@ -896,8 +851,8 @@ func TestCanonizeVariation_RepointAndLegacyDrop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-canonize B: %v", err)
 	}
-	if vc.Sketch.CanonVariationID != bID || vc.Sketch.PlacedFromVariationID != bID {
-		t.Errorf("after re-canonize: %+v, want canon/placed-from = B(%d)", vc.Sketch, bID)
+	if vc.Sketch.CanonVariationID != bID {
+		t.Errorf("after re-canonize: %+v, want placed = B(%d)", vc.Sketch, bID)
 	}
 	if _, err := f.db.GetVariationContext(f.ctx, f.user, aID); err != nil {
 		t.Errorf("A should survive being replaced as canon: %v", err)
@@ -911,12 +866,6 @@ func TestCanonizeVariation_RepointAndLegacyDrop(t *testing.T) {
 	}
 	if _, err := f.db.CanonizeVariation(f.ctx, f.user, s2.Variation.VariationID, m2, "Book Two"); !errors.Is(err, ErrLinkedElsewhere) {
 		t.Errorf("cross-manuscript canonize: err = %v, want ErrLinkedElsewhere", err)
-	}
-
-	// Canonizing a NULL-ordinal row is refused.
-	canonID := f.insertVariation(t, s2.Sketch.SketchID, nil, "snap", "frozen")
-	if _, err := f.db.CanonizeVariation(f.ctx, f.user, canonID, mID, "Book One"); !errors.Is(err, ErrVariationCanon) {
-		t.Errorf("canonize canon row: err = %v, want ErrVariationCanon", err)
 	}
 
 	if _, err := f.db.CanonizeVariation(f.ctx, f.other, bID, mID, "Book One"); !errors.Is(err, ErrNotOwner) {
@@ -936,7 +885,7 @@ func TestCreateVariationFromText_SeededNextLetter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateVariationFromText: %v", err)
 	}
-	if vc.Variation.Ordinal == nil || *vc.Variation.Ordinal != 2 {
+	if vc.Variation.Ordinal != 2 {
 		t.Errorf("ordinal = %v, want 2", vc.Variation.Ordinal)
 	}
 	if vc.Variation.Text != "seeded from the book" {
@@ -948,7 +897,7 @@ func TestCreateVariationFromText_SeededNextLetter(t *testing.T) {
 
 	// Cap.
 	capSketch := f.newSketch(t, nil)
-	f.insertVariation(t, capSketch.Sketch.SketchID, intPtr(MaxVariationOrdinal), "z", "draft")
+	f.insertVariation(t, capSketch.Sketch.SketchID, MaxVariationOrdinal, "z", "draft")
 	if _, err := f.db.CreateVariationFromText(f.ctx, f.user, capSketch.Sketch.SketchID, "x", nil); !errors.Is(err, ErrOrdinalCap) {
 		t.Errorf("cap: err = %v, want ErrOrdinalCap", err)
 	}
@@ -1064,7 +1013,7 @@ func TestCreatePlacedSketchFromSelection_FullStroke(t *testing.T) {
 	aID := vc.Variation.VariationID
 
 	// A = the frozen as-placed baseline; canon = placed-from = A; linked.
-	if vc.Variation.Ordinal == nil || *vc.Variation.Ordinal != 1 {
+	if vc.Variation.Ordinal != 1 {
 		t.Errorf("ordinal = %v, want 1", vc.Variation.Ordinal)
 	}
 	if vc.Variation.State != "frozen" {
@@ -1073,7 +1022,7 @@ func TestCreatePlacedSketchFromSelection_FullStroke(t *testing.T) {
 	if vc.Variation.Text != "the selected passage" {
 		t.Errorf("text = %q, want the selection", vc.Variation.Text)
 	}
-	if vc.Sketch.CanonVariationID != aID || vc.Sketch.PlacedFromVariationID != aID {
+	if vc.Sketch.CanonVariationID != aID {
 		t.Errorf("sketch = %+v, want canon = placed-from = A(%d)", vc.Sketch, aID)
 	}
 	if vc.Sketch.LinkedManuscriptID != mID || vc.Sketch.LinkedManuscriptName != "Book One" {
@@ -1171,5 +1120,17 @@ func TestVariations_DBErrorsNotMaskedAsNotOwner(t *testing.T) {
 	}
 	if err := f.db.SoftDeleteVariation(canceled, f.user, aID); err == nil || errors.Is(err, ErrNotOwner) {
 		t.Errorf("SoftDeleteVariation with dead ctx: err = %v, want a real error, not ErrNotOwner", err)
+	}
+}
+
+// Every variation has a letter (065): the hidden canon variation (ordinal
+// NULL) is gone, and the schema refuses one.
+func TestVariation_OrdinalRequired(t *testing.T) {
+	f := newVarFixture(t)
+	a := f.newSketch(t, nil)
+	_, err := f.pool.Exec(f.ctx, `INSERT INTO variation (sketch_id, ordinal, text, state) VALUES ($1, NULL, 'x', 'frozen')`, a.Sketch.SketchID)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23502" {
+		t.Fatalf("NULL ordinal insert: err = %v, want a not-null violation (23502)", err)
 	}
 }

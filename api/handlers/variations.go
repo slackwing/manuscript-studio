@@ -46,12 +46,10 @@ func writeVariationError(w http.ResponseWriter, r *http.Request, err error) {
 		httperr.Write(w, http.StatusNotFound, "Not found")
 	case errors.Is(err, database.ErrVariationFrozen),
 		errors.Is(err, database.ErrVariationSuperseded),
-		errors.Is(err, database.ErrVariationCanon),
+		errors.Is(err, database.ErrVariationPlaced),
 		errors.Is(err, database.ErrOrdinalCap),
 		errors.Is(err, database.ErrLinkedElsewhere),
-		errors.Is(err, database.ErrAlreadyCanonized),
-		errors.Is(err, database.ErrSketchCanonized),
-		errors.Is(err, database.ErrVariationNoLetter):
+		errors.Is(err, database.ErrSketchCanonized):
 		httperr.Write(w, http.StatusConflict, err.Error())
 	default:
 		serverError(w, r, "Internal error", err)

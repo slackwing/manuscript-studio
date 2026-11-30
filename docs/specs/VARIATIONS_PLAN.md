@@ -33,6 +33,10 @@ SCRATCHPAD_PLAN.md §6 (the scratchpad surface itself is unchanged).
   commands. Canonizing does NOT freeze other variations — the author keeps
   experimenting; canon and freeze share code (a canon variation IS a frozen
   variation with a pointer).
+  *(Superseded by the placement rethink, changesets 034/036: "canon" is
+  PLACED, and there is no hidden snapshot — the placed lettered variation
+  itself is the record, `sketch.canon_variation_id` its pointer. Since 065
+  every variation has a letter; `ordinal` is NOT NULL.)*
 - **One home widget**: a variation lives where it was created; other
   scratchpads reach it via tabs (read-only context). Deleting its widget
   orphans the variation — the row stays, still reachable via parent/child

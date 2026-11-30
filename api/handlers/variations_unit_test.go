@@ -25,12 +25,10 @@ func TestWriteVariationError_Mapping(t *testing.T) {
 		{"not owner → 404", database.ErrNotOwner, http.StatusNotFound, "Not found"},
 		{"frozen → 409", database.ErrVariationFrozen, http.StatusConflict, "frozen"},
 		{"superseded → 409", database.ErrVariationSuperseded, http.StatusConflict, "superseded"},
-		{"canon → 409", database.ErrVariationCanon, http.StatusConflict, "canon"},
+		{"placed → 409", database.ErrVariationPlaced, http.StatusConflict, "placed"},
 		{"ordinal cap → 409", database.ErrOrdinalCap, http.StatusConflict, "limit"},
 		{"linked elsewhere → 409", database.ErrLinkedElsewhere, http.StatusConflict, "different manuscript"},
-		{"already canonized → 409", database.ErrAlreadyCanonized, http.StatusConflict, "canon"},
 		{"sketch canonized → 409", database.ErrSketchCanonized, http.StatusConflict, "permanent"},
-		{"no letter → 409", database.ErrVariationNoLetter, http.StatusConflict, "canon variation"},
 		// errors.Is must see through wrapping — handlers wrap with %w.
 		{"wrapped sentinel keeps its status", fmt.Errorf("create sketch: %w", database.ErrNotOwner), http.StatusNotFound, ""},
 		{"wrapped conflict keeps 409", fmt.Errorf("canonize: %w", database.ErrSketchCanonized), http.StatusConflict, ""},

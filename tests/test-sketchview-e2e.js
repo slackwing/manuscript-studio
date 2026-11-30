@@ -341,12 +341,12 @@ const psql = require('./test-utils').sql; // the tests' one SQL helper
       check('a failed placement says so', dialogs.length > dialogsBefore && /Could not place/.test(dialogs[dialogs.length - 1] || ''), dialogs.slice(dialogsBefore).join(' | '));
       check('…and changed nothing (no suggestion, D not placed)', placeCalls === 1
         && psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`) === sugsBefore
-        && psql(`SELECT coalesce(placed_from_variation_id::text, '') FROM sketch WHERE sketch_id='${sketchId}'`) !== String(varD));
+        && psql(`SELECT coalesce(canon_variation_id::text, '') FROM sketch WHERE sketch_id='${sketchId}'`) !== String(varD));
       await page.unroute('**/api/variations/*/place');
       await w(varD).locator('.sn-place').click();
       let placed = false;
       for (let i = 0; i < 60; i++) {
-        if (psql(`SELECT placed_from_variation_id FROM sketch WHERE sketch_id='${sketchId}'`) === String(varD)) { placed = true; break; }
+        if (psql(`SELECT canon_variation_id FROM sketch WHERE sketch_id='${sketchId}'`) === String(varD)) { placed = true; break; }
         await page.waitForTimeout(250);
       }
       check('once the server answers, the same click places D', placed);

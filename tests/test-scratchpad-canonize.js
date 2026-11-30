@@ -279,7 +279,7 @@ function noisyPng(w, h) {
     // predicate's Promise as instantly truthy.)
     let placedOk = false;
     for (let i = 0; i < 60; i++) {
-      if (psql(`SELECT placed_from_variation_id FROM sketch WHERE sketch_id='${sketchId}'`) === String(varA)) { placedOk = true; break; }
+      if (psql(`SELECT canon_variation_id FROM sketch WHERE sketch_id='${sketchId}'`) === String(varA)) { placedOk = true; break; }
       await new Promise(r => setTimeout(r, 250));
     }
     check('re-place records A as last placed', placedOk);

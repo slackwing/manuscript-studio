@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 065: every variation has a letter (DB review F24). The hidden canon
+         variation (ordinal NULL) was deleted for good by 036 and nothing has
+         made one since; prod held none (checked 2026-11-30), yet the code
+         still branched on it in a dozen places. The column now says so, and
+         the index that allowed one hidden row per sketch goes.
+         sketch.placed_from_variation_id (always equal to canon_variation_id)
+         is no longer read or written; it is dropped by a LATER changeset, so
+         the server running during this deploy never loses a column it reads. -->
+    <changeSet id="065-variation-ordinal-required" author="claude">
+        <sql>
+            ALTER TABLE variation ALTER COLUMN ordinal SET NOT NULL;
+            DROP INDEX idx_variation_sketch_canon;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

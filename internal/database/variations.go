@@ -15,9 +15,9 @@ import (
 )
 
 // Variations (VARIATIONS_PLAN.md, as clarified): a sketch is an abstract GROUP —
-// global ID, manuscript link, canon pointer — and a variation is one flat sibling
-// draft: text, integer ordinal rendered as a letter (1=A; NULL = the hidden
-// canon variation), frozen flag, and a home scratchpad (where its one widget
+// global ID, manuscript link, placed pointer (canon_variation_id, a legacy
+// name) — and a variation is one flat sibling draft: text, integer ordinal
+// rendered as a letter (1=A), frozen flag, and a home scratchpad (where its one widget
 // lives). Variations have NO parent/child lineage; siblings can variation different
 // parts of a sketch and be composed freely. All functions verify ownership via
 // sketch.user_id.
@@ -26,13 +26,11 @@ import (
 var (
 	ErrVariationFrozen     = errors.New("variation is frozen")
 	ErrVariationSuperseded = errors.New("variation is superseded")
-	ErrVariationCanon      = errors.New("the canon variation is permanently frozen")
+	ErrVariationPlaced     = errors.New("the placed variation cannot be deleted")
 	ErrOrdinalCap          = errors.New("variation limit reached (26 per sketch)")
 	ErrNotOwner            = errors.New("not found")
 	ErrLinkedElsewhere     = errors.New("sketch is linked to a different manuscript")
-	ErrAlreadyCanonized    = errors.New("sketch already has a canon variation")
 	ErrSketchCanonized     = errors.New("a canonized sketch's link is permanent")
-	ErrVariationNoLetter   = errors.New("cannot base a variation on the canon variation")
 )
 
 // MaxVariationOrdinal is the current letter cap (Z). The column is an integer, so
@@ -42,7 +40,7 @@ const MaxVariationOrdinal = 26
 type Variation struct {
 	VariationID  int       `json:"variation_id"`
 	SketchID     string    `json:"sketch_id"`
-	Ordinal      *int      `json:"ordinal"` // nil = the hidden canon variation
+	Ordinal      int       `json:"ordinal"` // the letter, 1 = A (NOT NULL since 065)
 	Text         string    `json:"text"`
 	State        string    `json:"state"`                   // draft | frozen | superseded
 	ScratchpadID *int      `json:"scratchpad_id,omitempty"` // the variation's one home
@@ -53,7 +51,7 @@ type Variation struct {
 // VariationRef is the light form used for the sibling tab list.
 type VariationRef struct {
 	VariationID int    `json:"variation_id"`
-	Ordinal     *int   `json:"ordinal"`
+	Ordinal     int    `json:"ordinal"`
 	State       string `json:"state"`
 }
 
@@ -61,10 +59,10 @@ type SketchInfo struct {
 	SketchID             string `json:"sketch_id"`
 	LinkedManuscriptID   int    `json:"linked_manuscript_id"`
 	LinkedManuscriptName string `json:"linked_manuscript_name"`
-	CanonVariationID     int    `json:"canon_variation_id"` // 0 = none (legacy name; the "as placed" snapshot)
-	// The lettered variation most recently PLACED into the manuscript —
-	// a minor rail affordance ("last placed"). 0 = unknown/never.
-	PlacedFromVariationID int `json:"placed_from_variation_id"`
+	// The lettered variation placed in the manuscript (0 = none). Legacy
+	// name: "canon" means "placed" since 034/036; sketch.placed_from_variation_id
+	// always held the same value and is no longer read (065, dropped later).
+	CanonVariationID int `json:"canon_variation_id"`
 }
 
 // VariationContext is everything one widget needs in a single payload: the variation,
@@ -238,7 +236,7 @@ func (db *DB) CreateVariationFrom(ctx context.Context, userID string, sourceID i
 	}
 	defer tx.Rollback(ctx)
 	var srcSketch, owner, srcText string
-	var srcOrdinal *int
+	var srcOrdinal int
 	err = tx.QueryRow(ctx, `
 		SELECT v.sketch_id, v.ordinal, v.text, s.user_id
 		FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
@@ -246,9 +244,6 @@ func (db *DB) CreateVariationFrom(ctx context.Context, userID string, sourceID i
 	`, sourceID).Scan(&srcSketch, &srcOrdinal, &srcText, &owner)
 	if err := ownerErr(err, owner, userID, "load source variation"); err != nil {
 		return nil, err
-	}
-	if srcOrdinal == nil {
-		return nil, ErrVariationNoLetter
 	}
 	// Serialize sibling creates on the GROUP: MAX(ordinal)+1 below is a
 	// check-then-act, and the source-row lock above doesn't help when two
@@ -289,16 +284,16 @@ func (db *DB) CreateVariationFrom(ctx context.Context, userID string, sourceID i
 func (db *DB) GetVariationContext(ctx context.Context, userID string, id int) (*VariationContext, error) {
 	out := &VariationContext{Siblings: []VariationRef{}}
 	var owner string
-	var linkedID, canonID, placedFromID *int
+	var linkedID, canonID *int
 	err := db.Pool.QueryRow(ctx, `
 		SELECT v.variation_id, v.sketch_id, v.ordinal, v.text, v.state, v.scratchpad_id, v.created_at, v.updated_at,
-		       s.user_id, s.linked_manuscript_id, s.linked_manuscript_name, s.canon_variation_id, s.placed_from_variation_id
+		       s.user_id, s.linked_manuscript_id, s.linked_manuscript_name, s.canon_variation_id
 		FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
 		WHERE v.variation_id = $1 AND v.deleted_at IS NULL
 	`, id).Scan(&out.Variation.VariationID, &out.Variation.SketchID, &out.Variation.Ordinal,
 		&out.Variation.Text, &out.Variation.State, &out.Variation.ScratchpadID,
 		&out.Variation.CreatedAt, &out.Variation.UpdatedAt,
-		&owner, &linkedID, &out.Sketch.LinkedManuscriptName, &canonID, &placedFromID)
+		&owner, &linkedID, &out.Sketch.LinkedManuscriptName, &canonID)
 	if err := ownerErr(err, owner, userID, "load variation context"); err != nil {
 		return nil, err
 	}
@@ -309,15 +304,12 @@ func (db *DB) GetVariationContext(ctx context.Context, userID string, id int) (*
 	if canonID != nil {
 		out.Sketch.CanonVariationID = *canonID
 	}
-	if placedFromID != nil {
-		out.Sketch.PlacedFromVariationID = *placedFromID
-	}
 
 	// Siblings = every lettered variation in this group (including this one), by
 	// letter — the tab list. The frontend orders "current first, then others".
 	rows, err := db.Pool.Query(ctx, `
 		SELECT variation_id, ordinal, state FROM variation
-		WHERE sketch_id = $1 AND ordinal IS NOT NULL AND deleted_at IS NULL
+		WHERE sketch_id = $1 AND deleted_at IS NULL
 		ORDER BY ordinal
 	`, out.Variation.SketchID)
 	if err != nil {
@@ -359,7 +351,7 @@ func (db *DB) GetVariationContext(ctx context.Context, userID string, id int) (*
 	return out, nil
 }
 
-// UpdateVariationText autosaves an edit: refused while frozen (or canon), bumps
+// UpdateVariationText autosaves an edit: refused while frozen, bumps
 // updated_at, appends a revision (house pattern).
 func (db *DB) UpdateVariationText(ctx context.Context, userID string, id int, text string) error {
 	tx, err := db.Pool.Begin(ctx)
@@ -368,17 +360,13 @@ func (db *DB) UpdateVariationText(ctx context.Context, userID string, id int, te
 	}
 	defer tx.Rollback(ctx)
 	var owner, state string
-	var ordinal *int
 	err = tx.QueryRow(ctx, `
-		SELECT s.user_id, v.state, v.ordinal
+		SELECT s.user_id, v.state
 		FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
 		WHERE v.variation_id = $1 FOR UPDATE OF v
-	`, id).Scan(&owner, &state, &ordinal)
+	`, id).Scan(&owner, &state)
 	if err := ownerErr(err, owner, userID, "load variation"); err != nil {
 		return err
-	}
-	if ordinal == nil {
-		return ErrVariationCanon
 	}
 	if state == "frozen" {
 		return ErrVariationFrozen
@@ -406,24 +394,19 @@ func (db *DB) UpdateVariationText(ctx context.Context, userID string, id int, te
 
 // SetVariationState sets the lifecycle state (draft | frozen | superseded).
 // frozen and superseded are mutually exclusive by construction — one column,
-// so setting either cancels the other. The canon variation is permanently frozen
-// — its snapshot is immutable by design.
+// so setting either cancels the other.
 func (db *DB) SetVariationState(ctx context.Context, userID string, id int, state string) error {
 	if state != "draft" && state != "frozen" && state != "superseded" {
 		return fmt.Errorf("invalid variation state %q", state)
 	}
 	var owner string
-	var ordinal *int
 	err := db.Pool.QueryRow(ctx, `
-		SELECT s.user_id, v.ordinal
+		SELECT s.user_id
 		FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
 		WHERE v.variation_id = $1
-	`, id).Scan(&owner, &ordinal)
+	`, id).Scan(&owner)
 	if err := ownerErr(err, owner, userID, "load variation"); err != nil {
 		return err
-	}
-	if ordinal == nil {
-		return ErrVariationCanon
 	}
 	_, err = db.Pool.Exec(ctx, `UPDATE variation SET state = $2 WHERE variation_id = $1`, id, state)
 	return err
@@ -438,7 +421,7 @@ func (db *DB) FreezeAllVariations(ctx context.Context, userID, sketchID string) 
 		return err
 	}
 	_, err = db.Pool.Exec(ctx, `
-		UPDATE variation SET state = 'frozen' WHERE sketch_id = $1 AND ordinal IS NOT NULL AND state = 'draft'
+		UPDATE variation SET state = 'frozen' WHERE sketch_id = $1 AND state = 'draft'
 	`, sketchID)
 	return err
 }
@@ -454,7 +437,7 @@ func (db *DB) ListVariationsForPicker(ctx context.Context, userID, q string) ([]
 		       COALESCE(s.linked_manuscript_id, 0), s.linked_manuscript_name,
 		       (s.canon_variation_id IS NOT NULL) AS canonized
 		FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
-		WHERE s.user_id = $1 AND v.ordinal IS NOT NULL AND v.deleted_at IS NULL
+		WHERE s.user_id = $1 AND v.deleted_at IS NULL
 		  AND v.state <> 'superseded'
 		  AND ($2 = '' OR v.text ILIKE '%' || $2 || '%')
 		ORDER BY v.updated_at DESC
@@ -494,19 +477,16 @@ type DeletedVariation struct {
 // otherwise keep serving a soft-deleted row as canon. Idempotent.
 func (db *DB) SoftDeleteVariation(ctx context.Context, userID string, id int) error {
 	var owner string
-	var ordinal, canonID *int
+	var canonID *int
 	err := db.Pool.QueryRow(ctx, `
-		SELECT s.user_id, v.ordinal, s.canon_variation_id FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
+		SELECT s.user_id, s.canon_variation_id FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
 		WHERE v.variation_id = $1
-	`, id).Scan(&owner, &ordinal, &canonID)
+	`, id).Scan(&owner, &canonID)
 	if err := ownerErr(err, owner, userID, "load variation"); err != nil {
 		return err
 	}
-	if ordinal == nil {
-		return ErrVariationCanon
-	}
 	if canonID != nil && *canonID == id {
-		return ErrVariationCanon
+		return ErrVariationPlaced
 	}
 	_, err = db.Pool.Exec(ctx, `UPDATE variation SET deleted_at = NOW() WHERE variation_id = $1`, id)
 	return err
@@ -533,7 +513,7 @@ func (db *DB) ListDeletedVariations(ctx context.Context, userID, q string) ([]De
 		SELECT v.variation_id, v.sketch_id, v.ordinal, LEFT(v.text, 160), v.state,
 		       v.deleted_at, s.linked_manuscript_name
 		FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
-		WHERE s.user_id = $1 AND v.ordinal IS NOT NULL AND v.deleted_at IS NOT NULL
+		WHERE s.user_id = $1 AND v.deleted_at IS NOT NULL
 		  AND ($2 = '' OR v.text ILIKE '%' || $2 || '%')
 		ORDER BY v.deleted_at DESC
 		LIMIT 50
@@ -580,10 +560,10 @@ func (db *DB) LinkSketch(ctx context.Context, userID, sketchID string, manuscrip
 	return err
 }
 
-// CanonizeVariation dubs a variation canon: creates the hidden canon variation (no
-// letter, permanently frozen, text = the immutable as-canonized snapshot), sets
-// the group's canon pointer, and auto-links the group to the manuscript. The
-// manuscript text itself is inserted client-side as a suggestion wrapping the
+// CanonizeVariation PLACES a variation (legacy name): points the group's
+// placed pointer (canon_variation_id) at it and links the group to the
+// manuscript; re-placing repoints it. The placed variation itself is the
+// record of what went in — no snapshot copy since 036. The manuscript text itself is inserted client-side as a suggestion wrapping the
 // text in &sketch#<sketch-id>{label} … &end#<sketch-id> (canon truth stays
 // in the manuscript — VARIATIONS_PLAN.md §2).
 func (db *DB) CanonizeVariation(ctx context.Context, userID string, variationID, manuscriptID int, manuscriptName string) (*VariationContext, error) {
@@ -592,19 +572,15 @@ func (db *DB) CanonizeVariation(ctx context.Context, userID string, variationID,
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	var owner, sketchID, text string
-	var ordinal, linkedID, canonID *int
+	var owner, sketchID string
+	var linkedID *int
 	err = tx.QueryRow(ctx, `
-		SELECT s.user_id, s.sketch_id, s.linked_manuscript_id, s.canon_variation_id, v.ordinal, v.text
+		SELECT s.user_id, s.sketch_id, s.linked_manuscript_id
 		FROM variation v JOIN sketch s ON s.sketch_id = v.sketch_id
 		WHERE v.variation_id = $1 FOR UPDATE OF s
-	`, variationID).Scan(&owner, &sketchID, &linkedID, &canonID, &ordinal, &text)
-	_ = text // the placed variation itself is the record — no snapshot copy
+	`, variationID).Scan(&owner, &sketchID, &linkedID)
 	if err := ownerErr(err, owner, userID, "load variation"); err != nil {
 		return nil, err
-	}
-	if ordinal == nil {
-		return nil, ErrVariationCanon
 	}
 	if linkedID != nil && *linkedID != manuscriptID {
 		return nil, ErrLinkedElsewhere
@@ -617,17 +593,8 @@ func (db *DB) CanonizeVariation(ctx context.Context, userID string, variationID,
 	// repoints it. Legacy hidden snapshot rows (ordinal NULL) are dropped
 	// when encountered. The caller performs the manuscript-side region
 	// replacement (suggested edits); this is only the group bookkeeping.
-	if canonID != nil {
-		if _, err := tx.Exec(ctx, `UPDATE sketch SET canon_variation_id = NULL WHERE sketch_id = $1`, sketchID); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM variation WHERE variation_id = $1 AND ordinal IS NULL`, *canonID); err != nil {
-			return nil, fmt.Errorf("drop legacy placed snapshot: %w", err)
-		}
-	}
 	if _, err := tx.Exec(ctx, `
-		UPDATE sketch SET canon_variation_id = $2, linked_manuscript_id = $3, linked_manuscript_name = $4,
-		       placed_from_variation_id = $2
+		UPDATE sketch SET canon_variation_id = $2, linked_manuscript_id = $3, linked_manuscript_name = $4
 		WHERE sketch_id = $1
 	`, sketchID, variationID, manuscriptID, manuscriptName); err != nil {
 		return nil, err
@@ -737,8 +704,8 @@ func (db *DB) SketchHome(ctx context.Context, userID, sketchID string) (scratchp
 	err = db.Pool.QueryRow(ctx, `
 		SELECT v.scratchpad_id, v.ordinal FROM variation v
 		JOIN sketch s ON s.sketch_id = v.sketch_id
-		WHERE v.sketch_id = $1 AND v.ordinal IS NOT NULL AND v.deleted_at IS NULL AND v.scratchpad_id IS NOT NULL
-		ORDER BY (v.variation_id = s.placed_from_variation_id) DESC, v.ordinal
+		WHERE v.sketch_id = $1 AND v.deleted_at IS NULL AND v.scratchpad_id IS NOT NULL
+		ORDER BY (v.variation_id = s.canon_variation_id) DESC, v.ordinal
 		LIMIT 1
 	`, sketchID).Scan(&scratchpadID, &ordinal)
 	if err == pgx.ErrNoRows {
@@ -775,7 +742,7 @@ func (db *DB) CreatePlacedSketchFromSelection(ctx context.Context, userID string
 			return fmt.Errorf("create variation A: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
-			UPDATE sketch SET canon_variation_id = $2, placed_from_variation_id = $2,
+			UPDATE sketch SET canon_variation_id = $2,
 			       linked_manuscript_id = $3, linked_manuscript_name = $4
 			WHERE sketch_id = $1
 		`, sketchID, aID, manuscriptID, manuscriptName); err != nil {
