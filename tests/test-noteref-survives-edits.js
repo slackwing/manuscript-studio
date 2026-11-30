@@ -26,11 +26,20 @@ const psql = (sql) => execSync(
   const pm = page.locator('.spm-editor .ProseMirror');
   await pm.click();
   await page.keyboard.type('alpha KEEPME omega');
-  await page.keyboard.press('Home');
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
-  await page.keyboard.down('Shift');
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
-  await page.keyboard.up('Shift');
+  // Select "KEEPME" in the editor itself: keystroke-built selections race
+  // the editor under suite load, and the selection is not what's tested.
+  await page.waitForFunction(() => window.WriteSysScratchpad && window.WriteSysScratchpad.view
+    && window.WriteSysScratchpad.view.state.doc.textContent.includes('alpha KEEPME omega'), null, { timeout: 10000, polling: 100 });
+  await page.evaluate(() => {
+    const view = window.WriteSysScratchpad.view;
+    let from = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (from < 0 && node.isText && node.text.includes('KEEPME')) from = pos + node.text.indexOf('KEEPME');
+    });
+    const Sel = view.state.selection.constructor;
+    view.dispatch(view.state.tr.setSelection(Sel.create(view.state.doc, from, from + 'KEEPME'.length)));
+    view.focus();
+  });
   await waitForPadSelection(page, 10000, 'KEEPME');
   await page.locator('.sn-note-colorbar .sn-note-colorbtn').first().click();
   await page.waitForTimeout(800);
