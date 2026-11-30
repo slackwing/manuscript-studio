@@ -140,7 +140,7 @@ const WriteSysRenderer = {
     try {
       this.showStatus('Loading latest migration...');
 
-      const migration = await fetchJSON(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`, {}, false);
+      const migration = await fetchJSON(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`, {}, true);
       this.currentMigrationID = migration.migration_id;
       this.currentMigration = migration; // kept for consumers needing commit metadata
       this.currentCommitHash = migration.commit_hash;
@@ -273,7 +273,7 @@ const WriteSysRenderer = {
     if (!this.manuscriptId || !this.currentMigrationID) return;
     if (this._newerMigrationSeen) return; // banner already up
     try {
-      const migration = await fetchJSON(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`, {}, false);
+      const migration = await fetchJSON(`${this.apiBaseUrl}/migrations/latest?manuscript_id=${this.manuscriptId}`, {}, true);
       if (migration && migration.migration_id !== this.currentMigrationID) {
         this._newerMigrationSeen = true;
         this.showStaleBanner(migration);
@@ -342,7 +342,7 @@ const WriteSysRenderer = {
       // the render.
       const url = `${this.apiBaseUrl}/migrations/${migrationID}/manuscript`;
       const [data] = await Promise.all([
-        fetchJSON(url, {}, false),
+        fetchJSON(url, {}, true),
         window.WriteSysSuggestions
           ? window.WriteSysSuggestions.loadForMigration(migrationID).catch(() => {})
           : Promise.resolve(),
@@ -370,6 +370,7 @@ const WriteSysRenderer = {
       await this.renderManuscript();
 
       this.showStatus(`Loaded ${this.currentSentences.length} sentences`);
+      this.clearLoadError();
 
       if (window.WriteSysPush) {
         window.WriteSysPush.init();
@@ -1638,10 +1639,33 @@ const WriteSysRenderer = {
     });
   },
 
+  // Errors are the manuscript failing to load: say so on the page (a blank
+  // page used to be all the reader got — reader review F16), with the
+  // detail in the tooltip and a way to retry. Other statuses only log.
   showStatus(message, type = 'info') {
-    // Header no longer renders a visible status field. Errors still log to
-    // console; the info-icon tooltip carries the load context.
-    if (type === 'error') console.warn('[status]', message);
+    if (type !== 'error') return;
+    console.warn('[status]', message);
+    if (document.getElementById('load-error-banner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'load-error-banner';
+    banner.className = 'stale-migration-banner load-error-banner';
+    banner.title = message;
+    const text = document.createElement('span');
+    text.className = 'stale-migration-text';
+    text.textContent = "Couldn't load the manuscript.";
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'stale-migration-reload';
+    btn.textContent = 'Retry';
+    btn.addEventListener('click', () => window.location.reload());
+    banner.appendChild(text);
+    banner.appendChild(btn);
+    document.body.appendChild(banner);
+  },
+
+  clearLoadError() {
+    const b = document.getElementById('load-error-banner');
+    if (b) b.remove();
   },
 
   getColorValue(colorName) {
