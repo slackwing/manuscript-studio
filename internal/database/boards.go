@@ -123,6 +123,22 @@ func (db *DB) EnsureSystemBoard(ctx context.Context, username, kind string) (*Bo
 	return db.GetBoard(ctx, username, id)
 }
 
+// SystemBoardID: the user's live board of this plug-in kind, read only —
+// 0 when there is none. Reads never create it; turning the feature on does
+// (EnsureSystemBoard, in the same transaction as the flag).
+func (db *DB) SystemBoardID(ctx context.Context, username, kind string) (int, error) {
+	var id int
+	err := db.Pool.QueryRow(ctx, `
+		SELECT board_id FROM board WHERE user_id = $1 AND system = $2 AND deleted_at IS NULL`, username, kind).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("system board %s: %w", kind, err)
+	}
+	return id, nil
+}
+
 // DeleteSystemBoard: the feature went off — its board goes (soft) with it.
 func (db *DB) DeleteSystemBoard(ctx context.Context, username, kind string) error {
 	if _, err := db.Pool.Exec(ctx, `

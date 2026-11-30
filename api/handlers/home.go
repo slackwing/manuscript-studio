@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -396,15 +395,6 @@ func (h *HomeHandlers) HandleDailyPoints(w http.ResponseWriter, r *http.Request)
 	}
 	loc := h.Config.WordcountHistory.Location()
 	tz := loc.String()
-	// Points scored before 049 carry no daily/other flag yet: classify this
-	// user's once, here (the startup pass usually got there first).
-	if pending, err := h.DB.HasUnclassifiedPoints(r.Context(), username); err == nil && pending {
-		if d, o, err := h.DB.BackfillPointDailyFlags(r.Context(), username, loc); err != nil {
-			log.Printf("points-daily: backfill %s: %v", username, err)
-		} else {
-			log.Printf("points-daily: backfilled %s — %d daily, %d other", username, d, o)
-		}
-	}
 	days, err := h.DB.ListDailyPoints(r.Context(), username, tz)
 	if err != nil {
 		serverError(w, r, "Failed to list daily points", err)

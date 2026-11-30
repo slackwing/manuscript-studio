@@ -108,13 +108,3 @@ func (db *DB) BackfillPointDailyFlags(ctx context.Context, username string, loc 
 	return daily, other, nil
 }
 
-// HasUnclassifiedPoints: does the user have point events still NULL in
-// from_daily (the points API backfills lazily when so)?
-func (db *DB) HasUnclassifiedPoints(ctx context.Context, username string) (bool, error) {
-	var any bool
-	err := db.Pool.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM point_event pe JOIN note n ON n.note_id = pe.note_id
-		               WHERE pe.from_daily IS NULL AND n.user_id = $1)
-	`, username).Scan(&any)
-	return any, err
-}

@@ -38,9 +38,11 @@ func FeaturesOf(r *http.Request, db *database.DB, username string) map[string]in
 	for name := range Features {
 		out[name] = FeatureOn(r, db, username, name)
 	}
+	// Read only (a GET must not write): the board was made when the
+	// feature was switched on (HandleSet).
 	if out["mantras"] == true {
-		if b, err := db.EnsureSystemBoard(r.Context(), username, "mantras"); err == nil && b != nil {
-			out["mantras_board_id"] = b.BoardID
+		if id, err := db.SystemBoardID(r.Context(), username, "mantras"); err == nil && id > 0 {
+			out["mantras_board_id"] = id
 		}
 	}
 	return out

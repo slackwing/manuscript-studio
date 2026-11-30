@@ -80,3 +80,24 @@ func TestSystemBoardMantras(t *testing.T) {
 		t.Errorf("re-enabling makes a fresh board: %+v (%v)", fresh, err)
 	}
 }
+
+// A read never creates the board (a GET must not write): SystemBoardID is 0
+// until the feature's switch-on made it, then the live board's id.
+func TestSystemBoardID_ReadsWithoutCreating(t *testing.T) {
+	f := newITFixture(t)
+	id, err := f.db.SystemBoardID(f.ctx, f.username, "mantras")
+	if err != nil || id != 0 {
+		t.Fatalf("before: id %d, err %v — want 0", id, err)
+	}
+	var n int
+	if err := f.db.Pool.QueryRow(f.ctx, `SELECT count(*) FROM board WHERE user_id = $1 AND system = 'mantras'`, f.username).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("the read created %d board(s) (err %v)", n, err)
+	}
+	b, err := f.db.EnsureSystemBoard(f.ctx, f.username, "mantras")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := f.db.SystemBoardID(f.ctx, f.username, "mantras"); err != nil || id != b.BoardID {
+		t.Errorf("after: id %d, err %v — want %d", id, err, b.BoardID)
+	}
+}

@@ -44,7 +44,23 @@ confidence score.
   stamped URLs are cached immutably, HTML never. No `?v=` pins in sources.
 - **Rules live in pure functions** where they can: the region placement
   planner (`sentence.RegionPlacePlan`), the selection anchors
-  (`sentence.SelectionAnchors`), order keys (`internal/fractional`).
+  (`sentence.SelectionAnchors`), order keys (`internal/fractional`), the
+  suggestion settle (`suggestion.Settle`).
+- **Background migrations** — every path that migrates (webhook, sync, a
+  local-mode commit, a new manuscript's bootstrap, a segmenter change at
+  boot) queues on `internal/jobs.Migrations`, which the server owns:
+  dedupe by commit, one run per checkout at a time (`repos.Lock`, shared
+  with pushes and seeds), a timeout once the lock is held, and `Shutdown`
+  waits for runs in flight or cancels them at its deadline.
+- **Git checkouts** — `internal/repos`: a manuscript row → its
+  `GitRepository` (`repos.For`), the per-checkout lock, and the startup
+  reconcile of legacy layout and config manuscripts.
+- **Startup** — `Server.Start` (`api/startup.go`): interrupted migrations
+  recovered before serving; then, in the background and in order, repos
+  layout → registry reconcile → resegment, the data fixes, and the
+  wordcount cron — all under one context `Server.Shutdown` cancels.
+- **The browser calls the server one way** — `WriteSysHttp`
+  (`web/js/auth.js`): credentials, CSRF on writes, JSON, `ApiError`.
 
 ## 2. Request topology
 

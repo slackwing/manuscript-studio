@@ -1,8 +1,7 @@
 // Daily vs other points (049): each point_event records whether its task
 // was on the owner's daily-tasks board when it was scored (from_daily) —
-// stamped live at scoring time, and BACKFILLED for history by rebuilding
-// each past board as of the event (one board function for the page, the
-// stamp and the backfill). The points API splits each day into daily /
+// stamped live at scoring time (history before 049 is backfilled at boot;
+// that rule is tested in Go). The points API splits each day into daily /
 // other; the landing grid paints them green / gold (test-points-grid).
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
@@ -55,32 +54,19 @@ function psql(sql) {
     await score(idOf('Fresh task'), 3);
     check('…now pinned, its points stamp daily', lastFlag(idOf('Fresh task')) === 't');
 
-    // ---- backfill: history scored before 049 (from_daily NULL) ----
-    // This time yesterday (relative to now, so it's "yesterday" in the
-    // server's configured timezone too): a board task (on yesterday's board)
-    // → daily; the task created a minute before (after yesterday's midnight)
-    // → other; a board task DELETED today was still on yesterday's board →
-    // daily.
-    psql(`INSERT INTO point_event (note_id, points, scored_at) VALUES
-          (${idOf('Board task 2')}, 5, now() - interval '1 day'),
-          (${idOf('Yesterday task')}, 1, now() - interval '1 day'),
-          (${idOf('Board task 3')}, 7, now() - interval '1 day')`);
-    psql(`UPDATE note SET deleted_at = now() WHERE note_id = ${idOf('Board task 3')}`);
-    check('three history rows unclassified', psql(`SELECT count(*) FROM point_event pe JOIN note n USING (note_id)
-      WHERE n.user_id='${U}' AND pe.from_daily IS NULL`) === '3');
-    const api = await page.evaluate(() => fetch('api/points-daily', { credentials: 'same-origin' }).then((r) => r.json()));
-    check('the points API classified them (lazy backfill)', psql(`SELECT count(*) FROM point_event pe JOIN note n USING (note_id)
-      WHERE n.user_id='${U}' AND pe.from_daily IS NULL`) === '0');
-    check('a board task on yesterday\'s board → daily', lastFlag(idOf('Board task 2')) === 't');
-    check('a task created after yesterday\'s midnight → other', lastFlag(idOf('Yesterday task')) === 'f');
-    check('a task deleted since still counts for yesterday (as-of) → daily', lastFlag(idOf('Board task 3')) === 't');
+    // ---- the points API only reads ----
+    // History scored before 049 (from_daily NULL) is classified at boot —
+    // the rule is tested in Go (TestBackfillPointDailyFlags_…). A GET must
+    // not write: an unclassified row stays as it is.
+    psql(`INSERT INTO point_event (note_id, points, scored_at) VALUES (${idOf('Board task 2')}, 5, now() - interval '1 day')`);
+    const api = await page.evaluate(() => window.WriteSysHttp.get('api/points-daily'));
+    check('GET points-daily writes nothing (the unclassified row stays NULL)', psql(`SELECT count(*) FROM point_event pe JOIN note n USING (note_id)
+      WHERE n.user_id='${U}' AND pe.from_daily IS NULL`) === '1');
 
     // ---- the API's per-day split ----
     const days = Object.fromEntries((api.days || []).map((d) => [d.date, d]));
     const t = days[api.today] || {};
-    const y = (api.days || []).find((d) => d.date < api.today) || {};
     check('today: 9 points, 7 daily (4 board + 3 pinned), 2 other', t.points === 9 && t.daily === 7, JSON.stringify(t));
-    check('yesterday: 13 points, 12 daily, 1 other', y.points === 13 && y.daily === 12, JSON.stringify(y));
   } catch (e) {
     console.log(`❌ Test errored: ${e.message}`);
     failed = true;
