@@ -24,6 +24,7 @@ FAST_TESTS=(
   test-render-html-units
   test-one-transport
   test-page-scripts
+  test-tabs-units
   test-http-units
   test-api-tokens
   test-chrome-rows

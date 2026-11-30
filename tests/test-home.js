@@ -100,7 +100,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
       [...document.querySelectorAll('.gs-item:not(.active)')]
         .every(i => getComputedStyle(i).backgroundColor === 'rgba(0, 0, 0, 0)')));
     await page.click('.gs-item');
-    // The link router (tabs.js, 2026-09-11) opens the pick as a TAB in the
+    // The link router (tabs.mjs, 2026-09-11) opens the pick as a TAB in the
     // shell — a live panel, never a navigation away from home.html.
     const pickedEl = await page.waitForSelector('#ms-tab-panels iframe[src*="manuscript_id"].active', { timeout: 30000 });
     // From the element: a frame's url() can still read about:blank here.

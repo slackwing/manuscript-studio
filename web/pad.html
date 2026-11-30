@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="notes/note-widget.css">
 </head>
 <body>
-  <!-- The scratchpad AS A PAGE: a live tab panel (tabs.js) frames this
+  <!-- The scratchpad AS A PAGE: a live tab panel (tabs.mjs) frames this
        chrome-less page; the shared modal machinery mounts the pad with the
        overlay pinned open (html.pad-page — scratchpad.css). The shell owns
        header, tab bar, and closing (its × flushes the editor first). -->
@@ -28,7 +28,7 @@
   <!-- The link router: inside a shell panel every manuscript / pad link is a
        TAB MOVE (an open tab is activated in whichever pane holds it), never
        a navigation of this frame. -->
-  <script src="js/tabs.js" defer></script>
+  <script type="module" src="js/tabs.mjs"></script>
   <script src="js/mantras.js" defer></script>
   <script src="js/manuscript-chip.js" defer></script>
   <script src="js/pane-widget.js" defer></script>

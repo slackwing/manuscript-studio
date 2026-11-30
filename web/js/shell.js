@@ -3,7 +3,7 @@
 // its own window. A page never touches window.top itself — it asks
 // WriteSysShell, which answers from the shell's own objects when framed and
 // does the standalone thing otherwise. tests/test-one-shell-bridge.js keeps
-// window.top out of every other file. Loads first, before tabs.js.
+// window.top out of every other file. Loads first, before tabs.mjs.
 window.WriteSysShell = (function () {
   const top = (() => {
     try { return window.top !== window.self ? window.top : null; } catch (e) { return null; }

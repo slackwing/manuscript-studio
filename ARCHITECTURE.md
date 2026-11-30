@@ -160,7 +160,7 @@ pinned by scripts with provenance stamps (H4).
 ### The shell
 
 `home.html` is the shell: the landing view and a strip of **tabs**
-(`js/tabs.js`) — a manuscript, a pad, a board, settings, the cheatsheet —
+(`js/tabs.mjs`, an ES module: its parts in `js/tabs/` — layout-store, classify, strip, divider, drag) — a manuscript, a pad, a board, settings, the cheatsheet —
 each a panel iframe, with split panes. Same-origin links are tab moves
 (`route()`). A page-covering overlay mounts at `WriteSysTabs.paneRoot()` so it
 covers its pane, never the whole window (N16). A panel reaches the shell only

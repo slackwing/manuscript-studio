@@ -53,7 +53,7 @@ const WriteSysScratchpadModal = {
     return this._mod.ScratchpadModal.close();
   },
 
-  // Which pad is showing (0 = none). Sync — tabs.js reads it every render.
+  // Which pad is showing (0 = none). Sync — tabs.mjs reads it every render.
   currentId() {
     return this._mod ? this._mod.ScratchpadModal.currentId() : 0;
   },

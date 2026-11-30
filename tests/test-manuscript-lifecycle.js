@@ -53,7 +53,7 @@ function cleanup() {
     await page.fill('#msm-overlay [name="name"]', SLUG); // worker-scoped override
     await page.fill('#msm-overlay [name="word_goal"]', '50000');
     await page.click('#msm-overlay #msm-go');
-    // The link router (tabs.js, 2026-09-11) opens the new book as a TAB in
+    // The link router (tabs.mjs, 2026-09-11) opens the new book as a TAB in
     // the shell (modal closed, no navigation). The rest of this lifecycle
     // drives the standalone book page, so hop to it explicitly.
     await page.waitForSelector('#ms-tab-panels iframe[src*="manuscript_id"].active', { timeout: 30000 });

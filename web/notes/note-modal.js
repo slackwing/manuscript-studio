@@ -23,7 +23,7 @@
 
   const api = () => window.WriteSysNoteAPI;
   // Where this document's page-covering overlays live: the pane (an iframe's
-  // body, or the shell's Home overlay layer — tabs.js paneRoot). Positions
+  // body, or the shell's Home overlay layer — tabs.mjs paneRoot). Positions
   // inside it are relative to it, not the window (hostBox).
   const paneHost = () => (window.WriteSysTabs && window.WriteSysTabs.paneRoot) ? window.WriteSysTabs.paneRoot() : document.body;
   const hostBox = () => {
@@ -173,7 +173,7 @@
     box.appendChild(noteHost);
     box.appendChild(placementCards(noteId, placements || {}));
     overlay.appendChild(box);
-    paneHost().appendChild(overlay); // the pane, never the screen (tabs.js paneRoot)
+    paneHost().appendChild(overlay); // the pane, never the screen (tabs.mjs paneRoot)
     rerender(note, noteHost, opts.focus !== false);
     document.addEventListener('keydown', onKey, true);
   }

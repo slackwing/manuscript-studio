@@ -185,7 +185,7 @@ a#brand::after { bottom: -4px; }
 #controls #logout-btn { color: #e8dcbd; border-color: rgba(211, 192, 140, 0.55); }
 #controls #logout-btn:hover { color: #fff; border-color: var(--gold); background: rgba(255, 255, 255, 0.08); }
 
-/* ---- Pinned tabs: the row under the top bar (tabs.js). Layout space is
+/* ---- Pinned tabs: the row under the top bar (tabs.mjs, js/tabs/strip.mjs). Layout space is
    claimed only when pins exist: html.has-ms-tabs flips --tabs-h, and every
    fixed-top rule in book.css/home.css adds it on. ---- */
 :root { --tabs-h: 0px; }
@@ -323,7 +323,7 @@ html.has-ms-tabs #controls { border-bottom-color: transparent; }
 .ms-tab-refresh:hover { color: #1d1d1d; background: #eee9dd; }
 .ms-tab.dragging { opacity: 0.5; }
 
-/* The split button, far right of the strip (tabs.js, shell only). */
+/* The split button, far right of the strip (js/tabs/strip.mjs, shell only). */
 #ms-split-btn {
   margin-left: auto;
   align-self: center;
@@ -366,9 +366,9 @@ html.has-ms-tabs #controls { border-bottom-color: transparent; }
 /* ---- split pane (SPLIT_PANE_PLAN.md) ------------------------------------
    Panels never reparent (an iframe reloads if it moves in the DOM) — pane
    assignment is the .pane-right class and the seam is --split-x (a vw
-   length set by tabs.js). Each pane is its own iframe viewport, so the
+   length set by tabs.mjs). Each pane is its own iframe viewport, so the
    framed pages' 1239px mobile breakpoint applies per pane for free. */
-/* Beyond the floor (480px, tabs.js MIN_PANE): a pane's content keeps that
+/* Beyond the floor (480px — the floor is these rules; the snap is js/tabs/divider.mjs): a pane's content keeps that
    width and slides off ITS screen edge — the left pane leftward, the right
    pane rightward — down to nothing (the host clips). Above the floor these
    resolve to exactly the old seam math, so content scaling is untouched. */
@@ -394,7 +394,7 @@ html.ms-split body.home-page .home-main {
   box-sizing: border-box;
 }
 
-/* The Home pane's OVERLAY LAYER (tabs.js paneRoot). Home is the shell
+/* The Home pane's OVERLAY LAYER (tabs.mjs paneRoot). Home is the shell
    document, not an iframe, so an overlay it opens (a modal + backdrop) has
    no pane of its own to fill — it used to cover the whole screen, both
    panes included (2026-11-29). This layer has exactly a panel's region
