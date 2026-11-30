@@ -64,10 +64,10 @@ func (db *DB) GetScratchpad(ctx context.Context, id int) (*models.Scratchpad, er
 	var s models.Scratchpad
 	var doc []byte
 	err := db.Pool.QueryRow(ctx, `
-		SELECT scratchpad_id, user_id, title, doc, schema_version, linked_manuscript_id, created_at, updated_at
+		SELECT scratchpad_id, user_id, title, doc, schema_version, linked_manuscript_id, created_at, updated_at, revision
 		FROM scratchpad
 		WHERE scratchpad_id = $1 AND deleted_at IS NULL
-	`, id).Scan(&s.ScratchpadID, &s.UserID, &s.Title, &doc, &s.SchemaVersion, &s.LinkedManuscriptID, &s.CreatedAt, &s.UpdatedAt)
+	`, id).Scan(&s.ScratchpadID, &s.UserID, &s.Title, &doc, &s.SchemaVersion, &s.LinkedManuscriptID, &s.CreatedAt, &s.UpdatedAt, &s.Revision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -109,27 +109,37 @@ func (db *DB) GetScratchpadLinkedManuscript(ctx context.Context, id int) (*int, 
 	return mid, nil
 }
 
-// UpdateScratchpad saves title + doc (autosave): updates the row and
-// appends a revision — one transaction. (Sketch text lives in the
+// ErrScratchpadChanged: the save named a revision the pad has moved past —
+// another editor (or the server) wrote it meanwhile.
+var ErrScratchpadChanged = errors.New("scratchpad changed since it was loaded")
+
+// UpdateScratchpad saves title + doc (autosave) and appends a revision row,
+// in one transaction, returning the pad's new revision. With base, the save
+// applies only if the pad is still at that revision (ErrScratchpadChanged
+// otherwise); nil base writes regardless. (Sketch text lives in the
 // variation table since VARIATIONS_PLAN; the doc carries only placements.)
-func (db *DB) UpdateScratchpad(ctx context.Context, id int, title string, doc json.RawMessage) error {
-	tx, err := db.Pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `
-		UPDATE scratchpad SET title = $2, doc = $3::jsonb, updated_at = NOW()
-		WHERE scratchpad_id = $1 AND deleted_at IS NULL
-	`, id, title, string(doc)); err != nil {
-		return fmt.Errorf("update scratchpad: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO scratchpad_revision (scratchpad_id, doc) VALUES ($1, $2::jsonb)
-	`, id, string(doc)); err != nil {
-		return fmt.Errorf("insert revision: %w", err)
-	}
-	return tx.Commit(ctx)
+func (db *DB) UpdateScratchpad(ctx context.Context, id int, title string, doc json.RawMessage, base *int) (int, error) {
+	var revision int
+	err := db.InTx(ctx, func(tx *DB) error {
+		err := tx.Pool.QueryRow(ctx, `
+			UPDATE scratchpad SET title = $2, doc = $3::jsonb, updated_at = NOW(), revision = revision + 1
+			WHERE scratchpad_id = $1 AND deleted_at IS NULL AND ($4::int IS NULL OR revision = $4)
+			RETURNING revision
+		`, id, title, string(doc), base).Scan(&revision)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrScratchpadChanged
+		}
+		if err != nil {
+			return fmt.Errorf("update scratchpad: %w", err)
+		}
+		if _, err := tx.Pool.Exec(ctx, `
+			INSERT INTO scratchpad_revision (scratchpad_id, doc) VALUES ($1, $2::jsonb)
+		`, id, string(doc)); err != nil {
+			return fmt.Errorf("insert revision: %w", err)
+		}
+		return nil
+	})
+	return revision, err
 }
 
 // SoftDeleteScratchpad marks a scratchpad deleted (never hard-delete).

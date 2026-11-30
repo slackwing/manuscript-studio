@@ -68,5 +68,6 @@
     <include file="changelog/059-boards.xml"/>
     <include file="changelog/060-board-sort.xml"/>
     <include file="changelog/061-system-boards.xml"/>
+    <include file="changelog/062-scratchpad-revision.xml"/>
 
 </databaseChangeLog>

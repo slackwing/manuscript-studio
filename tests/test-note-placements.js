@@ -61,7 +61,7 @@ const psql = (sql) => execSync(
 
   // ---- the pad SAVE mirrors the doc ----
   let rs = await api.put(`/scratchpads/${padId}`, { title: 'Placements pad', doc: doc(pNote, sNote) });
-  check('save with both anchors ok', rs.status() === 204, String(rs.status()));
+  check('save with both anchors ok', rs.status() === 200, String(rs.status()));
   check('…pad note still live', padRow(pNote, padId) === 'live');
   check('…a sentence note pasted into the pad gets a live pad row too', padRow(sNote, padId) === 'live', padRow(sNote, padId));
   check('…and keeps its sentence row', psql(`SELECT count(*) FROM note_sentence WHERE note_id=${sNote}`) === '1');
@@ -72,7 +72,7 @@ const psql = (sql) => execSync(
   check('anchor back (undo) re-opens the row, no duplicate', padRow(pNote, padId) === 'live'
     && psql(`SELECT count(*) FROM note_scratchpad WHERE scratchpad_id=${padId}`) === '2');
   rs = await api.put(`/scratchpads/${padId}`, { title: 'Placements pad', doc: doc(sNote, pNote, 987654321) });
-  check('an anchor to a non-existent note is ignored, save still 204', rs.status() === 204
+  check('an anchor to a non-existent note is ignored, save still ok', rs.status() === 200
     && psql(`SELECT count(*) FROM note_scratchpad WHERE scratchpad_id=${padId}`) === '2');
 
   // ---- phase 2: the margin reads placements — one row per placement ----

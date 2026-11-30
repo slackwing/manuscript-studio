@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -177,6 +178,9 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 	var req struct {
 		Title string          `json:"title"`
 		Doc   json.RawMessage `json:"doc"`
+		// The revision the editor loaded or last saved; absent = write
+		// regardless (an old client).
+		BaseRevision *int `json:"base_revision"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxScratchpadDocBytes)).Decode(&req); err != nil {
 		http.Error(w, "Invalid body", http.StatusBadRequest)
@@ -199,7 +203,14 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 	if title == "" {
 		title = s.Title
 	}
-	if err := h.DB.UpdateScratchpad(r.Context(), s.ScratchpadID, title, req.Doc); err != nil {
+	revision, err := h.DB.UpdateScratchpad(r.Context(), s.ScratchpadID, title, req.Doc, req.BaseRevision)
+	if errors.Is(err, database.ErrScratchpadChanged) {
+		// Another editor (or the server) wrote this pad since this one
+		// loaded it: never overwrite that silently.
+		writeJSON(w, r, http.StatusConflict, map[string]interface{}{"error": "changed", "revision": s.Revision})
+		return
+	}
+	if err != nil {
 		serverError(w, r, "Failed to save scratchpad", err)
 		return
 	}
@@ -210,7 +221,7 @@ func (h *ScratchpadHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request
 	if err := h.DB.SyncScratchpadPlacements(r.Context(), s.ScratchpadID, req.Doc); err != nil {
 		log.Printf("scratchpad %d: note placements sync: %v", s.ScratchpadID, err)
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writeJSON(w, r, 0, map[string]int{"revision": revision})
 }
 
 func (h *ScratchpadHandlers) HandleDelete(w http.ResponseWriter, r *http.Request) {

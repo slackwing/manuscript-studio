@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 062: a pad's doc revision — bumped by every write of the doc (an
+         editor's save, the server appending a sketch). A save names the
+         revision it started from; a pad changed meanwhile answers 409
+         instead of the last writer silently erasing the other's work. -->
+    <changeSet id="062-scratchpad-revision" author="claude">
+        <sql>
+            ALTER TABLE scratchpad ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

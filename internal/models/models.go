@@ -99,7 +99,7 @@ type Sentence struct {
 }
 
 type Note struct {
-	NoteID   int    `json:"note_id"`
+	NoteID       int    `json:"note_id"`
 	SentenceID   string `json:"sentence_id"`   // "" when the note has no sentence (DB col is nullable)
 	ManuscriptID *int   `json:"manuscript_id"` // nullable context
 	// ManuscriptName is NOT stored — the handler fills it from config at response
@@ -110,13 +110,13 @@ type Note struct {
 	// at creation. Set = the note is a sketch note (undeletable; wears the
 	// derived, unremovable "sketch" chip).
 	SketchID *string `json:"sketch_id"`
-	UserID       string     `json:"user_id"`
-	Color        string     `json:"color"`    // yellow, green, blue, purple, red, orange
-	Body         *string    `json:"body"`
+	UserID   string  `json:"user_id"`
+	Color    string  `json:"color"` // yellow, green, blue, purple, red, orange
+	Body     *string `json:"body"`
 	// DefaultBody (052): what the note shows while Body is blank — derived
 	// by the server (sentence.NoteDefault), never written into Body.
 	DefaultBody *string `json:"default_body"`
-	Priority string `json:"priority"` // 'none' (non-tasks) | 'can' < 'would' < 'should' < 'must'
+	Priority    string  `json:"priority"` // 'none' (non-tasks) | 'can' < 'would' < 'should' < 'must'
 	// TaskType is the FIRST dimension: '' = untyped ('n/a', NULL in the DB,
 	// the state of every new note). A type in the TASK category
 	// (task_type.is_task) makes this a TASK, unlocking priority/impact/
@@ -129,12 +129,12 @@ type Note struct {
 	Blocked bool `json:"blocked"`
 	// PinnedAt (048): pinned to its manuscript's daily-tasks board — always
 	// shown there, ahead of the day's random pick. NULL = not pinned.
-	PinnedAt *time.Time `json:"pinned_at"`
-	Position     string     `json:"position"` // fractional index
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
-	DeletedAt    *time.Time `json:"deleted_at"`
-	CompletedAt  *time.Time `json:"completed_at"`
+	PinnedAt    *time.Time `json:"pinned_at"`
+	Position    string     `json:"position"` // fractional index
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+	CompletedAt *time.Time `json:"completed_at"`
 	// Points earned at completion. Terminology: a note with a priority
 	// (P0–P3) is a TASK — only tasks can be completed, and completing one
 	// may assign points (typed on the armed checkmark).
@@ -237,9 +237,11 @@ type Scratchpad struct {
 	// LinkedManuscriptID is the pad's manuscript default (nullable). New notes
 	// created in the pad inherit it. LinkedManuscriptName is NOT stored — the
 	// handler resolves it from config at response time (single source of truth).
-	LinkedManuscriptID   *int   `json:"linked_manuscript_id"`
-	LinkedManuscriptName string `json:"linked_manuscript_name,omitempty"`
+	LinkedManuscriptID   *int      `json:"linked_manuscript_id"`
+	LinkedManuscriptName string    `json:"linked_manuscript_name,omitempty"`
 	CreatedAt            time.Time `json:"created_at"`
 	UpdatedAt            time.Time `json:"updated_at"`
+	// Revision counts writes of the doc; a save names the one it started
+	// from (062).
+	Revision int `json:"revision"`
 }
-

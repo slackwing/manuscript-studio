@@ -796,7 +796,7 @@ func (db *DB) CreatePlacedSketchFromSelection(ctx context.Context, userID string
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE scratchpad SET doc = $2, updated_at = NOW() WHERE scratchpad_id = $1`, scratchpadID, newDoc); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE scratchpad SET doc = $2, updated_at = NOW(), revision = revision + 1 WHERE scratchpad_id = $1`, scratchpadID, newDoc); err != nil {
 			return fmt.Errorf("append widgets to pad: %w", err)
 		}
 		return nil

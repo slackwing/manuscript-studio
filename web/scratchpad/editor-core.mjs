@@ -105,12 +105,23 @@ export async function createScratchpadEditor(els, scratchpadId) {
   // away unsaved (pagehide); restored here when it is newer than what the
   // server has, then saved like any edit.
   const draftKey = `ms-draft-pad-${scratchpadId}`;
+  // The doc revision this editor's text is based on (062): every save names
+  // it, and a pad written elsewhere meanwhile answers 409 instead of being
+  // overwritten.
+  let revision = pad.revision || 0;
+  let saving = Promise.resolve(); // the PUT in flight (one at a time)
   const restored = (() => {
     const d = window.WriteSysEditPane.readDraft(draftKey);
     if (!d) return null;
     try {
       const v = JSON.parse(d.t);
-      if (v && v.doc && d.at > (Date.parse(pad.updated_at || '') || 0)) return v;
+      const base = d.meta && typeof d.meta.revision === 'number' ? d.meta.revision : null;
+      if (v && v.doc) {
+        // Unsaved text on top of what the server still has: restore it.
+        if (base === revision || (base === null && d.at > (Date.parse(pad.updated_at || '') || 0))) return v;
+        // The pad was written elsewhere after that text was typed.
+        if (base !== null && window.confirm('This pad changed elsewhere while it had unsaved edits. Keep your edits? (Cancel keeps the saved pad.)')) return v;
+      }
     } catch (_) { /* unreadable draft: dropped below */ }
     try { localStorage.removeItem(draftKey); } catch (_) {}
     return null;
@@ -374,19 +385,35 @@ export async function createScratchpadEditor(els, scratchpadId) {
     debounceMs: 1200,
     draftKey,
     draftOnFailureOnly: true,
+    draftMeta: () => ({ revision }),
     getValue: docValue,
-    save: async (body) => {
-      const r = await fetch(`api/scratchpads/${scratchpadId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-        body,
+    // One PUT at a time, each naming the revision the previous one
+    // returned: two saves in flight together (a retry and a flush after a
+    // re-login) would otherwise share a base, and the second would read as
+    // "changed elsewhere".
+    save: (body) => {
+      const run = saving.catch(() => {}).then(async () => {
+        const payload = JSON.parse(body);
+        payload.base_revision = revision;
+        const r = await fetch(`api/scratchpads/${scratchpadId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+          body: JSON.stringify(payload),
+        });
+        if (!r.ok) {
+          const err = new Error(String(r.status));
+          err.status = r.status;
+          throw err;
+        }
+        const res = await r.json().catch(() => ({}));
+        if (typeof res.revision === 'number') revision = res.revision;
       });
-      if (!r.ok) {
-        const err = new Error(String(r.status));
-        err.status = r.status;
-        throw err;
-      }
+      saving = run;
+      return run;
     },
+    // Written elsewhere since this editor loaded it: stop — the unsaved
+    // text stays in the draft and comes back (with a choice) on reload.
+    onFatal: (e) => (e.status === 409 ? 'Changed elsewhere — reload' : null),
     statusEl: els.statusEl, // the 401 re-login link appends here
     setStatus: docStatus,
     onDirty: (d) => { if (d) els.statusEl.textContent = 'Unsaved'; },

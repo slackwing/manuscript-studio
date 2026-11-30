@@ -281,7 +281,7 @@ func TestPlacements_ReconcileRemirrorsPadDocsAndIsIdempotent(t *testing.T) {
 	}
 	pn := f.createPadNote(t, pad.ScratchpadID, "pad note")
 	// The pad doc references pn and the sentence note (a paste) …
-	if err := f.db.UpdateScratchpad(f.ctx, pad.ScratchpadID, "Drift pad", padDoc(pn.NoteID, n.NoteID)); err != nil {
+	if _, err := f.db.UpdateScratchpad(f.ctx, pad.ScratchpadID, "Drift pad", padDoc(pn.NoteID, n.NoteID), nil); err != nil {
 		t.Fatal(err)
 	}
 	// … but the index got lost (a save whose placement sync failed).

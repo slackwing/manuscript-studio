@@ -35,6 +35,8 @@
   //                       is still used for the 401 re-login link.
   //   draftOnFailureOnly → with draftKey: no per-keystroke mirror; the draft
   //                       is written when a save fails and on writeDraft().
+  //   draftMeta()       → extra facts stored with the draft (the pad: the
+  //                       revision its unsaved text was based on).
   // returns { poke, flush, isDirty, writeDraft, setSavedValue, destroy }
   function createAutosaver(opts) {
     const statusEl = opts.statusEl;
@@ -50,7 +52,8 @@
     // the words survive on THIS machine and the host restores them.
     const draftWrite = (v) => {
       if (!opts.draftKey) return;
-      try { localStorage.setItem(opts.draftKey, JSON.stringify({ t: v, at: Date.now() })); } catch (_) {}
+      const meta = opts.draftMeta ? { meta: opts.draftMeta() } : {};
+      try { localStorage.setItem(opts.draftKey, JSON.stringify(Object.assign({ t: v, at: Date.now() }, meta))); } catch (_) {}
     };
     const draftClear = () => {
       if (!opts.draftKey) return;

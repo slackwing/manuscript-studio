@@ -326,8 +326,8 @@ func TestBodyLimits_ByRoute(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	f.authorize(req)
 	rec = serve(s, req)
-	if rec.Code != http.StatusNoContent {
-		t.Errorf("2MB scratchpad PUT → %d %q, want 204 (route exempt from the 1MiB default)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK {
+		t.Errorf("2MB scratchpad PUT → %d %q, want 200 (route exempt from the 1MiB default)", rec.Code, rec.Body.String())
 	}
 	req = httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/scratchpads/%d", padRow.ScratchpadID), strings.NewReader(docBody(6<<20)))
 	req.Header.Set("Content-Type", "application/json")
