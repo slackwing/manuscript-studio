@@ -38,7 +38,7 @@ func (db *DB) ListNoteActions(ctx context.Context, username string, limit int) (
 				       pe.point_event_id AS event_id, pe.points, n.color,
 				       LEFT(COALESCE(n.body, ''), 300) AS body
 				  FROM point_event pe JOIN note n ON n.note_id = pe.note_id
-				 WHERE n.user_id = $1 AND pe.deleted_at IS NULL
+				 WHERE n.user_id = $1
 				UNION ALL
 				SELECT 'deleted', n.deleted_at, n.note_id, NULL, NULL, n.color,
 				       LEFT(COALESCE(n.body, ''), 300)
@@ -72,7 +72,8 @@ func (db *DB) ListNoteActions(ctx context.Context, username string, limit int) (
 
 // DeletePointEvent HARD-deletes one point event (the "unaward" undo — the
 // award never happened). Ownership via the event's note. false = no such
-// event owned by this user.
+// event owned by this user. (point_event.deleted_at, from 027, was never set
+// and is no longer read; a later changeset drops it.)
 func (db *DB) DeletePointEvent(ctx context.Context, eventID int, username string) (bool, error) {
 	tag, err := db.Pool.Exec(ctx, `
 		DELETE FROM point_event pe USING note n
@@ -144,7 +145,7 @@ func (db *DB) ListDailyPoints(ctx context.Context, username string, tz string) (
 		       COALESCE(SUM(pe.points) FILTER (WHERE pe.from_daily), 0)::int
 		FROM point_event pe
 		JOIN note n ON n.note_id = pe.note_id
-		WHERE n.user_id = $1 AND pe.deleted_at IS NULL
+		WHERE n.user_id = $1
 		GROUP BY 1 ORDER BY 1
 	`, username, tz)
 	if err != nil {
@@ -179,7 +180,7 @@ func (db *DB) SetNoteActionDate(ctx context.Context, username, kind string, id i
 			UPDATE point_event pe
 			SET scored_at = (($3 || ' ' || to_char(pe.scored_at AT TIME ZONE $4, 'HH24:MI:SS'))::timestamp AT TIME ZONE $4)
 			FROM note n
-			WHERE pe.point_event_id = $1 AND n.note_id = pe.note_id AND n.user_id = $2 AND pe.deleted_at IS NULL
+			WHERE pe.point_event_id = $1 AND n.note_id = pe.note_id AND n.user_id = $2
 		`, id, username, date, tz)
 	case "deleted":
 		tag, err = db.Pool.Exec(ctx, `

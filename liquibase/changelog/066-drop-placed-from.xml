@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 066: sketch.placed_from_variation_id always held the same value as
+         canon_variation_id (both set from one parameter since 034/036; prod:
+         no row differed, 2026-11-30). The server stopped reading and writing
+         it in the deploy before this one (065), so dropping it now cannot
+         break the server that is running while this applies. -->
+    <changeSet id="066-drop-placed-from" author="claude">
+        <sql>
+            ALTER TABLE sketch DROP COLUMN placed_from_variation_id;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

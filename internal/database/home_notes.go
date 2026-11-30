@@ -187,7 +187,7 @@ func (db *DB) ListDailyTaskNotes(ctx context.Context, username string, manuscrip
 	rows, err := db.Pool.Query(ctx, homeNoteSelect+`,
 		       (EXISTS(
 		           SELECT 1 FROM point_event pe
-		           WHERE pe.note_id = n.note_id AND pe.deleted_at IS NULL AND pe.scored_at >= $4
+		           WHERE pe.note_id = n.note_id AND pe.scored_at >= $4
 		       ) OR (n.completed_at IS NOT NULL AND n.completed_at >= $4)) AS done_today`+homeNoteFrom+`
 		WHERE n.user_id = $1
 		  AND (n.deleted_at IS NULL OR n.deleted_at > $5)
@@ -229,7 +229,7 @@ func (db *DB) ListPinnedDailyNotes(ctx context.Context, username string, manuscr
 	rows, err := db.Pool.Query(ctx, homeNoteSelect+`,
 		       (EXISTS(
 		           SELECT 1 FROM point_event pe
-		           WHERE pe.note_id = n.note_id AND pe.deleted_at IS NULL AND pe.scored_at >= $3
+		           WHERE pe.note_id = n.note_id AND pe.scored_at >= $3
 		       ) OR (n.completed_at IS NOT NULL AND n.completed_at >= $3)) AS done_today`+homeNoteFrom+`
 		WHERE n.user_id = $1
 		  AND (n.deleted_at IS NULL OR n.deleted_at > $4)

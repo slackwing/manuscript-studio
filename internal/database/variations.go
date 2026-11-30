@@ -60,8 +60,8 @@ type SketchInfo struct {
 	LinkedManuscriptID   int    `json:"linked_manuscript_id"`
 	LinkedManuscriptName string `json:"linked_manuscript_name"`
 	// The lettered variation placed in the manuscript (0 = none). Legacy
-	// name: "canon" means "placed" since 034/036; sketch.placed_from_variation_id
-	// always held the same value and is no longer read (065, dropped later).
+	// name: "canon" means "placed" since 034/036. (placed_from_variation_id
+	// always held the same value; dropped by 066.)
 	CanonVariationID int `json:"canon_variation_id"`
 }
 
