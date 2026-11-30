@@ -138,6 +138,7 @@ SLOW_TESTS=(
   test-task-types-admin
   test-overlay-in-pane
   test-pagination-pins
+  test-inline-spaces
   test-suggestion-modal-contract
   test-paged-styles
   test-note-modal-close-save

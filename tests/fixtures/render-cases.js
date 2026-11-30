@@ -18,6 +18,9 @@ module.exports = [
   { name: 'bare tab after a section delimiter', sentences: [s('a', 'One.'), s('b', '\tTwo.')] },
   { name: 'em-dash glue both ways', sentences: [s('a', 'He said—'), s('b', 'and then.'), s('c', 'Wait'), s('d', '—no.')] },
   { name: 'italics and bold', sentences: [s('a', 'A *word* and **two** words.'), s('b', 'Under _score_ too.')] },
+  // The space between two formatted words is a span (a bare whitespace node
+  // between two tags is dropped by Paged.js after a page break).
+  { name: 'a space between two formatted words', sentences: [s('a', 'Keep **bold** *italic* and __strong__ _slant_ apart.')] },
   { name: 'html in prose is escaped', sentences: [s('a', 'Tom & Jerry <img src=x onerror=alert(1)> "quoted" it\'s.')] },
   { name: 'literal ampersand words stay prose', sentences: [s('a', 'Smith & Sons, R&D, a &chapter of accidents.')] },
 

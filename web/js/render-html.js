@@ -18,6 +18,16 @@
 // measures is what the reader gets.
 const SENT_SEP = '<span class="sent-sp"> </span>';
 
+// The same lesson INSIDE a sentence: "**bold** *italic*" renders
+// "<b>bold</b> <em>italic</em>", and that space between two tags is a bare
+// whitespace-only text node — dropped by Paged.js in the continuation of a
+// sentence the page break cut, so "bold italic" read "bolditalic" there
+// (reproduced in Chromium and Firefox: tests/test-inline-spaces.js). Every
+// whitespace run between two tags is wrapped in a span; an inline <svg> is
+// left as it is (a span is not SVG).
+const keepInlineSpaces = (html) => html.replace(/(<svg[\s\S]*?<\/svg)|>([ \t\n\r]+)(?=<)/g,
+  (m, svg, ws) => (svg !== undefined ? svg : `><span class="in-sp">${ws}</span>`));
+
 // The command diamond: an SVG lozenge (taller than wide), not the ◆ glyph —
 // font metrics for U+25C6 differ per platform (Firefox/DejaVu drew it sunk
 // to the baseline), an inline SVG centers identically everywhere. Color
@@ -278,6 +288,7 @@ const WriteSysRenderHTML = {
           inner = this.applyInlineFormatting(body);
         }
         inner = this.stampNoteHosts(inner, id); // footnote bodies carry the host id
+        inner = keepInlineSpaces(inner); // a space between two tags survives a page break
         if (deletedLeadGlyph) {
           inner = deletedLeadGlyph + inner;
           deletedLeadGlyph = '';
