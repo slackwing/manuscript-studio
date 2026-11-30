@@ -10,6 +10,10 @@
 
 /* Paged.js container styling */
 .pagedjs_pages {
+  /* The book's face: &meta{font}{…} sets --book-font (renderer
+     applySettings, before pagination); Georgia otherwise. The folio and the
+     shadow panes (scratch-render.js) read the same token. */
+  font-family: var(--book-font, Georgia, serif);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -71,7 +75,7 @@
 
 /* Page number styling - force visibility */
 .pagedjs_margin-bottom-right {
-  font-family: Georgia, serif !important;
+  font-family: var(--book-font, Georgia, serif) !important;
   font-size: 10pt !important;
   color: #222 !important;
   visibility: visible !important;

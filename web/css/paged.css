@@ -15,7 +15,7 @@
   margin: 0.75in 0.5in;
   @bottom-right {
     content: counter(page);
-    font-family: Georgia, serif;
+    font-family: var(--book-font, Georgia, serif);
     font-size: 10pt;
   }
 }
