@@ -111,7 +111,7 @@ html.pad-page #spm-close, html.pad-page #spm-pin { display: none; }
 .sp-toolbar button.i { font-style: italic; }
 .sp-toolbar button:hover { background: #f0ece4; }
 .sp-toolbar button.active { background: #e6dfd2; border-color: #d0c8b8; }
-.sp-toolbar button.sn-btn { color: #2a6fb0; font-weight: 600; }
+.sp-toolbar button.sn-btn { color: var(--accent); font-weight: 600; }
 .sp-toolbar button svg { display: block; }
 .tb-sep { width: 1px; height: 18px; background: #ddd; margin: 0 4px; }
 .sp-toolbar .tb-hidden { display: none; }
@@ -145,7 +145,7 @@ html.pad-page #spm-close, html.pad-page #spm-pin { display: none; }
   cursor: pointer;
   box-sizing: border-box;
 }
-.tb-grid-cell.on { background: #cfe0f0; border-color: #2a6fb0; }
+.tb-grid-cell.on { background: #cfe0f0; border-color: var(--accent); }
 
 /* ---- ProseMirror surface ---- */
 .ProseMirror {
@@ -190,7 +190,7 @@ html.pad-page #spm-close, html.pad-page #spm-pin { display: none; }
   display: block;
   margin: 0.6em 0;
 }
-.ProseMirror-selectednode { outline: 2px solid #2a6fb0; }
+.ProseMirror-selectednode { outline: 2px solid var(--accent); }
 .ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
 .ProseMirror-gapcursor:after {
   content: ""; display: block; position: absolute;
@@ -368,7 +368,7 @@ html.pad-page #spm-close, html.pad-page #spm-pin { display: none; }
    suggest-modal's review washes): a state names its color ONCE via --pw-c;
    every tinted surface — sketch previews, read-only mono panes, the
    modal's review-washed faces — resolves through ONE color-mix. */
-.sn-frozen, .st-frozen { --pw-c: #2a6fb0; }
+.sn-frozen, .st-frozen { --pw-c: var(--accent); }
 .sn-superseded, .st-superseded { --pw-c: #b04038; }
 .rv-accepted { --pw-c: #2e7d32; }
 .rv-rejected { --pw-c: #b03030; }
@@ -406,7 +406,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
 /* snowflake freeze toggle — depressed while frozen */
 .sn-actions .sn-freeze { color: #a49b8a; padding: 3px 5px; }
 .sn-actions .sn-freeze svg { display: block; }
-.sn-actions .sn-freeze:hover { color: #2a6fb0; }
+.sn-actions .sn-freeze:hover { color: var(--accent); }
 
 /* copy reference (⧉→clipboard): flashes green once copied */
 .sn-actions .sn-place { color: #a49b8a; padding: 3px 5px; }
@@ -426,7 +426,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
 }
 .sn-actions .sn-goto-ext { color: #a49b8a; padding: 3px 5px; }
 .sn-actions .sn-goto-ext svg { display: block; }
-.sn-actions .sn-goto-ext:hover { color: #2a6fb0; }
+.sn-actions .sn-goto-ext:hover { color: var(--accent); }
 .sn-actions .sn-copyref { color: #a49b8a; padding: 3px 5px; }
 .sn-actions .sn-copyref svg { display: block; }
 .sn-actions .sn-copyref:hover { color: #57503f; }
@@ -474,7 +474,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
   outline: none;
   margin-bottom: 4px;
 }
-.sn-insertpop .sn-ins-q:focus { border-color: #2a6fb0; }
+.sn-insertpop .sn-ins-q:focus { border-color: var(--accent); }
 .sn-ins-list { max-height: 220px; overflow-y: auto; }
 .sn-ins-list button {
   display: flex;
@@ -515,7 +515,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
   white-space: nowrap;
 }
 .sn-actions button:hover { color: #222; }
-.sn-open { font-size: 11px; color: #2a6fb0; text-decoration: none; margin-right: 4px; }
+.sn-open { font-size: 11px; color: var(--accent); text-decoration: none; margin-right: 4px; }
 .sn-open:hover { text-decoration: underline; }
 .sn-body { padding: 0; }
 /* The sketch editor: a textarea on top of a mirror overlay that visualizes
@@ -702,7 +702,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
   cursor: pointer;
 }
 .sp-toolbar .sn-note-pickbtn svg { width: 12px; height: 12px; flex: none; }
-.sp-toolbar .sn-note-pickbtn:hover { outline: 2px solid rgba(0, 0, 0, 0.15); color: #2a6fb0; background: #f3efe4; }
+.sp-toolbar .sn-note-pickbtn:hover { outline: 2px solid rgba(0, 0, 0, 0.15); color: var(--accent); background: #f3efe4; }
 
 /* A note BLOCK (NOTE_UI_PLAN.md phase 1): the sticky note itself in the
    flow — left-aligned at the standard note width, the pad's paragraph
@@ -714,7 +714,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
   position: relative;
 }
 .sn-note-block .sticky-note { margin: 0; }
-.sn-note-block-selected { outline: 2px solid #2a6fb0; outline-offset: 4px; border-radius: 6px; }
+.sn-note-block-selected { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 
 /* The atomic noteRef: a colored square + the verbatim text, rendered inline so
    it reads like normal HIGHLIGHTED prose (same font/size as the surrounding
@@ -846,7 +846,7 @@ textarea.sn-mono-ro::selection { background: #bcd6ee; }
 .sn-header .ms-circle svg { width: 11px; height: 11px; }
 .sn-actions .sn-open-icon { color: #a49b8a; padding: 3px 5px; display: inline-flex; }
 .sn-actions .sn-open-icon svg { display: block; }
-.sn-actions .sn-open-icon:hover { color: #2a6fb0; }
+.sn-actions .sn-open-icon:hover { color: var(--accent); }
 .sn-actions .sn-branch { color: #a49b8a; padding: 3px 5px; }
 .sn-actions .sn-branch svg { display: block; }
 .sn-actions .sn-branch:hover { color: #57503f; }

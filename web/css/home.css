@@ -39,7 +39,7 @@ body.home-page {
 .home-count { font-size: 12px; color: #777; }
 .home-seeall {
   font-size: 12px;
-  color: #2a6fb0;
+  color: var(--accent);
   text-decoration: none;
 }
 .home-seeall:hover { text-decoration: underline; }
@@ -109,7 +109,7 @@ body.home-page {
 .card-badge {
   font-size: 10px;
   font-weight: 600;
-  color: #2a6fb0;
+  color: var(--accent);
   background: #eef4fa;
   border-radius: 4px;
   padding: 1px 6px;
@@ -122,7 +122,7 @@ body.home-page {
   height: 3px;
 }
 .card-manuscript .card-kindbar { background: #57503f; }
-.card-scratchpad .card-kindbar { background: #2a6fb0; }
+.card-scratchpad .card-kindbar { background: var(--accent); }
 .card-del {
   position: absolute;
   top: 8px;
@@ -150,7 +150,7 @@ body.home-page {
   display: inline-block;
   margin-bottom: 16px;
   font-size: 12px;
-  color: #2a6fb0;
+  color: var(--accent);
   text-decoration: none;
 }
 .home-back:hover { text-decoration: underline; }
@@ -174,7 +174,7 @@ body.home-page {
   margin: 4px 4px 0;
 }
 .note-tile-ctx { font: 11px "Helvetica", sans-serif; font-style: italic; color: #6b6b6b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.note-tile-ctx:hover { color: #2a6fb0; text-decoration: underline dotted; }
+.note-tile-ctx:hover { color: var(--accent); text-decoration: underline dotted; }
 /* At most 4 across (4 × note width + 3 × 14) on the landing and the daily
    board (4 × 4 = 16) — narrower only when the window is. Needed because the
    split pane's left pane can be far wider than .home-main's 1060px
@@ -242,7 +242,7 @@ body.home-page {
 .na-when { white-space: nowrap; color: #6f6a60; font-size: 12px; }
 .na-goto-cell { width: 1px; padding-left: 0 !important; padding-right: 0 !important; }
 .na-goto { display: inline-flex; align-items: center; color: #6f6a60; }
-.na-goto:hover { color: #2a6fb0; }
+.na-goto:hover { color: var(--accent); }
 .na-goto svg { display: block; }
 .na-points-input { width: 44px; font: 12px "Helvetica", sans-serif; border: 1px solid #ccc; border-radius: 4px; padding: 1px 3px; background: #fff; }
 /* Deep-linked note tile (settings → go-to arrow): brief highlight pulse. */
@@ -271,7 +271,7 @@ body.home-page {
   background: none;
   padding: 2px 4px;
   font: 12px "Helvetica", sans-serif;
-  color: #2a6fb0;
+  color: var(--accent);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -344,7 +344,7 @@ body.home-page {
 .dr-tag-input:focus { outline: none; border-color: #999; }
 
 .dr-count-label { font-size: 12px; color: #6f6a60; white-space: nowrap; }
-.dr-add { padding: 5px 12px; border-radius: 6px; border: 1px solid #2a6fb0; background: #2a6fb0; color: #fff; cursor: pointer; font-size: 12px; }
+.dr-add { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; font-size: 12px; }
 .dr-del { display: inline-flex !important; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 1px solid #c0392b; border-radius: 50%; background: #fff; color: #c0392b; font: 600 12px/1 "Helvetica", sans-serif; cursor: pointer; }
 .dr-tag-x { cursor: pointer; color: #999; }
 
@@ -409,8 +409,8 @@ body.home-page {
   color: #57503f;
 }
 .card-ghost[data-ghost="scratchpad"]:hover, .card-ghost[data-ghost="scratchpad"]:focus-visible {
-  border-top-color: #2a6fb0;
-  color: #2a6fb0;
+  border-top-color: var(--accent);
+  color: var(--accent);
 }
 
 /* Settings note modal: the DRY note component centered over a darkened
@@ -476,7 +476,7 @@ body.home-page {
   max-width: 60%;
 }
 .board-name:hover { border-color: #d8d2c4; }
-.board-name:focus { outline: none; border-color: #2a6fb0; background: #fff; }
+.board-name:focus { outline: none; border-color: var(--accent); background: #fff; }
 .board-delete {
   margin-left: auto;
   padding: 4px 10px;
@@ -492,6 +492,6 @@ body.home-page {
 .rules-manuscripts { margin-bottom: 8px; }
 .rules-ms { cursor: pointer; opacity: 0.55; }
 .rules-ms:hover { opacity: 0.85; }
-.rules-ms.on { opacity: 1; background: #2a6fb0; color: #fff; border-color: #2a6fb0; }
+.rules-ms.on { opacity: 1; background: var(--accent); color: #fff; border-color: var(--accent); }
 .board-sort { display: inline-flex; }
 .board-sort .dim-chip { margin: 0; }

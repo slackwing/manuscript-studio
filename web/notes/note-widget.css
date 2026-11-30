@@ -231,7 +231,7 @@
 
 .tag-chip.attach-chip svg { display: block; }
 
-.tag-chip.attach-chip:hover { color: #2a6fb0; }
+.tag-chip.attach-chip:hover { color: var(--accent); }
 
 .tag-chip.new-tag {
   background: transparent;
@@ -294,7 +294,7 @@
   margin-bottom: 4px;
 }
 
-.note-linkpop-q:focus { border-color: #2a6fb0; }
+.note-linkpop-q:focus { border-color: var(--accent); }
 
 .note-linkpop-list { max-height: 220px; overflow-y: auto; }
 
@@ -311,7 +311,7 @@
   border-radius: 5px;
 }
 
-.note-linkpop-list button:hover { background: #eef4fb; color: #2a6fb0; }
+.note-linkpop-list button:hover { background: #eef4fb; color: var(--accent); }
 
 /* The existing-note picker (notes/note-picker.js): wider rows — colour
    square, text (two lines), context line. */
@@ -427,11 +427,11 @@
   transition: all 0.2s;
 }
 
-.pin-chip:hover { background: #e9f1fa; border-color: #2a6fb0; color: #2a6fb0; }
+.pin-chip:hover { background: #e9f1fa; border-color: var(--accent); color: var(--accent); }
 
 .pin-chip.active {
-  background: #2a6fb0;
-  border-color: #2a6fb0;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
 }
 

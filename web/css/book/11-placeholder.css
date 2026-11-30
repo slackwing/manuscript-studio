@@ -15,7 +15,7 @@
    grey above would otherwise out-specify .cmd-suggested .sentence). */
 .cmd-suggested .ph,
 .sentence.has-suggestion .ph {
-  color: #2a6fb0;
+  color: var(--accent);
 }
 /* A placeholder a suggestion DELETES: struck like deleted prose, but it
    stays blue — it is a suggested command, and blue is what every suggested
@@ -24,7 +24,7 @@
 .sentence.suggested-delete .ph,
 .sentence.suggested-delete.ph,
 .cmd-placeholder.suggested-delete .ph {
-  color: #2a6fb0;
+  color: var(--accent);
   text-decoration: line-through;
   text-decoration-color: rgba(42, 111, 176, 0.65);
 }
@@ -37,7 +37,7 @@
    blue; the del's strike is inherited. */
 del .ph,
 strong .ph {
-  color: #2a6fb0;
+  color: var(--accent);
 }
 .cmd-placeholder {
   position: relative;

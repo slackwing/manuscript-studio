@@ -111,7 +111,7 @@
   background: #fff; color: #333;
 }
 #msm-overlay .msm-access-add input { height: 30px; box-sizing: border-box; }
-#msm-overlay .msm-access-add button { padding: 4px 12px; border: 1px solid #2a6fb0; color: #2a6fb0; background: #fff; border-radius: 6px; cursor: pointer; }
+#msm-overlay .msm-access-add button { padding: 4px 12px; border: 1px solid var(--accent); color: var(--accent); background: #fff; border-radius: 6px; cursor: pointer; }
 
 /* Chapter… prompt (the + menu's third item). */
 #chapter-prompt {
@@ -134,9 +134,9 @@
 }
 #chapter-prompt button {
   padding: 4px 10px;
-  border: 1px solid #2a6fb0;
+  border: 1px solid var(--accent);
   color: #fff;
-  background: #2a6fb0;
+  background: var(--accent);
   border-radius: 5px;
   cursor: pointer;
   font: 12px "Helvetica", sans-serif;

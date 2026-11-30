@@ -92,7 +92,7 @@
   position: absolute;
   right: 0;
   top: 0;
-  color: #2a6fb0;
+  color: var(--accent);
   line-height: 1;
   opacity: 0;
   transform: translateY(0);

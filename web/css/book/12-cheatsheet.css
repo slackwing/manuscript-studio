@@ -31,7 +31,7 @@ body.home-page main.cheatsheet-main {
   display: block;
   font-family: "SF Mono", Menlo, Consolas, monospace;
   font-size: 12px;
-  color: #2a6fb0;
+  color: var(--accent);
   background: #f6f8fa;
   border-radius: 4px;
   padding: 4px 6px;

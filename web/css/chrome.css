@@ -33,7 +33,7 @@ a#brand {
   outline: none;
   color: #222;
 }
-#controls #gs-input:focus { border-color: #2a6fb0; background-color: #fff; }
+#controls #gs-input:focus { border-color: var(--accent); background-color: #fff; }
 
 #gs-dropdown {
   position: absolute;
@@ -91,7 +91,7 @@ a#brand {
   flex: none;
 }
 .gs-kind-manuscript { background: #57503f; }
-.gs-kind-scratchpad { background: #2a6fb0; }
+.gs-kind-scratchpad { background: var(--accent); }
 .gs-item .gs-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-item .gs-meta { font-size: 11px; color: #999; flex: none; }
 .gs-empty { padding: 10px; font: 12px "Helvetica", sans-serif; color: #999; }
@@ -281,7 +281,7 @@ html.embedded, html.embedded.has-ms-tabs { --tabs-h: -52px; } /* one bar height 
 }
 .ms-tab-home { --edge: #a8a08c; }
 .ms-tab-manuscript { --edge: #57503f; }
-.ms-tab-scratchpad { --edge: #2a6fb0; }
+.ms-tab-scratchpad { --edge: var(--accent); }
 .ms-tab:hover { --bg: #e2d5b5; color: #1d1d1d; z-index: 2; }
 /* On the white strip the active face is white too — a drop-shadow (which
    follows the MASKED silhouette, unlike box-shadow) draws its outline. */
@@ -439,7 +439,7 @@ html.ms-split #ms-pane-overlay.home-left { right: auto; width: var(--split-x, 50
   background: #e3e0d8;
 }
 #ms-split-divider:hover::after,
-html.ms-divider-drag #ms-split-divider::after { background: #2a6fb0; }
+html.ms-divider-drag #ms-split-divider::after { background: var(--accent); }
 html.ms-divider-drag { cursor: col-resize; user-select: none; }
 html.ms-divider-drag .ms-panel { pointer-events: none; }
 /* Parked at an edge (a pane shrunk to nothing): the divider becomes a
@@ -481,7 +481,7 @@ html.ms-split-edge-right #ms-split-divider::before {
 /* Inside a panel the page is chrome-less — the shell owns header + tabs. */
 html.embedded #controls, html.embedded #ms-tabs { display: none !important; }
 /* Pin buttons (pad header + book strip) read pressed when pinned. */
-#spm-pin.pinned { color: #2a6fb0; }
+#spm-pin.pinned { color: var(--accent); }
 
 /* (The title band keeps its DESKTOP size at every width — owner call.) */
 

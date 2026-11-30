@@ -35,9 +35,9 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1px solid #2a6fb0;
+  border: 1px solid var(--accent);
   background: #fff;
-  color: #2a6fb0;
+  color: var(--accent);
   /* The + is an SVG (WriteSysIcons.plus), centered by flex — never a font
      glyph, whose position depends on the fallback font. */
   display: inline-flex;
@@ -52,10 +52,10 @@
 .import-tab svg, .import-end-tab svg { display: block; flex: none; }
 .import-tab:hover {
   opacity: 1;
-  background: #2a6fb0;   /* fill in on hover — clearly clickable */
+  background: var(--accent);   /* fill in on hover — clearly clickable */
   color: #fff;
 }
-.import-tab:hover ~ .import-rule { border-top-color: #2a6fb0; }
+.import-tab:hover ~ .import-rule { border-top-color: var(--accent); }
 
 /* Reveal the gap's + when the mouse is near that gap: the renderer marks the
    paragraph the gap sits above with .import-gap-below and points it at its zone
@@ -74,9 +74,9 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1px solid #2a6fb0;
+  border: 1px solid var(--accent);
   background: #fff;
-  color: #2a6fb0;
+  color: var(--accent);
   font: 12px/17px "Helvetica", sans-serif;
   text-align: center;
   padding: 0;
@@ -153,6 +153,6 @@
   background: #fff;
   cursor: pointer;
 }
-.im-actions #im-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
+.im-actions #im-go { background: var(--accent); border-color: var(--accent); color: #fff; }
 .im-actions #im-go:disabled { opacity: 0.5; cursor: default; }
 

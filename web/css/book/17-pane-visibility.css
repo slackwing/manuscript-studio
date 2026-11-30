@@ -43,7 +43,7 @@
   padding: 6px 14px; border-radius: 6px; border: 1px solid #ccc;
   background: #fff; cursor: pointer;
 }
-#msm-overlay #msm-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
+#msm-overlay #msm-go { background: var(--accent); border-color: var(--accent); color: #fff; }
 #msm-overlay #msm-go:disabled { opacity: 0.6; }
 
 /* Title-strip gear: "The Argument ⚙" — INLINE, right of the title (the
@@ -72,9 +72,9 @@
   pointer-events: auto;
   text-decoration: none;
 }
-.mc-btn:hover:not(:disabled) { border-color: #2a6fb0; color: #2a6fb0; }
+.mc-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 /* Daily tasks stands out — blue at rest, everywhere it appears. */
-.mc-btn.mc-daily { color: #2a6fb0; }
+.mc-btn.mc-daily { color: var(--accent); }
 .mc-btn:disabled { opacity: 0.4; cursor: default; }
 .push-button-container { display: contents; }
 /* View toggles (row 3): pressed = ink; pending = disabled + a spinner over
@@ -121,7 +121,7 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.mc-caret:hover { color: #2a6fb0; border-color: #2a6fb0; }
+.mc-caret:hover { color: var(--accent); border-color: var(--accent); }
 .mc-menu {
   position: absolute;
   top: calc(100% + 3px);
@@ -147,7 +147,7 @@
   border-radius: 4px;
   width: 100%;
 }
-.mc-menu-item:hover:not(:disabled) { background: #eef4fa; color: #2a6fb0; }
+.mc-menu-item:hover:not(:disabled) { background: #eef4fa; color: var(--accent); }
 .mc-menu-item:disabled { opacity: 0.4; cursor: default; }
 
 /* Insert menu on the + affordance (LIFECYCLE §6): tiny anchored dropdown
@@ -171,7 +171,7 @@
   cursor: pointer;
   color: #333;
 }
-#insert-menu button:hover { background: #eef4fa; color: #2a6fb0; }
+#insert-menu button:hover { background: #eef4fa; color: var(--accent); }
 
 /* End-of-manuscript zone: a centered + below the final text block —
    absolutely anchored inside it (position:relative host) so it stays out
@@ -202,7 +202,7 @@
   cursor: pointer;
   transition: color 0.12s ease, border-color 0.12s ease;
 }
-.import-end-tab:hover { border: 1px solid #2a6fb0; color: #2a6fb0; }
+.import-end-tab:hover { border: 1px solid var(--accent); color: var(--accent); }
 
 /* Docx import modal — the import-modal look. */
 #import-docx-overlay {
@@ -247,6 +247,6 @@
   border-top: 1px solid #e4ded1;
 }
 #import-docx-modal .idx-actions button { padding: 6px 14px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 6px; }
-#import-docx-modal #idx-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
+#import-docx-modal #idx-go { background: var(--accent); border-color: var(--accent); color: #fff; }
 #import-docx-modal #idx-go:disabled { opacity: 0.6; }
 

@@ -9,6 +9,8 @@
 //   MS_TEST_PORT=5002 node scripts/css-snapshot.js /tmp/before.json
 //   MS_TEST_PORT=5002 node scripts/css-snapshot.js /tmp/after.json
 //   node scripts/css-snapshot.js --diff /tmp/before.json /tmp/after.json
+//   … --diff a.json b.json --ignore=--accent,--ink   (a NEW custom property
+//   is inherited by every element: ignore it to see what else changed)
 //
 // Needs the dev stack's server and the test user (tests/test-utils.js).
 // Transitions and animations are switched off and Math.random is seeded,
@@ -20,6 +22,10 @@ const path = require('path');
 
 if (process.argv[2] === '--diff') {
   const [a, b] = [process.argv[3], process.argv[4]].map((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
+  const ignoreArg = process.argv.find((x) => x.startsWith('--ignore='));
+  const ignored = ignoreArg ? ignoreArg.slice('--ignore='.length).split(',').filter(Boolean) : [];
+  const keep = (s) => (s == null || !ignored.length ? s
+    : s.split('\n').filter((l) => !ignored.some((p) => l.startsWith(p + ':'))).join('\n'));
   let diffs = 0;
   for (const state of Object.keys(a)) {
     if (!b[state]) { console.log(`state missing after: ${state}`); diffs++; continue; }
@@ -33,8 +39,8 @@ if (process.argv[2] === '--diff') {
     for (const ea of A.elements) {
       const eb = bByKey.get(ea[0]);
       for (let i = 1; i <= 3; i++) {
-        const sa = ea[i] == null ? null : A.styles[ea[i]];
-        const sb = !eb || eb[i] == null ? null : B.styles[eb[i]];
+        const sa = keep(ea[i] == null ? null : A.styles[ea[i]]);
+        const sb = keep(!eb || eb[i] == null ? null : B.styles[eb[i]]);
         if (sa === sb) continue;
         diffs++;
         if (shown++ >= 8) continue;
