@@ -80,6 +80,16 @@
     "want": "The rain came."
   },
   {
+    "text": "A { } b.",
+    "sketch": false,
+    "want": "A { } b."
+  },
+  {
+    "text": "The {big dog} slept.",
+    "sketch": false,
+    "want": "{big dog}"
+  },
+  {
     "text": "",
     "sketch": false,
     "want": ""

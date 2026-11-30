@@ -56,7 +56,11 @@ func isApostrophe(r rune) bool { return r == '\'' || r == '’' }
 var (
 	spaceBeforePunct = regexp.MustCompile(` +([.,;:!?)\]”’])`)
 	underscoreEmph   = regexp.MustCompile(`(^|[^\pL\pN_])_+([^_]+?)_+([^\pL\pN_]|$)`)
-	fillIns          = regexp.MustCompile(`\{[^{}]*[^{}\s][^{}]*\}`)
+	// A fill-in holds something besides whitespace. "Whitespace" is
+	// JavaScript's \s (note-default.js is this rule's twin): RE2's \s is
+	// ASCII-only, so a no-break space alone counted as a fill-in here and not
+	// in the browser — hence \v, the separators (\p{Z}) and U+FEFF.
+	fillIns = regexp.MustCompile(`\{[^{}]*[^{}\s\v\p{Z}\x{FEFF}][^{}]*\}`)
 )
 
 // stripCommands drops every &-command (its own {…} arguments with it),
