@@ -1,131 +1,53 @@
-# API Reference
+# API
 
-All endpoints are mounted under `/api`. When the server is configured with a non-empty `server.base_path`, the prefix is `<base_path>/api`.
+Every endpoint is under `/api` (`<base_path>/api` when `server.base_path` is
+set). The list of routes — each with the policy that guards it — is one
+table, [`api/routes.go`](../api/routes.go); the router is built from it and
+`api/routes_test.go` holds every route to its declared policy, so the table
+is always the truth. This page is the shape around it.
 
-Three auth tiers:
+## Who may call what
 
-- **Public** — anyone can call.
-- **Session** — requires a valid session cookie (`session_token`) from `POST /api/login`. State-changing methods (POST/PUT/DELETE) also require an `X-CSRF-Token` header matching the session's CSRF token.
-- **Admin** — requires `Authorization: Bearer <system_token>` matching `auth.system_token` in config. Constant-time compared. Rate-limited per token (`rate_limits.admin_per_token_rpm`).
+| Policy in the table | Caller |
+|---------------------|--------|
+| `public()` | anyone (login, sign-up) |
+| `session(checks)` | a logged-in user; the handler scopes data to them and `checks` names anything further it verifies |
+| `siteAdmin()` | a session whose user is an admin of some manuscript |
+| `need(action, from)` | a session holding `action` (`internal/perm/roles.json`) on the manuscript reached through `from` (the query, a migration, a sentence, …) — checked before the handler runs |
+| `system()` | `Authorization: Bearer <system token>` (the admin API; rate-limited per token) |
+| `webhook()` | GitHub, by its signature |
+| `apiToken(scope)` | a personal API token (`mst_…`) with that scope, on `/api/v1` |
 
-Response bodies are JSON unless noted.
+A session is the `session_token` cookie from `POST /api/login`. Every
+state-changing request with a session also sends `X-CSRF-Token` (the token
+`/api/login` and `/api/session` return). A manuscript the caller holds no
+role on answers **404**, never a hint that it exists (M6).
 
----
+## Requests and responses
 
-## Public
+Bodies are JSON both ways. A success is `200` with a JSON body (or `204`,
+or `201` for a creation).
 
-### `POST /api/login`
-Body: `{"username": "...", "password": "..."}`. The manuscript is no longer
-chosen at login time — see `GET /api/session` for the user's accessible
-manuscripts and the `?manuscript_id=N` URL convention.
-Response 200: `{"username", "csrf_token", "manuscripts": [{name, manuscript_id}, ...]}` + `Set-Cookie: session_token=...`. The client lands on the home page.
-Response 401: `Invalid credentials` (same body for any failure mode — timing-safe, no enumeration).
-Response 400: `Invalid request body` / `Missing required fields`.
+Every error is JSON in one shape (`internal/httperr`):
 
----
-
-## Session-protected
-
-### `POST /api/logout`
-Clears the session cookie. Returns 204.
-
-### `GET /api/session`
-Response 200: `{"username", "csrf_token", "accessible_manuscripts": [{name, manuscript_id}, ...]}`. Refreshes the session's expiry if it's in the last quarter of TTL.
-Response 401: when the cookie is missing/invalid/expired.
-
-Who may call each route is declared in one table, `api/routes.go`. A
-per-manuscript route answers **404** when the caller holds no role on the
-manuscript (reached by `manuscript_id`, `migration_id` or `sentence_id` —
-the response doesn't leak whether the id exists) and **403** when the caller
-has a role but not the action the route needs (`internal/perm/roles.json`).
-
-### `GET /api/migrations/latest?manuscript_id=N`
-Most recent **completed** migration for that manuscript.
-Response 404: no completed migrations exist yet.
-
-### `GET /api/migrations/{migration_id}/manuscript`
-Returns the markdown content + sentence list + this user's annotations for a completed migration.
-Response 404: migration not found OR migration not yet at status='done'.
-
-### `GET /api/migrations/{migration_id}/history`
-Returns up to 3 prior text versions per sentence, walking the
-`sentence.previous_sentence_id` chain. Batched in a single pass — no N+1.
-Response shape: `{"sentences": [{sentence_id, history: [{text, commit_hash, ...}, ...]}, ...]}`.
-Sentences with no history return an empty `history` array.
-
-### `GET /api/migrations/{migration_id}/suggestions`
-Returns all of the calling user's suggestions for the given migration.
-Response shape: `{"suggestions": [{suggestion_id, sentence_id, text, created_at, updated_at}, ...]}`.
-
-### Annotations
-- `GET /api/annotations/{commit_hash}` — all annotations for a given commit (this user). Excludes `deleted_at` and `completed_at`.
-- `GET /api/annotations/sentence/{sentence_id}` — annotations on one sentence.
-- `POST /api/annotations` — create. Body: `{sentence_id, color, note?, priority, flagged}`.
-- `PUT /api/annotations/{annotation_id}` — update.
-- `PUT /api/annotations/{annotation_id}/reorder` — change `position`.
-- `POST /api/annotations/{annotation_id}/complete` — mark as completed (sets `completed_at`). Two-click confirm in the UI.
-- `DELETE /api/annotations/{annotation_id}` — soft-delete (sets `deleted_at`).
-
-### Suggestions
-- `PUT /api/sentences/{sentence_id}/suggestion` — body: `{text}`. Idempotent upsert (UNIQUE on `sentence_id`+`user_id`). If `text` equals the original sentence text, the server collapses the call into a DELETE.
-- `DELETE /api/sentences/{sentence_id}/suggestion` — explicit clear.
-- `GET /api/manuscripts/{manuscript_id}/migrations/{migration_id}/push-state` — returns `{branch, branch_exists, compare_url}`. `branch` is the canonical `suggestions-{shortSHA}-{user}` name; `branch_exists` toggles the dropdown's "View on GitHub" item; `compare_url` is empty when `repository.slug` isn't configured.
-- `POST /api/manuscripts/{manuscript_id}/migrations/{migration_id}/push-suggestions` — body is ignored (single mode: force-push the canonical branch). Applies the calling user's suggestions to the `.manuscript` file at the migration's commit, commits, and force-pushes to `origin`. If a sibling `<name>.segman` (sentence-per-line file produced by github.com/slackwing/segman) exists at the base commit, it's regenerated and staged in the same commit so PR diffs read sentence-by-sentence; otherwise only the `.manuscript` is touched. Response: `{branch, compare_url, commit_sha, applied, skipped, results}`. Returns 409 with `{error: "stale"}` when the migration is no longer the latest for the manuscript.
-
-### Tags
-- `GET /api/annotations/{annotation_id}/tags`
-- `POST /api/annotations/{annotation_id}/tags` — body: `{tag_name, migration_id}`. Tag name must match `^[a-z0-9-]+$`.
-- `DELETE /api/annotations/{annotation_id}/tags/{tag_id}`
-
----
-
-## Admin
-
-All `/api/admin/*` calls require the system token (except `/webhook`, which authenticates via HMAC signature instead). All responses include the standard rate-limit treatment: `429 Too Many Requests` + `Retry-After` when the per-token bucket is empty.
-
-### `POST /api/admin/webhook`
-GitHub push webhook receiver. No bearer token; instead validates `X-Hub-Signature-256` HMAC against `auth.webhook_secret`.
-- Response 403: bad/missing signature. Logged with source IP.
-- Response 200 `{"status":"ignored", ...}`: webhook for an unknown repo or for a commit that didn't touch the manuscript file.
-- Response 202 `{"status":"accepted","migration_id":N,"started_at":"..."}`: a migration was kicked off.
-- Response 409: a migration for this commit (or a sibling with the same segmenter version) already exists.
-
-### `POST /api/admin/sync`
-Body: `{"manuscript_name": "...", "commit_hash": "..."}`. `commit_hash` is optional and defaults to `HEAD`.
-- Response 202: as above.
-- Response 409: duplicate.
-- Response 400: invalid `commit_hash` format. Validated against `^(HEAD|[A-Fa-f0-9]{7,40}|[A-Za-z0-9._/-]+)$`.
-- Response 404: unknown `manuscript_name`.
-
-Note: `commit_hash: "HEAD"` is treated literally for dedup purposes — two concurrent "HEAD" syncs for the same manuscript will see the second return 409. To dedup by resolved SHA, pass an explicit hash.
-
-### `GET /api/admin/status`
-Response 200:
 ```json
-{
-  "status": "in_progress" | "idle",
-  "migrations_in_progress": 2,
-  "active": [ /* full migration rows currently at status pending|running */ ]
-}
+{ "error": "This sentence is gone from the updated manuscript — please refresh.",
+  "code": "stale", "latest_id": 412, "sentence_id": "…" }
 ```
 
-### `POST /api/admin/users`
-Body: `{"username", "password", "role"?}`. Idempotent upsert. Password is bcrypt-hashed.
-Validation: `password` must be at least 4 chars (no other constraints).
-Response 201 on success.
+`error` is words a person can read; `code`, when present, is what a client
+branches on, and the code documents any extra fields. The codes in use:
 
-### `POST /api/admin/grants`
-Body: `{"username", "manuscript_name"}`. Idempotent. Response 201.
+| Code | Status | Meaning |
+|------|--------|---------|
+| `stale` | 409 | the write targets a migration that is no longer the latest (`latest_id`, `requested_id` or `sentence_id` say which) |
+| `changed` | 409 | a pad was saved elsewhere since this editor loaded it (`revision` is the current one) |
+| `unsupported-layout` | 409 | a sketch region the server's planner does not place; the client plans it |
 
----
+A `500` carries a generic message; its cause is in the server log with the
+request id.
 
-## Health
-
-### `GET /livez`
-Cheap liveness probe. Always 200 if the process is up.
-
-### `GET /readyz`
-Deep readiness probe. Returns 503 if the DB is unreachable. Returns 200 with `"status":"degraded"` if any configured manuscript repo path doesn't exist on disk yet. Returns 200 `"status":"healthy"` when everything checks out.
-
-### `GET /health`
-Legacy alias for `/readyz`. Kept so existing scripts and dashboards keep working.
+In the browser every call goes through `WriteSysHttp` (`web/js/auth.js`),
+which sends the credentials and the CSRF header and turns an error into an
+`ApiError` (`.status`, `.data`, `.message` = the body's `error`). A `401`
+anywhere raises the in-place re-login (`web/js/session-guard.js`).

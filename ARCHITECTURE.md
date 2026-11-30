@@ -216,7 +216,7 @@ test-all.sh          Test runner with fast/slow/all/js-only modes
 
 Pre-release we consolidated everything into `001-initial-schema.xml`. Post-
 release, never edit 001. Every change is a new changeset (002, 003, …);
-Liquibase's checksum validation will fail on edits to old ones. See AGENTS.md.
+Liquibase's checksum validation will fail on edits to old ones. See docs/CONTRIBUTING.md.
 
 ---
 
@@ -431,7 +431,7 @@ GitHub repo so they can open a PR. Single-user, single-repo, GitHub-only.
   sentence rows. The browser receives the pre-segmented sentence list
   over the API and never re-segments. We don't vendor the JS segman
   here — there's no JS-side segmentation to keep parity with. See
-  AGENTS.md N8 for the vendoring contract.
+  CLAUDE.md H4 and docs/CONTRIBUTING.md for the vendoring contract.
 
 ### JS module map
 
@@ -486,8 +486,8 @@ background, sticky-note border, accent). Full definitions in
 ### Rule: never use `scale()` transforms for sizing
 
 When making an element bigger or smaller, recalculate dimensions in px/em/rem
-explicitly. `scale()` breaks positioning in nested absolute layouts. See
-AGENTS.md for the full rule.
+explicitly. `scale()` breaks positioning in nested absolute layouts
+(CLAUDE.md N7).
 
 ---
 
@@ -534,7 +534,7 @@ AGENTS.md for the full rule.
 
 ## 10. Testing model
 
-See AGENTS.md for rules; the short version:
+See docs/CONTRIBUTING.md for the rules; the short version:
 
 - **Go unit tests** — `go test ./...`. Cover `internal/sentence` and
   `internal/fractional`. No DB required.

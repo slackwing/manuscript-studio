@@ -1,0 +1,55 @@
+# Operations
+
+Production serves **https://andrewcheong.com/manuscripts/** — one Go binary
+in a container on the VM, behind Apache, with Postgres outside the
+container (Cloud SQL). Health: `/manuscripts/livez` (process up),
+`/manuscripts/readyz` (database and repos reachable).
+
+## Deploying
+
+`./remote-deploy.sh` from the repo root, after the change is on `main`. It
+SSHes to a key that the VM restricts (`command="…"`) to the install
+one-liner — no shell, nothing else. The container is rebuilt from scratch,
+so it takes several minutes; let it finish.
+
+Then verify, every time:
+
+1. `curl -s https://andrewcheong.com/manuscripts/readyz` →
+   `{"status":"healthy",…}`.
+2. The VM's checkout is your commit (see the owner's machine notes for the
+   read-only shell).
+3. For a change a test can't see from outside (layout, a prod-only path),
+   check it in the browser on the owner's real content — ask the owner for a
+   session; never echo it back.
+
+A deploy restarts the server: `Server.Shutdown` lets migrations in flight
+finish (or cancels them at its deadline; the next boot marks any it could
+not record as `error`), and `Server.Start` recovers interrupted migrations
+before serving, then runs the boot tasks in the background
+(`api/startup.go`).
+
+## Schema changes on prod
+
+Liquibase runs as part of the install, so a new changeset applies on
+deploy. One that rewrites data is rehearsed first on a full copy of prod
+(the data, not a dump of the schema).
+
+## Inspecting prod (read only)
+
+- **Logs**: `docker logs --since 10m manuscript-studio-server` on the VM —
+  JSON lines, one per request plus every 500 with its cause and request id.
+- **SQL**: `debug/connect_db.sh` on the VM opens `psql` with the server's
+  own credentials; use it to read. Writes go through the app or a changeset.
+- **Users and access**: the admin API with the system token —
+  `scripts/seed-user.sh` (a user plus a manuscript role),
+  `debug/mint_invite.sh` (a sign-up invite). The VM's config holds the
+  token and the database password: never print them (H3).
+
+## When something is wrong
+
+- A migration stuck in `running`: the process died mid-run; the next boot
+  marks it `error`, and the commit can be synced again.
+- A note or suggestion "lost" after a migration: every migration writes in
+  one transaction, so a failed one leaves everything on the last good
+  migration — look for its `error` row and the logged cause.
+- `docs/TROUBLESHOOTING.md` has the startup and auth errors.

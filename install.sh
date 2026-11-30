@@ -3,9 +3,9 @@
 # One-liner: bash <(curl -fsSL https://raw.githubusercontent.com/slackwing/manuscript-studio/main/install.sh)
 # (the <(...) form keeps stdin on the terminal so prompts work; see prompt_yn)
 #
-# SCRIPT_VERSION: bump on EVERY change to this file (see AGENTS.md).
+# SCRIPT_VERSION: bump on EVERY change to this file (CLAUDE.md N3).
 # Format: YYYY-MM-DD.N (N increments within the same day).
-SCRIPT_VERSION="2026-11-24.1"
+SCRIPT_VERSION="2026-11-30.1"
 
 set -euo pipefail
 

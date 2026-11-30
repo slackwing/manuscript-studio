@@ -40,7 +40,7 @@ Copy these from `~/src/feathers/15.segman/` to `~/src/segman/`:
 - `src/` — language sources
 - `exports/` — built artifacts (`lib/{go,js,rust}` + CLIs)
 - `tests/` — test scenarios + harnesses
-- `reference/` — `the-rainfall.manuscript`
+- `reference/` — `<manuscript>.manuscript`
 - `build-segman`, `build-tools`, `run-tests` — build scripts
 - `AGENTS.md`, `SPECS.md`, `VERSION.json`
 

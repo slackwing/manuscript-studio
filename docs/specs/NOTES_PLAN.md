@@ -289,7 +289,7 @@ doc JSONB; note content lives in the `note` table).
    trivial. Confirm one-note-per-anchor in phase 2.
 5. **Migration of the rename itself on prod.** The rename changeset runs via
    Liquibase on deploy (`remote-deploy.sh`). Prod has live annotation data
-   (The Rainfall) — the rename must be a pure `RENAME`, preserving all rows.
+   (The Argument) — the rename must be a pure `RENAME`, preserving all rows.
    Verify against a prod DB snapshot before deploying phase 1a.
 
 ---

@@ -98,13 +98,13 @@ paper trail.
   row into admin+author+editor+pointer role rows. manuscript_access stays
   in place (unread) as a safety net; a later changeset can drop it.
 - **The migration processor now carries suggestions across ALL pairings**
-  (previously only text-identical ones). Your existing rainfall
+  (previously only text-identical ones). Your existing manuscript
   suggestions gain longevity, not risk — but the first post-deploy
   migration will re-attach any fuzzy-matched pending suggestions as STALE
   instead of orphaning them. Review them via the modal rather than
   expecting them to vanish.
 - **Multi-user rendering picks a per-sentence winner** (your People
-  order). With only you on the rainfall nothing changes visually.
+  order). With only you on the manuscript nothing changes visually.
 - Dev-server note from earlier still stands: your 5001 `make dev` runs an
   old binary (from worktrees/mobile-round) against the migrated dev DB —
   rebuild + restart it from main after merge.

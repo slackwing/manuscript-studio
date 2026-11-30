@@ -7,8 +7,8 @@ with Paged.js for the book and ProseMirror for pads.
 
 This file is the short list of rules every change must keep. Each rule names
 the mistake it exists to prevent — they were all made here at least once.
-Procedures (job workflow, tests, deploy, vendoring) live in `AGENTS.md` until
-they move to `docs/` (MS 2.0 plan, Phase 8). If this file and the code
+How to work (job workflow, tests, vendoring) is `docs/CONTRIBUTING.md`; how to
+deploy and inspect prod is `docs/OPERATIONS.md`. If this file and the code
 disagree, fix one of them in the same change.
 
 ## Hard rules — a violation is always wrong
@@ -130,9 +130,61 @@ disagree, fix one of them in the same change.
     board, manuscript, migration, sentence. A legacy name survives only where
     stored data requires it, behind a named constant.
 
+## Notices — invariants that broke something when ignored
+
+Numbered as they were when they lived in AGENTS.md (code comments cite the numbers). N1 = H1,
+N2 = H5, N4 = H2, N8 = H4, N14 = H3.
+
+- **N3** Every change to `install.sh` bumps its `SCRIPT_VERSION`
+  (`YYYY-MM-DD.N`): it is fetched through GitHub's CDN cache, and the
+  printed version is how the owner knows the new copy arrived.
+- **N5** Playwright runs headless — always `{ headless: true }`.
+- **N6** No throwaway `debug-*.js` / `one-off-*.js` files; a real test is a
+  `tests/test-<feature>.js`.
+- **N7** No CSS `scale()` to size things: it breaks positioning in the
+  nested absolute layouts (the note margin). Change the dimensions.
+- **N9** smartquotes runs after the diff, on the assembled HTML. The diff
+  compares straight-quote text; curl first and every apostrophe diffs.
+- **N10** A new `tests/*.js` goes into `FAST_TESTS` (≤ 15 s) or `SLOW_TESTS`
+  in `test-all.sh` — the runner refuses unclassified files. `SERIAL_TESTS` is
+  a last resort; fix the test's isolation instead.
+- **N11** A test that creates suggestions deletes them before
+  `cleanupTestNotes()`: `suggested_change` references `sentence`, and the
+  cascading delete otherwise fails and leaves dirty data for the next test.
+- **N12** A responsive `@media` block in `book.css` goes after the base rules
+  it overrides (same specificity — source order decides). Verify layout
+  changes with screenshots at both widths.
+- **N13** The page is centred between two mirror gutters (outline left,
+  notes right), each `--horizontal-gap` (32 px) from the page and
+  `--gutter-band-width` (300 px) wide, positioned in one place (`notes.js`
+  `positionGutters`, from `SPACING`). The breakpoint is derived: desktop
+  only when page + both bands + both gaps fit, 2 × (300 + 32) + 576 =
+  1240 px (`max-width: 1239px`). Changing a width means the CSS vars,
+  `SPACING`, the media query and `tests/test-responsive-layout.js` together.
+- **N15** (principle 2, concretely) A sticky note is `--sticky-note-width`
+  (232 px) wide, at least square, and grows downward. A note anywhere —
+  margin, modal, grid tile, board, mantras veil — is the live note
+  (`WriteSysNoteWidget.mountLiveNote`) with the one handler set; `readOnly`
+  only for a note you may not edit. Cards are rounded squares the note's
+  width. Chips, the criteria row, the rules editor and the pickers are one
+  implementation each. A container may arrange components; it never
+  restyles them. Compare a new surface side by side with the component's
+  home before shipping it.
+- **N16** (principle 3, concretely) A page-covering overlay mounts at
+  `WriteSysTabs.paneRoot()`: the body inside a panel iframe, the
+  `#ms-pane-overlay` layer for Home in the shell — so a modal covers its
+  pane, never both panes of a split. Anchored popovers stay viewport-fixed
+  on `document.body`. The one exception is the mantras veil (the whole
+  screen, by design).
+
 ## Pointers
 
-- `~/MS2_PLAN.md` (outside the repo, on the dev box) — the 2.0 refactor plan and checklist.
-- `AGENTS.md` — job workflow, testing, deploy and the numbered notices
-  (N1–N16) until they move to `docs/CONTRIBUTING.md` / `docs/OPERATIONS.md`.
-- `ARCHITECTURE.md` — being rewritten; verify claims against the code.
+- `docs/CONTRIBUTING.md` — the job workflow, tests, schema changes,
+  vendoring, naming. `docs/DEVELOPMENT.md` — local setup.
+- `docs/OPERATIONS.md` — prod, deploying, diagnosing.
+- `ARCHITECTURE.md` — how the pieces fit; `docs/API.md` — the API's shape
+  (the route table itself is `api/routes.go`).
+- `docs/specs/` — each feature's design as built (the `*_PLAN.md` names code
+  comments cite); `docs/history/` — past reviews; `docs/DEFERRED.md`,
+  `docs/OPEN_QUESTIONS.md` — live lists.
+- `~/MS2_PLAN.md` (outside the repo, on the dev box) — the 2.0 refactor plan.

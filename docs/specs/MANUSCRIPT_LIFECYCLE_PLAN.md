@@ -91,7 +91,7 @@ Fields (from the current `manuscript` row + config binding):
 
 | field          | required | editable later | notes |
 |----------------|----------|----------------|-------|
-| display name   | yes      | yes            | "The Rainfall" |
+| display name   | yes      | yes            | "The Argument" |
 | slug/name      | yes (derived, overridable) | no | URL-safe id; kebab of display name |
 | storage        | yes      | no (v1)        | `local` \| `github` (§3) |
 | repo           | if github | no (v1)       | picker: repos this user has access to |
@@ -178,7 +178,7 @@ possible via the remote-add path above.
   - Landing card: **gear icon** beside the daily-tasks affordance (gear,
     not word, for consistency). Card is an `<a>` — gear click must
     stopPropagation.
-  - Manuscript view: gear to the right of the title ("The Rainfall ⚙").
+  - Manuscript view: gear to the right of the title ("The Argument ⚙").
 - The manuscript page/stats pane **keeps displaying** birthday and word
   goal; only the inline **editing** affordance is removed — edits happen
   in the settings modal. **[R]**
@@ -287,7 +287,7 @@ live goal, Phase 5 can go first.
 - Repeated imports at the same anchor (e.g. chapters 1 and 2 both onto the
   trailing sentence before either is pushed): canonize-style composition
   must hold up, or the UX should nudge "push before next import".
-- Registry-to-DB: webhook matching parity, existing rainfall manuscript
+- Registry-to-DB: webhook matching parity, existing manuscript
   migrates losslessly, `manuscript_id` stability (annotations reference
   migrations, which reference manuscript_id — must not change).
 - Local-repo backups (explicit TODO before any real content goes local).

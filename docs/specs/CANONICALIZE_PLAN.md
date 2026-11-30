@@ -166,7 +166,7 @@ what canon produced.
    anchor invisible; inline-typed `&part` renders blocked; the accumulated
    client `pushSource` matches the server-rebuilt push bytes for the same
    migration (parity of the two per-sentence accumulations).
-4. Deploy; first push of `the-rainfall` will be the big canonical reformat
+4. Deploy; first push of the owner's manuscript will be the big canonical reformat
    (expected). Verify the resulting branch diff looks right before merging.
 
 ## Open sequencing
@@ -179,4 +179,4 @@ Do it in this order so each step is independently verifiable:
 4. Push rebuilds source per-sentence server-side (retire ApplySuggestions from
    push path). Land + test parity vs. client `pushSource`.
 5. Modal break-insert buttons. Land + test.
-6. Deploy; take the big first diff on the-rainfall.
+6. Deploy; take the big first diff on the owner's manuscript.
