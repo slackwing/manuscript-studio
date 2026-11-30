@@ -2,7 +2,6 @@
  "_about": "Fixed page.waitForTimeout calls per test file, 2026-11-30 — the ceiling tests/test-no-new-sleeps.js holds each file to (principle 12). Only ever lowered (--update).",
  "files": {
   "spacing-invariants-test.js": 3,
-  "sticky-note-features.js": 9,
   "test-annotation-note-fixes.js": 1,
   "test-attention.js": 2,
   "test-autofocus-on-select.js": 1,

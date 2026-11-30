@@ -26,7 +26,9 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const firstSentence = await page.locator('.sentence').first();
     await firstSentence.click();
     await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 10000 });
-    await page.waitForTimeout(500);
+    // Waits below are for states, never timers (principle 12).
+    const settled = () => page.evaluate(() => window.WriteSysNoteWidget.settled());
+    const selected = (id) => page.waitForFunction((id) => window.WriteSysRenderer.currentSelectedSentenceId === id, id, { timeout: 5000, polling: 100 });
 
     const firstUncreated = page.locator('.sticky-note.uncreated-note.first-uncreated').first();
     const firstUncreatedCount = await firstUncreated.count();
@@ -50,9 +52,12 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     // Test 2: Click yellow in palette to create a real note
     console.log('\nTest 2: Selecting yellow to create note...');
     await rainbowCircle.hover();
-    await page.waitForTimeout(300);
+    await page.locator('.sticky-note.uncreated-note.first-uncreated .sticky-note-palette.visible').waitFor({ timeout: 3000 });
+    const created = page.waitForResponse((r) => /\/api\/notes$/.test(r.url()) && r.request().method() === 'POST', { timeout: 8000 });
     await page.locator('.sticky-note.uncreated-note.first-uncreated .sticky-note-palette .color-circle[data-color="yellow"]').first().click();
-    await page.waitForTimeout(500);
+    await created;
+    await page.waitForSelector('.sticky-note:not(.uncreated-note).color-yellow', { timeout: 5000 }).catch(() => {});
+    await settled();
 
     const realNoteYellow = await page.locator('.sticky-note:not(.uncreated-note).color-yellow').count();
     if (realNoteYellow >= 1) {
@@ -68,10 +73,15 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const noteInput = page.locator('.sticky-note:not(.uncreated-note) .note-input').first();
     const initialHeight = await noteInput.evaluate(el => el.offsetHeight);
     const longNote = 'This is a very long note that should cause the textarea to grow vertically. '.repeat(5);
+    // The text's (debounced) save — listened for before typing starts.
+    const bodySaved = page.waitForResponse((r) => /\/api\/notes\/\d+$/.test(r.url()) && r.request().method() === 'PUT', { timeout: 8000 });
     await noteInput.click();
     await noteInput.fill('');
     await noteInput.type(longNote, { delay: 2 });
-    await page.waitForTimeout(500);
+    await page.waitForFunction((h) => {
+      const el = document.querySelector('.sticky-note:not(.uncreated-note) .note-input');
+      return !!el && (el.offsetHeight > h || el.scrollHeight > h);
+    }, initialHeight, { timeout: 3000, polling: 100 }).catch(() => {});
     const longHeight = await noteInput.evaluate(el => el.offsetHeight);
     const scrollHeight = await noteInput.evaluate(el => el.scrollHeight);
     // Auto-resize sets height to scrollHeight, so scrollHeight should reflect long content
@@ -89,8 +99,9 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     // re-fetch annotations — the tags are persisted server-side either way.
     console.log('\nTest 4: Adding tags...');
     page.on('dialog', async d => { try { await d.dismiss(); } catch (e) {} });
-    // Wait for any pending auto-save from prior typing to complete
-    await page.waitForTimeout(500);
+    // The typing's save has answered before tags are added.
+    await bodySaved.catch(() => {});
+    await settled();
     const firstSentenceId = await firstSentence.getAttribute('data-sentence-id');
     for (const tagName of ['character-development', 'foreshadowing', 'theme']) {
       const newTag = page.locator('.sticky-note:not(.uncreated-note) .tag-chip.new-tag').first();
@@ -100,13 +111,16 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
       const tagInput = page.locator('.sticky-note:not(.uncreated-note) .tag-input').first();
       await tagInput.type(tagName, { delay: 10 });
       await tagInput.press('Enter');
-      await page.waitForTimeout(500);
+      await page.waitForSelector(`.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="${tagName}"]`, { timeout: 5000 }).catch(() => {});
     }
     // Re-render by navigating away and back to re-fetch annotations from API
-    await page.locator('.sentence').nth(2).click();
-    await page.waitForTimeout(500);
+    const away = page.locator('.sentence').nth(2);
+    const awayId = await away.getAttribute('data-sentence-id');
+    await away.click();
+    await selected(awayId);
     await page.locator(`.sentence[data-sentence-id="${firstSentenceId}"]`).first().click();
-    await page.waitForTimeout(500);
+    await selected(firstSentenceId);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name]', { timeout: 5000 }).catch(() => {});
     const tagNames = await page.locator('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name]').evaluateAll(
       els => els.map(el => el.dataset.tagName)
     );
@@ -125,7 +139,7 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const p1Visible = await p1.count();
     if (p1Visible >= 1) {
       await p1.click();
-      await page.waitForTimeout(300);
+      await page.waitForFunction(() => !!document.querySelector('.sticky-note:not(.uncreated-note) .priority-chip[data-priority="P1"].active'), null, { timeout: 3000, polling: 100 }).catch(() => {});
       const isActive = await p1.evaluate(el => el.classList.contains('active'));
       if (isActive) {
         console.log('✓ P1 chip active after click');
