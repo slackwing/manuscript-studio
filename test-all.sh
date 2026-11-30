@@ -82,6 +82,7 @@ FAST_TESTS=(
   test-remember-at
   test-home-free-note
   test-boards
+  test-note-manuscript-name
   test-note-modal
   test-mantras
   test-uncreated-defaults

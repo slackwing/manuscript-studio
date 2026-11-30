@@ -77,6 +77,46 @@ type homeNote struct {
 	Owner string `json:"owner,omitempty"`
 }
 
+// homeNoteOf renders a database row as a note card's payload — the ONE
+// mapping for the landing, the daily board, the recent-notes picker and a
+// board (DB review F7: four copies had drifted, and three left
+// manuscript_name out, so their tiles' manuscript chips read a bare
+// "Manuscript"). nameOf names the note's manuscript — its stamp, else the
+// book its sentence is placed in — "" when unknown; the row's own label is
+// the fallback.
+func homeNoteOf(n database.HomeNote, nameOf func(manuscriptID *int) string) homeNote {
+	hn := homeNote{
+		NoteID: n.NoteID, Color: n.Color, Priority: n.Priority,
+		TaskType: n.TaskType, Impact: n.Impact, Blocked: n.Blocked,
+		UpdatedAt: n.UpdatedAt, ManuscriptID: n.ManuscriptID, ScratchpadID: n.ScratchpadID,
+		SentenceID: n.SentenceID, Tags: n.Tags, CompletedAt: n.CompletedAt, PinnedAt: n.PinnedAt,
+		DoneToday: n.DoneToday, Owner: n.Owner,
+	}
+	if n.DefaultBody != nil {
+		hn.DefaultBody = *n.DefaultBody
+	}
+	if n.Body != nil {
+		hn.Body = *n.Body
+	}
+	mid := n.ManuscriptID
+	if mid == nil {
+		mid = n.PlacedManuscriptID // placed on a sentence, never stamped: its book
+	}
+	manuscript := n.Context
+	if name := nameOf(mid); name != "" {
+		manuscript = name
+		hn.ManuscriptName = name
+	}
+	// A sketch note's context is the SKETCH itself, not whichever pad
+	// happens to host it — its variations can span several.
+	if n.SketchID != nil {
+		hn.Context = joinContext(manuscript, "Sketch")
+	} else {
+		hn.Context = joinContext(manuscript, n.ScratchpadTitle)
+	}
+	return hn
+}
+
 // joinContext renders a note's context label from its manuscript and scratchpad,
 // showing both when present ("The Argument · Journals: 202607"), or whichever
 // one exists, or "".
@@ -192,37 +232,15 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 	// empty Notes section, not a broken page.
 	notes := make([]homeNote, 0)
 	if rows, err := h.DB.ListNotesForHome(ctx, session.Username, 60); err == nil {
+		// Prefer the manuscript's config name (single source of truth).
+		nameOf := func(id *int) string {
+			if id == nil {
+				return ""
+			}
+			return manuscriptName[*id]
+		}
 		for _, n := range rows {
-			hn := homeNote{
-				NoteID: n.NoteID, Color: n.Color, Priority: n.Priority,
-				TaskType: n.TaskType, Impact: n.Impact, Blocked: n.Blocked,
-				UpdatedAt: n.UpdatedAt, ManuscriptID: n.ManuscriptID, ScratchpadID: n.ScratchpadID,
-				SentenceID: n.SentenceID, Tags: n.Tags, CompletedAt: n.CompletedAt,
-				PinnedAt: n.PinnedAt,
-			}
-			if n.DefaultBody != nil {
-				hn.DefaultBody = *n.DefaultBody
-			}
-			if n.Body != nil {
-				hn.Body = *n.Body
-			}
-			// Context can carry BOTH a manuscript and a scratchpad — e.g. a note
-			// on a manuscript-linked scratchpad shows "The Argument · Journals".
-			// Prefer the manuscript's config name (single source of truth); fall
-			// back to the DB-derived label the query produced.
-			manuscript := n.Context
-			if n.ManuscriptID != nil {
-				if name, ok := manuscriptName[*n.ManuscriptID]; ok && name != "" {
-					manuscript = name
-				}
-			}
-			// A sketch note's context is the SKETCH itself, not whichever
-			// pad happens to host it — its variations can span several.
-			if n.SketchID != nil {
-				hn.Context = joinContext(manuscript, "Sketch")
-			} else {
-				hn.Context = joinContext(manuscript, n.ScratchpadTitle)
-			}
+			hn := homeNoteOf(n, nameOf)
 			notes = append(notes, hn)
 		}
 	}
@@ -297,28 +315,11 @@ func (h *HomeHandlers) HandleDailyTasks(w http.ResponseWriter, r *http.Request) 
 	name := manuscriptDisplayName(ctx, h.DB, h.Config, manuscriptID)
 	notes := make([]homeNote, 0, len(rows))
 	for _, n := range rows {
-		hn := homeNote{
-			NoteID: n.NoteID, Color: n.Color, Priority: n.Priority,
-			TaskType: n.TaskType, Impact: n.Impact, Blocked: n.Blocked,
-			UpdatedAt: n.UpdatedAt, ManuscriptID: n.ManuscriptID, ScratchpadID: n.ScratchpadID,
-			SentenceID: n.SentenceID, Tags: n.Tags, DoneToday: n.DoneToday,
-			PinnedAt: n.PinnedAt,
-		}
-		if n.DefaultBody != nil {
-			hn.DefaultBody = *n.DefaultBody
-		}
-		if n.Body != nil {
-			hn.Body = *n.Body
-		}
-		manuscript := name
-		if manuscript == "" {
-			manuscript = n.Context
-		}
-		if n.SketchID != nil {
-			hn.Context = joinContext(manuscript, "Sketch")
-		} else {
-			hn.Context = joinContext(manuscript, n.ScratchpadTitle)
-		}
+		// Every task on this board is in its manuscript.
+		hn := homeNoteOf(n, func(*int) string { return name })
+		// Done here is the gold check (done_today) — a task completed
+		// today stays on today's page, not greyed as completed.
+		hn.CompletedAt = nil
 		notes = append(notes, hn)
 	}
 	writeJSON(w, r, 0, map[string]interface{}{
@@ -357,39 +358,17 @@ func (h *HomeHandlers) HandleRecentNotes(w http.ResponseWriter, r *http.Request)
 	}
 	names := map[int]string{}
 	notes := make([]homeNote, 0, len(rows))
+	nameOf := func(id *int) string {
+		if id == nil {
+			return ""
+		}
+		if _, ok := names[*id]; !ok {
+			names[*id] = manuscriptDisplayName(ctx, h.DB, h.Config, *id)
+		}
+		return names[*id]
+	}
 	for _, n := range rows {
-		hn := homeNote{
-			NoteID: n.NoteID, Color: n.Color, Priority: n.Priority,
-			TaskType: n.TaskType, Impact: n.Impact, Blocked: n.Blocked,
-			UpdatedAt: n.UpdatedAt, ManuscriptID: n.ManuscriptID, ScratchpadID: n.ScratchpadID,
-			SentenceID: n.SentenceID, Tags: n.Tags, CompletedAt: n.CompletedAt, PinnedAt: n.PinnedAt,
-			Owner: n.Owner,
-		}
-		if n.DefaultBody != nil {
-			hn.DefaultBody = *n.DefaultBody
-		}
-		if n.Body != nil {
-			hn.Body = *n.Body
-		}
-		manuscript := ""
-		mid := n.ManuscriptID
-		if mid == nil {
-			mid = n.PlacedManuscriptID // placed on a sentence, never stamped: its book
-		}
-		if mid != nil {
-			if _, ok := names[*mid]; !ok {
-				names[*mid] = manuscriptDisplayName(ctx, h.DB, h.Config, *mid)
-			}
-			manuscript = names[*mid]
-		}
-		if manuscript == "" {
-			manuscript = n.Context
-		}
-		if n.SketchID != nil {
-			hn.Context = joinContext(manuscript, "Sketch")
-		} else {
-			hn.Context = joinContext(manuscript, n.ScratchpadTitle)
-		}
+		hn := homeNoteOf(n, nameOf)
 		notes = append(notes, hn)
 	}
 	writeJSON(w, r, 0, map[string]interface{}{"notes": notes})

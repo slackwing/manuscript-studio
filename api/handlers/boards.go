@@ -49,35 +49,6 @@ type boardManuscript struct {
 	Name         string `json:"name"`
 }
 
-// homeNoteOf renders a database row as the landing/board card payload.
-func homeNoteOf(n database.HomeNote, nameOf func(int) string) homeNote {
-	hn := homeNote{
-		NoteID: n.NoteID, Color: n.Color, Priority: n.Priority,
-		TaskType: n.TaskType, Impact: n.Impact, Blocked: n.Blocked,
-		UpdatedAt: n.UpdatedAt, ManuscriptID: n.ManuscriptID, ScratchpadID: n.ScratchpadID,
-		SentenceID: n.SentenceID, Tags: n.Tags, CompletedAt: n.CompletedAt, PinnedAt: n.PinnedAt,
-	}
-	if n.DefaultBody != nil {
-		hn.DefaultBody = *n.DefaultBody
-	}
-	if n.Body != nil {
-		hn.Body = *n.Body
-	}
-	manuscript := n.Context
-	if n.ManuscriptID != nil {
-		if name := nameOf(*n.ManuscriptID); name != "" {
-			manuscript = name
-			hn.ManuscriptName = name
-		}
-	}
-	if n.SketchID != nil {
-		hn.Context = joinContext(manuscript, "Sketch")
-	} else {
-		hn.Context = joinContext(manuscript, n.ScratchpadTitle)
-	}
-	return hn
-}
-
 func (h *BoardHandlers) session(w http.ResponseWriter, r *http.Request, csrf bool) (string, bool) {
 	s, err := auth.GetSession(r)
 	if err != nil {
@@ -214,8 +185,14 @@ func (h *BoardHandlers) HandleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	nameOf, manuscripts := h.nameOf(r, username)
 	notes := make([]homeNote, 0, len(rows))
+	byID := func(id *int) string {
+		if id == nil {
+			return ""
+		}
+		return nameOf(*id)
+	}
 	for _, n := range rows {
-		notes = append(notes, homeNoteOf(n, nameOf))
+		notes = append(notes, homeNoteOf(n, byID))
 	}
 	// prescription: what a note born on this board right now would carry
 	// (Criteria.Prescribe of BoardPick) — the client previews it on the

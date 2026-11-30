@@ -101,7 +101,7 @@ type Sentence struct {
 
 type Note struct {
 	NoteID       int    `json:"note_id"`
-	SentenceID   string `json:"sentence_id"`   // "" when the note has no sentence (DB col is nullable)
+	SentenceID   string `json:"sentence_id"`   // its primary placement's sentence; "" when it has none (placements: note_sentence, 057)
 	ManuscriptID *int   `json:"manuscript_id"` // nullable context
 	// ManuscriptName is NOT stored — the handler fills it from config at response
 	// time (single source of truth, no denormalized drift). Empty when unlinked.
@@ -136,11 +136,9 @@ type Note struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 	DeletedAt   *time.Time `json:"deleted_at"`
 	CompletedAt *time.Time `json:"completed_at"`
-	// Points earned at completion. Terminology: a note with a priority
-	// (P0–P3) is a TASK — only tasks can be completed, and completing one
-	// may assign points (typed on the armed checkmark).
-	Points *int  `json:"points"`
-	Tags   []Tag `json:"tags"` // populated via JOIN; always serialize, even empty
+	// (Points live in point_event since 027 — the note's own column, and
+	// this always-null field, are gone.)
+	Tags []Tag `json:"tags"` // populated via JOIN; always serialize, even empty
 	// Hidden is VIEWER-relative (note_hide, v3 multi-user notes): computed
 	// per query, never stored on the note itself. Hidden notes render at
 	// 50% opacity below unhidden ones; the owner never sees who hid.
