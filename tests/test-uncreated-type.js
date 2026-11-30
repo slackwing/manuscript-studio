@@ -4,11 +4,8 @@
 // note in the type's color (the default color for 'gray' types). No
 // never-mind: switching the type back to n/a keeps the note.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, loginAsTestUser, waitForPagination, cleanupTestNotes } = require('./test-utils');
-function psql(sql) {
-  return execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const TYPE = 'zz-ucolor';
 
 (async () => {

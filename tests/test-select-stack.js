@@ -12,9 +12,8 @@
 //   - ✓ closes a modal you opened on its sentence; on a ‹ › tour it stays.
 const pw = require('playwright');
 const engine = pw[process.env.PW_ENGINE || 'chromium']; // PW_ENGINE=firefox for the caret's other implementation
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, loginAsTestUser, waitForPagination } = require('./test-utils');
-const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   let failed = false;

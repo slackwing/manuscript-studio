@@ -14,31 +14,8 @@ const {
   TEST_MANUSCRIPT_ID,
   cleanupTestAnnotations,
   loginAsTestUser, TEST_USERNAME, seedNote } = require('./test-utils');
-const { execSync } = require('child_process');
 
-const DB_HOST = 'localhost';
-const DB_PORT = 5433;
-const DB_NAME = 'manuscript_studio_dev';
-const DB_USER = 'manuscript_dev';
-const DB_PASSWORD = 'manuscript_dev';
-
-function psql(sql) {
-  const escaped = sql.replace(/"/g, '\\"');
-  try {
-    return execSync(
-      `PGPASSWORD="${DB_PASSWORD}" psql -h ${DB_HOST} -p ${DB_PORT} -U ${DB_USER} -d ${DB_NAME} -v ON_ERROR_STOP=1 -At -c "${escaped}"`,
-      { encoding: 'utf-8', stdio: 'pipe' }
-    );
-  } catch (err) {
-    if (err.status === 127 || /psql: not found|command not found/.test(err.message || '')) {
-      return execSync(
-        `docker exec -i manuscript-studio-dev-postgres psql -U ${DB_USER} -d ${DB_NAME} -v ON_ERROR_STOP=1 -At -c "${escaped}"`,
-        { encoding: 'utf-8', stdio: 'pipe' }
-      );
-    }
-    throw err;
-  }
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== XSS Annotation Note Test ===\n');

@@ -7,11 +7,8 @@
 //    the stack stranded top-left over the desktop page.
 // SHOT_DIR=<dir> saves screenshots.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, cleanupTestNotes, seedNote } = require('./test-utils');
-function psql(sql) {
-  return execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   let failed = false;

@@ -28,7 +28,7 @@ const REPO_PARENT = process.env.MANUSCRIPT_STUDIO_DEV_CONFIG_DIR || `${process.e
 const REPO_DIR = path.join(REPO_PARENT, 'repos', TEST_MANUSCRIPT_NAME);
 const MANUSCRIPT_FILE = path.join(REPO_DIR, 'test.manuscript');
 const git = (...args) => execSync(['git', '-C', REPO_DIR, '-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args].join(' '), { encoding: 'utf-8' });
-const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 async function syncToHead() {
   const hash = git('rev-parse', 'HEAD').trim();

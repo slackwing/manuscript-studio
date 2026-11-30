@@ -8,14 +8,9 @@
 // PERSISTED text (DB — the source of truth) is the final version, not a stale
 // snapshot.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, cleanupTestNotes, loginAsTestUser } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' });
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   const browser = await chromium.launch();

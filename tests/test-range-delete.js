@@ -2,12 +2,9 @@
 // suggestions on every sentence in the range. Runs against the WORKTREE
 // server on :5002.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const {BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD, loginAsTestUser, waitForPagination, paginationStamp} = require('./test-utils');
 const BASE = BASE_URL;
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   // Scoped to THIS worker's user — a blanket user_id='test' wipe nuked

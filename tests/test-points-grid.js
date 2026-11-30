@@ -11,16 +11,11 @@
 // The host note here has no manuscript → its points classify gold (the
 // points API's lazy backfill of pre-049 rows).
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, seedNote } = require('./test-utils');
 const GOS = require('../web/vendor/tuft/grid-of-squares.js');
 const { WriteSysHome } = require('../web/js/home.js');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const DAY = 86400000;
 const shift = (iso, days) => new Date(new Date(iso + 'T00:00:00Z').getTime() + days * DAY).toISOString().slice(0, 10);
 const heightOn = (date) => GOS.heightOn(WriteSysHome.POINTS_GRID, date);

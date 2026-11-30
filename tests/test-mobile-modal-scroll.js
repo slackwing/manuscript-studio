@@ -9,11 +9,8 @@
 // re-render measures its anchor. Desktop never locks. The ‹ › tour scrolls
 // instantly on a phone so the next modal pins the page where the edit is.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, loginAsTestUser, waitForPagination, suggestEditor } = require('./test-utils');
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MARK = ` [mobile-scroll ${TEST_USERNAME}]`;
 

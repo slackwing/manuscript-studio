@@ -15,7 +15,6 @@
  * newText === current early-return still closes immediately without a PUT.
  */
 
-const { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const {
   TEST_URL,
@@ -25,12 +24,7 @@ const {
 } = require('./test-utils');
 const { suggestEditor } = require('./test-utils');
 
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf-8' }
-  ).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== Suggestion modal: caret math + failed-save preservation ===\n');

@@ -3,9 +3,8 @@
 // written over the first (Pad F2). The refused editor says so, keeps its
 // text as a draft, and on reopening offers to keep it.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, loginAsTestUser } = require('./test-utils');
-const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const HOME = new URL('home.html', TEST_URL).href;
 const until = async (fn, ms = 10000) => {
   const end = Date.now() + ms;

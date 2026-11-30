@@ -11,15 +11,10 @@
 // name revives it). Manual order via drag, persisted as position (also the
 // dropdown order). Dropdown labels are plain words (no ●).
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, waitForPadSelection } = require('./test-utils');
 const SETTINGS_URL = new URL('settings.html', TEST_URL).href;
 const HOME_URL = new URL('home.html', TEST_URL).href;
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' });
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 // This test's own custom types; hard-wiped both ends (they're test-only).
 const TT = 'zz-test-color';
 const TDEL = 'zz-test-del';

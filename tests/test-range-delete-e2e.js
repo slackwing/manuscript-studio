@@ -14,16 +14,13 @@
  * strikethrough) already lives in tests/test-range-delete.js — NOT
  * duplicated here.
  */
-const { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const {
   BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD,
   waitForPagination, paginationStamp, waitForRepagination,
 } = require('./test-utils');
 
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== Range-delete e2e extensions (D1–D6) ===\n');

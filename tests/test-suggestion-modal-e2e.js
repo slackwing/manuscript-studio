@@ -14,7 +14,6 @@
  *   S17 apostrophe diff stability (diff-before-smartquotes invariant):
  *       one-word edit near an apostrophe → exactly one <strong>, zero <del>
  */
-const { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const {
   BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD,
@@ -22,9 +21,7 @@ const {
 } = require('./test-utils');
 const { suggestEditor } = require('./test-utils');
 
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 const suggestionCount = (sid) =>
   psql(`SELECT COUNT(*) FROM suggested_change WHERE sentence_id='${sid}' AND user_id='${TEST_USERNAME}'`);

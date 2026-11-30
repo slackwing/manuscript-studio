@@ -18,7 +18,6 @@
  *   5. Clean up the fake migration.
  */
 
-const { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const {
   TEST_URL,
@@ -29,12 +28,7 @@ const {
   waitForPagination, TEST_USERNAME,
 } = require('./test-utils');
 
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf-8' }
-  ).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== Stale-migration guard on PUT /suggestion ===\n');

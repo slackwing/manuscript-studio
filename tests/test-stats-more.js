@@ -5,9 +5,8 @@
 // edit: new words +1, removed −1, positives summed — a moved word nets 0),
 // which refreshes right after you accept. The graph's plot lines are 1 unit thinner.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, cleanupTestAnnotations } = require('./test-utils');
-const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   let failed = false;

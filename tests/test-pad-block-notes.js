@@ -4,12 +4,9 @@
 // mirrors it as a pad placement. Removing the block closes the placement
 // and leaves the note alive; the widget's trash deletes it.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, loginAsTestUser, cleanupTestNotes } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== pad block notes ===\n');

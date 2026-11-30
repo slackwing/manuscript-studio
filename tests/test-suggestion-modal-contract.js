@@ -13,15 +13,11 @@
  *      shows their words.
  *   5. A click on the backdrop closes.
  */
-const { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const { TEST_URL, loginAsTestUser, waitForPagination, TEST_USERNAME, suggestEditor } = require('./test-utils');
 
 // SQL goes in on stdin: no shell quoting to get wrong.
-function psql(sql) {
-  return execSync('psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -v ON_ERROR_STOP=1',
-    { input: sql, encoding: 'utf-8', env: Object.assign({}, process.env, { PGPASSWORD: 'manuscript_dev' }) }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const until = async (cond, ms) => {
   const end = Date.now() + ms;

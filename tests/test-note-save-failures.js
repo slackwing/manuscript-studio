@@ -5,9 +5,8 @@
 // (notes.js), the All-notes filter, and a popover opened over the note modal.
 const { chromium } = require('playwright');
 const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, cleanupTestNotes, seedNote, activeBoardFrame } = require('./test-utils');
-const { execSync } = require('child_process');
 // Bare values (-At), not psql's table.
-const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 const HOME = new URL('home.html', TEST_URL).href;
 const until = async (fn, ms = 8000) => {

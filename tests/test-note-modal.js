@@ -4,10 +4,9 @@
 // ⌈√n⌉). Hovering a manuscript card shows the sentence as the book sets it;
 // clicking goes to that sentence; a pad card opens the pad. Escape closes.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, loginAsTestUser, cleanupTestNotes, activeBoardFrame } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {

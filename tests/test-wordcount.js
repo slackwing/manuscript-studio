@@ -130,10 +130,7 @@ const REP_WORDS = 9;
   } finally {
     // PATCH can't null a birthday — reset the fixture's meta and rates in
     // SQL so reruns start from the no-birthday state again.
-    const { execSync } = require('child_process');
-    const psql = (sql) => execSync(
-      `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-      { encoding: 'utf-8', stdio: 'pipe' });
+        const psql = require('./test-utils').sql; // the tests' one SQL helper
     try {
       psql(`UPDATE manuscript SET birthday = NULL, word_goal = 40000 WHERE manuscript_id = ${TEST_MANUSCRIPT_ID}`);
       psql(`UPDATE wordcount_history SET rate_average = NULL, rate_past_30d = NULL, projected_end = NULL WHERE manuscript_id = ${TEST_MANUSCRIPT_ID}`);

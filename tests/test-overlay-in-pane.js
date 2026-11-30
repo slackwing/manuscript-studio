@@ -5,12 +5,10 @@
 // card) and settings (a card's gear) — mounted on the shell's <body> and
 // covered both panes (CSS review F7).
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { BASE_URL, loginAsTestUser } = require('./test-utils');
 
 // SQL on stdin, one value per line (the test-utils helper prints a table).
-const psql = (sql) => execSync('psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -v ON_ERROR_STOP=1',
-  { input: sql, encoding: 'utf-8', env: Object.assign({}, process.env, { PGPASSWORD: 'manuscript_dev' }) }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 const TITLE = 'overlay-in-pane pad';
 

@@ -29,12 +29,7 @@ const {
   TEST_USERNAME, TEST_MANUSCRIPT_NAME, DEV_CONFIG_DIR } = require('./test-utils');
 const { suggestEditor } = require('./test-utils');
 
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf-8' }
-  ).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 const REPO_DIR = path.join(DEV_CONFIG_DIR, 'repos', TEST_MANUSCRIPT_NAME);
 // Since the git/[local,remote] layout (037): see test-sketch-place-push.js —

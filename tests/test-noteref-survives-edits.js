@@ -5,11 +5,8 @@
 // deletes the note; deleting the ref via its trash still does.
 const { chromium } = require('playwright');
 const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, waitForPadSelection } = require('./test-utils');
-const { execSync } = require('child_process');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   await cleanupTestNotes();

@@ -3,10 +3,9 @@
 // the text and opens it in the note modal, where it is edited; its tile in
 // the grid follows. The All-notes view carries the creator too.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, loginAsTestUser, cleanupTestNotes } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-const psql = (sql) => execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {

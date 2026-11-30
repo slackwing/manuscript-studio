@@ -4,12 +4,9 @@
 // with the old text while the server got the new one a moment later
 // (notes review F11).
 const { chromium, firefox } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, loginAsTestUser, cleanupTestNotes, seedNote } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   let failed = false;

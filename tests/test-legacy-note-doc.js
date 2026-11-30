@@ -4,12 +4,9 @@
 // noteAnchor" and the scratchpad wouldn't open at all. (This is the gap that hit
 // prod: local tests only made NEW docs, never opened an existing legacy one.)
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, seedNote } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-function psql(sql) {
-  return execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' });
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 // A doc in the OLD format: an inline noteAnchor followed by text carrying the
 // matching noteHighlight mark (both tagged noteId).

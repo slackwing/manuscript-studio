@@ -121,10 +121,7 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     assert(shown === '15', `Typed points shown in place of the star (got "${shown}")`);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(400);
-    const { execSync: ex1 } = require('child_process');
-    const psq = (sql) => ex1(
-      `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-      { encoding: 'utf-8' }).trim();
+    const psq = require('./test-utils').sql;
     const ev1 = psq(`SELECT points FROM point_event WHERE note_id=${parseInt(noteId, 10)} ORDER BY point_event_id`);
     assert(ev1 === '15', `First point_event recorded (got "${ev1}")`);
     const notDone = psq(`SELECT completed_at IS NULL FROM note WHERE note_id=${parseInt(noteId, 10)}`);
@@ -176,10 +173,7 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
       `Rainbow bars updated (before=${rainbowBarsBefore}, after=${rainbowBarsAfter})`);
 
     // Completion time landed; the point events survive independently.
-    const { execSync } = require('child_process');
-    const row = execSync(
-      `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "SELECT (completed_at IS NOT NULL), (SELECT SUM(points) FROM point_event WHERE note_id=${parseInt(noteId, 10)}) FROM note WHERE note_id=${parseInt(noteId, 10)}"`,
-      { encoding: 'utf-8' }).trim();
+    const row = require('./test-utils').sql(`SELECT (completed_at IS NOT NULL), (SELECT SUM(points) FROM point_event WHERE note_id=${parseInt(noteId, 10)}) FROM note WHERE note_id=${parseInt(noteId, 10)}`);
     assert(row === 't|22', `completed_at stored + events sum 22 (got "${row}")`);
 
     // Completion must persist after reload.

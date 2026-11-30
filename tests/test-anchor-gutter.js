@@ -6,11 +6,8 @@
 // the sheet edge; this test is the tripwire.
 const { chromium, firefox } = require('playwright');
 const {TEST_USERNAME, TEST_URL, loginAsTestUser, waitForPagination, paginationStamp, waitForRepagination} = require('./test-utils');
-const { execSync } = require('child_process');
 
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 let failures = 0;
 function check(name, ok, extra) {

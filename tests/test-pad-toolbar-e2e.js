@@ -5,14 +5,9 @@
 // sketch-menu-clipboard-fallback, sketch-menu-picker-search,
 // image-upload-flow, open-time-trailing-normalize.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, BASE_URL, cleanupTestNotes, loginAsTestUser } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 // Tiny valid 1×1 PNG.
 const PNG_1PX = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

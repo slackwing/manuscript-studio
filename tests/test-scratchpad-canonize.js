@@ -19,12 +19,7 @@ const {
 } = require('./test-utils');
 
 const HOME_URL = new URL('home.html', TEST_URL).href;
-const { execSync } = require('child_process');
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 // A real, valid PNG of random noise (incompressible → ~w*h*4 bytes) to
 // exercise the raised body limit on api/scratchpad-images.

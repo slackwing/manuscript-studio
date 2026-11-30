@@ -19,9 +19,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { TEST_URL, TEST_USERNAME, TEST_PASSWORD, TEST_MANUSCRIPT_NAME, loginAsTestUser, waitForPagination, cleanupTestNotes, resetTestManuscript, ensureWorkerUniquified, DEV_CONFIG_DIR } = require('./test-utils');
 
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim().split('\n')[0];
+const psql = (q) => require('./test-utils').sql(q).split('\n')[0]; // the first row
 
 const REPO_DIR = path.join(DEV_CONFIG_DIR, 'repos', TEST_MANUSCRIPT_NAME);
 // Since the git/[local,remote] layout (037), the server works in a CLONE of

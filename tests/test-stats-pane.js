@@ -8,19 +8,12 @@
 // series + 3 extrapolation hover targets, edit goal to 80000, pane choice
 // survives reload, mobile second-bar placement → cleanup.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const {
   TEST_MANUSCRIPT_ID, API_BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD,
   loginAsTestUser, waitForPagination,
 } = require('./test-utils');
 
-function psql(sql) {
-  const escaped = sql.replace(/"/g, '\\"');
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -v ON_ERROR_STOP=1 -At -c "${escaped}"`,
-    { encoding: 'utf-8', stdio: 'pipe' }
-  );
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 function resetMeta() {
   psql(`UPDATE manuscript SET birthday = NULL, word_goal = 40000 WHERE manuscript_id = ${TEST_MANUSCRIPT_ID}`);

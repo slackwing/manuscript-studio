@@ -2,14 +2,9 @@
 // a colored note float appears + the text becomes an inline anchor+highlight;
 // the note persists in the DB as a scratchpad note (no sentence).
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, selectPadText } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' });
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const OUT = '/tmp/claude-1000/-home-slackwing--config-my/8ba4eaee-57a9-43f6-8b98-5a406662b25a/scratchpad';
 
 (async () => {

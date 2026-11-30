@@ -1,13 +1,10 @@
 // Landing "Notes" section (NOTES_PLAN.md Phase 3): a note the user owns shows as
 // a card in the Notes grid with its color + body + context.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, cleanupTestNotes, loginAsTestUser, seedNote } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 const OUT = '/tmp/claude-1000/-home-slackwing--config-my/8ba4eaee-57a9-43f6-8b98-5a406662b25a/scratchpad';
-function psql(sql) {
-  return execSync(`PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8' });
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   const browser = await chromium.launch();

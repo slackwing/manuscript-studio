@@ -12,16 +12,13 @@
  *   R21 migration-poll banner (transient error tolerated; banner once; poll
  *       cleared; Reload works)
  */
-const { execSync } = require('child_process');
 const { chromium } = require('playwright');
 const {
   BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD,
   waitForPagination,
 } = require('./test-utils');
 
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== Render lifecycle e2e (R17 R18 R20 R21 R23 R24 R26 R27) ===\n');

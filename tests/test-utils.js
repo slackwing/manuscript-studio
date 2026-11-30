@@ -27,7 +27,7 @@ const os = require('os');
  * setup steps into here.
  */
 
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 
 const WORKER = parseInt(process.env.MS_TEST_WORKER || '1', 10);
 
@@ -41,11 +41,13 @@ const PORT = parseInt(process.env.MS_TEST_PORT || '5001', 10);
 const BASE_URL = `http://localhost:${PORT}`;
 const API_BASE_URL = `${BASE_URL}/api`;
 
-const DB_HOST = 'localhost';
-const DB_PORT = 5433;
-const DB_NAME = 'manuscript_studio_dev';
-const DB_USER = 'manuscript_dev';
-const DB_PASSWORD = 'manuscript_dev';
+// The database the tests read and reset: the dev stack's unless MS_TEST_DB_*
+// says otherwise (one place — tests never name it themselves).
+const DB_HOST = process.env.MS_TEST_DB_HOST || 'localhost';
+const DB_PORT = parseInt(process.env.MS_TEST_DB_PORT || '5433', 10);
+const DB_NAME = process.env.MS_TEST_DB_NAME || 'manuscript_studio_dev';
+const DB_USER = process.env.MS_TEST_DB_USER || 'manuscript_dev';
+const DB_PASSWORD = process.env.MS_TEST_DB_PASSWORD || 'manuscript_dev';
 const SYSTEM_TOKEN = 'dev-system-token-not-for-production';
 
 // Run SQL against the dev Postgres. Tries host psql first (fast path);
@@ -67,6 +69,16 @@ function psql(sql) {
     }
     throw err;
   }
+}
+
+// sql(query) → the result as text: unaligned, tuples only (-At), trimmed —
+// one row per line, columns joined by '|'. The query goes to psql as an
+// argument, never through a shell, so quotes, $ and backticks arrive as
+// written. Errors throw (ON_ERROR_STOP).
+function sql(query) {
+  return execFileSync('psql', ['-h', DB_HOST, '-p', String(DB_PORT), '-U', DB_USER, '-d', DB_NAME,
+    '-At', '-v', 'ON_ERROR_STOP=1', '-c', query],
+  { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, { PGPASSWORD: DB_PASSWORD }) }).trim();
 }
 
 // The manuscript_id is per-worker and assigned by the DB at bootstrap, so
@@ -421,6 +433,7 @@ module.exports = {
   WORKER,
   cleanupTestNotes,
   psql,
+  sql,
   // Back-compat alias while individual test files migrate to cleanupTestNotes.
   cleanupTestAnnotations: cleanupTestNotes,
   resetTestManuscript,

@@ -5,17 +5,12 @@
 //   stale-migration-409, replace-mode-marker, freeze-all-prompt (accept /
 //   decline / failure-non-fatal), stale-draft-purge, hash-scroll-retry.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const {
   TEST_URL, TEST_MANUSCRIPT_ID, TEST_USERNAME,
   cleanupTestNotes, loginAsTestUser,
   waitForPagination, paginationStamp, waitForRepagination,
 } = require('./test-utils');
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== import-scratchpad (book-side canonize) e2e ===\n');

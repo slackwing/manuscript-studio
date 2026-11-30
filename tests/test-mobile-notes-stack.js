@@ -4,12 +4,9 @@
 // Clicking the backdrop closes modal + stack together. Desktop is untouched
 // (the stack is never built above the breakpoint).
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, TEST_USERNAME, loginAsTestUser, waitForPagination, seedNote } = require('./test-utils');
 const { suggestEditor } = require('./test-utils');
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 const BODY = `Mobile stack note (${TEST_USERNAME})`;
 // Long enough to overflow .note-input's 80px min-height at 390px width —
 // the stack autosizes while DETACHED (scrollHeight 0), so without the

@@ -3,10 +3,7 @@
 // one suggestion carrying the user's prose edit AND the &sketch region.
 const { chromium } = require('playwright');
 const { TEST_URL, TEST_USERNAME, loginAsTestUser, cleanupTestAnnotations, cleanupTestNotes, waitForPagination } = require('./test-utils');
-const { execSync } = require('child_process');
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   await cleanupTestAnnotations();

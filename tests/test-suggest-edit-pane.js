@@ -35,12 +35,7 @@ function git(...args) {
                    '-c', 'user.name=Test', ...args].join(' '),
                   { encoding: 'utf-8' });
 }
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf-8' }
-  ).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 async function syncToHead() {
   const hash = git('rev-parse', 'HEAD').trim();
   const response = await fetch(`${API_BASE_URL}/admin/sync`, {

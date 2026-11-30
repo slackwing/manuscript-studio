@@ -4,14 +4,9 @@
 //   hash-lifecycle, editor-open-failure, opened-stamp, pad-link-put-failure,
 //   lazy-load-once, restore-from-hash-matrix.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const { TEST_URL, cleanupTestNotes, loginAsTestUser } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
-function psql(sql) {
-  return execSync(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-    { encoding: 'utf8' }).trim();
-}
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   console.log('=== scratchpad modal lifecycle e2e ===\n');

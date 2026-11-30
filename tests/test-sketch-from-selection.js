@@ -6,12 +6,9 @@
 // widgets appended to the chosen pad. The placed region's margin glyph is
 // the sketch icon; clicking it deep-links to the widget.
 const { chromium } = require('playwright');
-const { execSync } = require('child_process');
 const {BASE_URL, TEST_URL, TEST_USERNAME, TEST_PASSWORD, TEST_MANUSCRIPT_ID, waitForPagination} = require('./test-utils');
 const BASE = BASE_URL;
-const psql = (sql) => execSync(
-  `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "${sql.replace(/"/g, '\\"')}"`,
-  { encoding: 'utf-8' }).trim();
+const psql = require('./test-utils').sql; // the tests' one SQL helper
 
 (async () => {
   psql(`DELETE FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);

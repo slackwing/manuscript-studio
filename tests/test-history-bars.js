@@ -51,10 +51,7 @@ async function syncToHead() {
   // Sync runs async; poll until the migration row for this hash hits 'done'.
   for (let i = 0; i < 80; i++) {
     await new Promise(r => setTimeout(r, 250));
-    const status = execSync(
-      `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "SELECT status FROM migration WHERE commit_hash='${hash}' LIMIT 1"`,
-      { encoding: 'utf-8' }
-    ).trim();
+    const status = require('./test-utils').sql(`SELECT status FROM migration WHERE commit_hash='${hash}' LIMIT 1`);
     if (status === 'done') return;
     if (status === 'error') throw new Error(`migration for ${hash} ended in error`);
   }

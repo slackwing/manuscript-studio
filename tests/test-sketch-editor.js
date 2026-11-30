@@ -145,10 +145,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   await page.locator('.sn-note-float .note-input').click();
   await page.keyboard.type('Sketch note body from the square.');
   // Condition-wait on the debounced save landing in the DB (no fixed sleep).
-  const { execSync: exq } = require('child_process');
-  const readBody = () => exq(
-    `PGPASSWORD=manuscript_dev psql -h localhost -p 5433 -U manuscript_dev -d manuscript_studio_dev -At -c "SELECT coalesce(body,'(null)') FROM note WHERE note_id=${ctxNote.note_id}"`,
-    { encoding: 'utf-8' }).trim();
+  const readBody = () => require('./test-utils').sql(`SELECT coalesce(body,'(null)') FROM note WHERE note_id=${ctxNote.note_id}`);
   let savedBody = '';
   for (let i = 0; i < 40 && !/Sketch note body from the square/.test(savedBody); i++) {
     await page.waitForTimeout(250);
