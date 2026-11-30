@@ -2,6 +2,10 @@
 
 For AI coding agents (Claude Code, Cursor, etc.) working on this repo.
 
+**Read `CLAUDE.md` first** — the principles and hard rules every change must
+keep. This file holds procedures and the numbered notices; it is being
+reorganized into `docs/` (MS 2.0, Phase 8).
+
 ---
 
 ## 0. Standard job workflow
