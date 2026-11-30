@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <!-- 068: point_event.deleted_at (027, "soft-deletable like everything
+         else") was never set: unscoring is a deliberate hard delete — the
+         award never happened (DeletePointEvent). Prod: no row ever set it
+         (2026-11-30). The server stopped reading it in the deploy before this
+         one, so dropping it cannot break the server running while it applies. -->
+    <changeSet id="068-drop-point-event-deleted-at" author="claude">
+        <sql>
+            ALTER TABLE point_event DROP COLUMN deleted_at;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

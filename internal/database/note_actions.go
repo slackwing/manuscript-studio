@@ -72,8 +72,8 @@ func (db *DB) ListNoteActions(ctx context.Context, username string, limit int) (
 
 // DeletePointEvent HARD-deletes one point event (the "unaward" undo — the
 // award never happened). Ownership via the event's note. false = no such
-// event owned by this user. (point_event.deleted_at, from 027, was never set
-// and is no longer read; a later changeset drops it.)
+// event owned by this user. (point_event had a never-set deleted_at from 027;
+// dropped by 068.)
 func (db *DB) DeletePointEvent(ctx context.Context, eventID int, username string) (bool, error) {
 	tag, err := db.Pool.Exec(ctx, `
 		DELETE FROM point_event pe USING note n
