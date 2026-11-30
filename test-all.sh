@@ -127,6 +127,7 @@ FAST_TESTS=(
 
 SLOW_TESTS=(
   test-multiuser-roles
+  test-pointer-no-text
   test-overlay-in-pane
   test-pagination-pins
   test-suggestion-modal-contract
