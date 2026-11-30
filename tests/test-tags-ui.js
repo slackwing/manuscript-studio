@@ -25,16 +25,21 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const input = page.locator('.sticky-note:not(.uncreated-note) .tag-input').first();
     await input.type(tagName, { delay: 5 });
     await input.press('Enter');
-    await page.waitForTimeout(600);
+    await page.waitForSelector(`.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="${tagName}"]`, { timeout: 5000 }).catch(() => {});
   }
 
   // Helper: re-click sentence to re-fetch annotations (works around the
   // alert+json-parse bug that prevents frontend from updating the tag chips).
+  // (Waits are for states, never timers — principle 12.)
+  const selected = (id) => page.waitForFunction((id) => window.WriteSysRenderer.currentSelectedSentenceId === id, id, { timeout: 5000, polling: 100 });
   async function refreshSentence(sentenceId) {
-    await page.locator('.sentence').nth(5).click();
-    await page.waitForTimeout(400);
+    const away = page.locator('.sentence').nth(5);
+    const awayId = await away.getAttribute('data-sentence-id');
+    await away.click();
+    await selected(awayId);
     await page.locator(`.sentence[data-sentence-id="${sentenceId}"]`).first().click();
-    await page.waitForTimeout(500);
+    await selected(sentenceId);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 5000 }).catch(() => {});
   }
 
   try {
@@ -51,7 +56,6 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const sentenceId = await firstSentence.getAttribute('data-sentence-id');
     await firstSentence.click();
     await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
-    await page.waitForTimeout(500);
 
     const containerVisible = await page.evaluate(() => {
       const c = document.getElementById('sticky-notes-container');
@@ -76,7 +80,7 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const uncreatedInput = page.locator('.sticky-note.uncreated-note .note-input').first();
     await uncreatedInput.type('Test note for tags', { delay: 5 });
     await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 5000 });
-    await page.waitForTimeout(500);
+    await page.evaluate(() => window.WriteSysNoteWidget.settled());
     console.log('✓ Annotation created');
 
     // Test 4: Add a tag "test-tag" via UI
@@ -103,7 +107,8 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
 
     // Test 6: Remove "test-tag" via the × button
     await page.locator('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="test-tag"] .tag-chip-remove').first().click();
-    await page.waitForTimeout(800);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="test-tag"]', { state: 'detached', timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => window.WriteSysNoteWidget.settled());
     const remainingTags = await page.locator('.sticky-note:not(.uncreated-note) .tag-chip:not(.new-tag):not(.dim-chip)').count();
     if (remainingTags === 1) {
       console.log('✓ Tag removed successfully');
@@ -120,7 +125,6 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
 
     await page.locator(`.sentence[data-sentence-id="${sentenceId}"]`).first().click({ force: true });
     await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 10000 });
-    await page.waitForTimeout(800);
 
     const persistedTag = await page.locator('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="second-tag"]').count();
     if (persistedTag > 0) {

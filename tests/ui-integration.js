@@ -141,7 +141,7 @@ async function runTests() {
 
     // Test 13b: Click sentence shows sticky notes panel with uncreated note
     await page.locator('.sentence').first().click();
-    await page.waitForTimeout(500);
+    await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 }).catch(() => {});
     const panelShownWithNote = await page.evaluate(() => {
       const container = document.getElementById('sticky-notes-container');
       const uncreatedNote = document.querySelector('.sticky-note.uncreated-note');
@@ -157,7 +157,7 @@ async function runTests() {
 
     // Test 13d: Color palette shows on hover of color circle
     await page.locator('.sticky-note-color-circle').first().hover();
-    await page.waitForTimeout(300);
+    await page.waitForSelector('.sticky-note-palette.visible', { timeout: 3000 }).catch(() => {});
     const paletteVisible = await page.evaluate(() => {
       const palette = document.querySelector('.sticky-note-palette.visible');
       return palette !== null;
@@ -210,11 +210,14 @@ async function runTests() {
 
     // Click sentence to show sticky notes panel
     await page.locator('.sentence').nth(10).click();
-    await page.waitForTimeout(500);
+    await page.waitForFunction((id) => window.WriteSysRenderer.currentSelectedSentenceId === id, testSentenceId, { timeout: 5000, polling: 100 });
+    await page.waitForSelector('.uncreated-note .note-input', { timeout: 5000 });
 
     // Type in the uncreated note to create an annotation (default color: yellow)
+    const created = page.waitForResponse((r) => /\/api\/notes$/.test(r.url()) && r.request().method() === 'POST', { timeout: 8000 });
     await page.locator('.uncreated-note .note-input').first().type('Test note');
-    await page.waitForTimeout(500);
+    await created;
+    await page.waitForSelector(`.rainbow-bar[data-sentence-id="${testSentenceId}"][data-color="yellow"]`, { timeout: 5000 }).catch(() => {});
 
     // Sentence backgrounds aren't tinted by annotation presence anymore.
     // The annotation surfaces as a rainbow side-bar of the matching color.
@@ -222,17 +225,19 @@ async function runTests() {
     assert(yellowBar > 0, 'Yellow rainbow bar present after creating note');
 
     await page.locator('.sticky-note:not(.uncreated-note) .sticky-note-color-circle').first().hover();
-    await page.waitForTimeout(300);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note) .sticky-note-palette.visible', { timeout: 3000 });
     await page.locator('.sticky-note:not(.uncreated-note) .color-circle[data-color="green"]').first().click();
-    await page.waitForTimeout(500);
+    await page.waitForSelector(`.rainbow-bar[data-sentence-id="${testSentenceId}"][data-color="green"]`, { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => window.WriteSysNoteWidget.settled());
 
     const greenBar = await page.locator(`.rainbow-bar[data-sentence-id="${testSentenceId}"][data-color="green"]`).count();
     assert(greenBar > 0, 'Green rainbow bar present after switching to green');
 
     await page.locator('.sticky-note:not(.uncreated-note) .sticky-note-color-circle').first().hover();
-    await page.waitForTimeout(300);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note) .sticky-note-palette.visible', { timeout: 3000 });
     await page.locator('.sticky-note:not(.uncreated-note) .color-circle[data-color="blue"]').first().click();
-    await page.waitForTimeout(500);
+    await page.waitForSelector(`.rainbow-bar[data-sentence-id="${testSentenceId}"][data-color="blue"]`, { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => window.WriteSysNoteWidget.settled());
 
     const blueBar = await page.locator(`.rainbow-bar[data-sentence-id="${testSentenceId}"][data-color="blue"]`).count();
     const greenGone = await page.locator(`.rainbow-bar[data-sentence-id="${testSentenceId}"][data-color="green"]`).count();

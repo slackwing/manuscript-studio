@@ -72,11 +72,9 @@
   "test-suggestion-modal-fixes.js": 10,
   "test-tabs.js": 1,
   "test-tag-api.js": 2,
-  "test-tags-ui.js": 7,
   "test-trailing-sketch-caret.js": 2,
   "test-typing-race-on-create.js": 1,
   "test-uncreated-type.js": 2,
-  "test-xss-annotation.js": 3,
-  "ui-integration.js": 8
+  "test-xss-annotation.js": 3
  }
 }
