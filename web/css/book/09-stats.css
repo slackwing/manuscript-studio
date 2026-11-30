@@ -1,0 +1,166 @@
+/* ---- Statistics pane (STATS_PLAN) — the outline's tab-switched sibling.
+   Same band, same flat look: fixed in the left gutter on desktop, second
+   bar on mobile (see the @media block at the end of the file). Visibility
+   is class-driven by stats.js: .pane-on shows this, .pane-off hides the
+   outline — those two rules live at the VERY end of the file so they beat
+   the mobile block's `display … !important` by source order. */
+#stats-margin {
+  position: fixed;
+  top: calc(142px + var(--tabs-h, 0px)); /* below #manuscript-chrome, same as the outline */
+  /* left: set by JS (notes.js positionGutters), mirroring the outline. */
+  width: var(--gutter-band-width);
+  max-height: calc(100vh - 162px);
+  overflow-y: auto;
+  z-index: 100;
+  /* Top padding mirrors the outline's: air below the tab row + rule. */
+  padding: 8px 12px 12px 18px;
+  display: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#stats-margin::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.stats-pane {
+  font-family: Georgia, serif;
+  font-size: 12px;
+  color: #555;
+}
+.stats-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+}
+.stats-row-label {
+  flex: 0 0 90px; /* NEW ACCEPTED fits on one line */
+  white-space: nowrap;
+  font: 10px "Helvetica", sans-serif;
+  letter-spacing: 0.02em;
+  color: #a39d90;
+}
+.stats-row-value { color: #333; }
+/* A number that just changed (live refresh, stats.js flashChanged): a
+   quick highlight at full strength, decaying at once. The box-shadow
+   widens it without shifting the row. */
+.stats-row-value.stats-flash {
+  border-radius: 3px;
+  animation: stats-flash 1.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+/* Today on the statistics graphs (stats.js todayDot): a tiny blue dot
+   with a ring that swells and fades on a loop. */
+.stats-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stats-ping 1.8s ease-out infinite;
+}
+@keyframes stats-ping {
+  0%       { transform: scale(1);   opacity: 0.7; }
+  80%,100% { transform: scale(3.4); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stats-ping { animation: none; opacity: 0; }
+}
+@keyframes stats-flash {
+  0%   { background-color: #ffe27a; box-shadow: 0 0 0 3px #ffe27a; }
+  100% { background-color: rgba(255, 226, 122, 0); box-shadow: 0 0 0 3px rgba(255, 226, 122, 0); }
+}
+.stats-row-unit { color: #999; font-size: 11px; }
+
+.stats-graph { margin-top: 10px; }
+.stats-graph svg { display: block; width: 100%; height: auto; }
+.stats-empty {
+  font-size: 11px;
+  font-style: italic;
+  color: #999;
+  padding: 4px 0;
+}
+/* NOTE: the narrow-layout (≤1100px) block lives at the very END of this file,
+   after all the base #controls / #manuscript-chrome / #outline-margin /
+   .pagedjs_*
+   rules it overrides — CSS resolves equal-specificity conflicts by source
+   order, so the mobile block MUST come last to win. */
+
+/* Sentence preview (first 3 words) */
+.sentence-preview {
+  display: none;
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 16px;
+  line-height: 1.2;
+  color: #999;
+  padding: 0 4px;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: all 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
+  font-style: italic;
+}
+
+.sentence-preview.visible {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Manuscript-link chip — the last chip on every note (all views). Marked with
+   the link glyph so it reads as a link, not a tag. Linked: named + ×. Unlinked:
+   just the glyph, click to pick a manuscript. */
+/* Manuscript chip: skin lives in the shared component (js/manuscript-chip.js
+   → .ms-chip). Only the class hooks remain for tests/card-compact rules. */
+
+/* "From clipboard" enable-check spinner (clipboard read + API confirm). */
+.sn-clip-spin {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 7px;
+  vertical-align: -1px;
+  border: 2px solid rgba(0, 0, 0, 0.15);
+  border-top-color: #2a6fb0;
+  border-radius: 50%;
+  animation: sn-clip-spin 0.7s linear infinite;
+}
+@keyframes sn-clip-spin { to { transform: rotate(360deg); } }
+
+/* Sketch-from-selection gutter button (rides above the range trash) and
+   the placed-region margin glyph (sketch icon; clickable → its widget). */
+.range-trash.range-sketch { color: #8a8378; border-color: #ccc; background: #fff; }
+.range-trash.range-sketch:hover { color: #a87e00; border-color: #c9a227; background: #fff8e1; }
+.range-trash.range-sketch svg { display: block; margin: 0 auto; }
+/* Copy-from-selection, on top of the stack (copy-selection.js); a check
+   flashes in after a copy. */
+.range-trash.range-copy { color: #8a8378; border-color: #ccc; background: #fff; }
+.range-trash.range-copy:hover { color: #2a6fb0; border-color: #2a6fb0; background: #eef5fb; }
+.range-trash.range-copy.copied { color: #2e7d32; border-color: #2e7d32; background: #eef7ee; }
+.range-trash.range-copy svg { display: block; margin: 0 auto; }
+.cmd-sketch-glyph { cursor: pointer; }
+.cmd-sketch-glyph svg { display: inline-block; vertical-align: -1px; }
+.cmd-sketch-glyph:hover { color: #66492b; }
+/* Sketch-from-selection dialog — the import-modal look. */
+#sketch-sel-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 25, 15, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10002;
+}
+#sketch-sel-modal .ssm-box {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px -20px rgba(20, 16, 8, 0.5);
+  padding: 18px 22px;
+  width: 420px;
+  font: 13px "Helvetica", sans-serif;
+  color: #222;
+}
+#sketch-sel-modal h3 { margin: 0 0 6px; font: 15px Georgia, serif; }
+#sketch-sel-modal .ssm-hint { margin: 0 0 12px; font-size: 12px; color: #8a8378; }
+#sketch-sel-modal label { display: block; margin: 8px 0; }
+#sketch-sel-modal input[type="text"] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; margin-top: 4px; }
+#sketch-sel-modal .ssm-radio { font-size: 13px; }
+#sketch-sel-modal select { margin-left: 6px; max-width: 240px; }
+#sketch-sel-modal .ssm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+#sketch-sel-modal .ssm-actions button { padding: 6px 14px; border-radius: 6px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+#sketch-sel-modal #ssm-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
+#sketch-sel-modal #ssm-go:disabled { opacity: 0.6; }
+

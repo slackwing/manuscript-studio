@@ -1,0 +1,95 @@
+/* Controls at top - completely outside Paged.js */
+#controls {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: white;
+  border-bottom: 1px solid #ddd;
+  /* ONE fixed height at every width (owner call: mobile keeps the same
+     header + wordmark as desktop) — content centers within it. */
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  z-index: 10000;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.control-group {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* Brand: present-but-quiet. Watermark grey so it sits behind the
+   actionable controls visually without disappearing. Tight tracking gives
+   the wordmark a sturdier, more "logo-like" silhouette at this size. */
+#brand {
+  font-family: Georgia, "Iowan Old Style", "Apple Garamond", serif;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  color: #c8ccd0;
+  line-height: 1;
+}
+
+/* Stale-migration banner: shown when the poll detects a newer migration
+   than the one this tab loaded. We don't auto-reload because an open
+   suggestion modal would lose unsaved text. */
+.stale-migration-banner {
+  position: fixed;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #fff8e1;
+  border: 1px solid #f0c36d;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  font-family: "Helvetica", sans-serif;
+  font-size: 13px;
+  color: #66512c;
+}
+
+.stale-migration-reload {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: #d97706;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.stale-migration-reload:hover { background: #b45309; }
+
+#controls input {
+  font-family: "Monaco", monospace;
+  font-size: 11px;
+  padding: 4px 8px;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+}
+
+#controls button {
+  font-family: "Helvetica", sans-serif;
+  font-size: 11px;
+  padding: 6px 12px;
+  background: #007bff;
+  color: white;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+#controls button:hover {
+  background: #0056b3;
+}
+

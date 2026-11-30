@@ -1,0 +1,178 @@
+/* &-command headings reuse the h1/h2/h3 styles above (cmd-title / cmd-part /
+   cmd-chapter render as those tags). A block anchor has no heading weight —
+   it's a quiet, centered marker line showing its description (if any). */
+
+/* Title page and Part-divider page, book style: the heading is the ONLY
+   thing on its page (break before AND after so following content is pushed
+   to the next page), and it sits centered on an otherwise-blank page. The
+   element is made to fill the page body height and flex-center its contents
+   — paged.js gives each page body a fixed height, so 100% works here. */
+.cmd-title,
+.cmd-part {
+  /* fill the page and center */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  text-align: center;
+  margin: 0;
+}
+
+/* Title: large, upper-centered like a title page. A full blank page carries
+   large type well — small type looks lost. */
+.cmd-title {
+  font-size: 40pt;
+  line-height: 1.15;
+  font-style: italic;
+  /* classic upper third rather than dead center */
+  justify-content: flex-start;
+  padding-top: 28%;
+}
+
+/* Part divider: the label (e.g. "Part One" / "I.") large and centered, with
+   the description below as a subtitle. */
+.cmd-part {
+  font-size: 34pt;
+  line-height: 1.15;
+}
+/* A structural element (command / header) changed by a suggestion is not
+   word-diffed — it renders in blue so the author knows to click it to see the
+   change (opens the suggestion modal). */
+.cmd-suggested,
+.cmd-suggested .sentence {
+  color: #2a6fb0;
+  cursor: pointer;
+}
+.cmd-meta.cmd-suggested {
+  display: block;
+  text-align: center;
+  font-size: 12pt;
+  margin: 0.5em 0;
+}
+
+/* Inline &reference: a link to another sentence. Broken (unresolved) refs
+   are flagged so the author sees a dangling link. Inline &anchor is an
+   invisible target marker. */
+.inline-ref {
+  color: #2a6fb0;
+  text-decoration: none;
+  border-bottom: 1px dotted #2a6fb0;
+  cursor: pointer;
+}
+.inline-ref:hover {
+  text-decoration: none;
+  border-bottom-style: solid;
+}
+.inline-ref.broken {
+  color: #c0392b;
+  border-bottom: 1px dashed #c0392b;
+  cursor: help;
+}
+.inline-anchor {
+  display: inline;
+  width: 0;
+  height: 0;
+}
+
+/* A block anchor is a quiet ⚓ marker line (no label text — the label lives in
+   the outline and shows on hover). Sits at the start of the paragraph it
+   marks; tight vertical margins keep it hugging the following prose. */
+.cmd-anchor {
+  margin: 0.4em 0 0;
+  line-height: 1;
+}
+.cmd-anchor:empty {
+  display: none;
+}
+.cmd-anchor-glyph {
+  color: #b3b8bd;
+  font-size: 0.8em;
+  cursor: help;
+}
+.cmd-anchor-glyph:hover {
+  color: #8c959f;
+}
+
+/* Leading block anchor: its ⚓ is pulled into the LEFT MARGIN, aligned with the
+   top of the paragraph it marks, so the prose keeps its normal indent (flush
+   for a first/section paragraph, 2em for a \n\t paragraph) — the glyph never
+   shifts the text. It sits over the left-margin history/diff-hint bars; a hair
+   of white halo keeps it legible against them. */
+p.has-anchor-margin {
+  position: relative;
+}
+/* Compound selector: the glyph also carries .sentence (position: relative,
+   later in this file) — two classes outrank it so absolute actually wins. */
+.cmd-anchor-glyph.cmd-anchor-margin {
+  position: absolute;
+  padding: 0;
+  /* Pre-layout initial only: layoutMarginGlyphs() MEASURES the sheet edge
+     after pagination and pins the glyph into the gutter — never trust this
+     guess for final position. */
+  left: calc(-0.5in - 22px);
+  width: max-content; /* the box hugs the ⚓ so pinning its edge is exact */
+  top: 0;
+  font-size: 0.9em;
+  line-height: inherit;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff;
+  z-index: 11;
+}
+/* INLINE anchors (an &anchor between sentences, 2026-11-28): the ⚓ rides the
+   left margin at ITS LINE's height (no top → static y position); the prose
+   closes up over the command. Paragraphs are positioning contexts so the
+   absolute glyph resolves against its own paragraph. */
+.pagedjs_page_content p { position: relative; }
+.cmd-anchor-glyph.cmd-anchor-margin-inline { top: auto; }
+/* MID-PARAGRAPH anchors (2026-08-22): the icon rides IN the prose, between
+   the two spaces the command leaves behind — no margin pull, no absolute. */
+.cmd-anchor-glyph.cmd-anchor-inline {
+  position: static;
+  padding: 0;
+  font-size: 0.85em;
+  color: #a49b8a;
+}
+.cmd-anchor-glyph.cmd-anchor-inline:hover { color: #66492b; }
+/* No sentence-highlight box floating in the gutter — the glyph alone. Three
+   classes to out-specify .sentence.selected / hover (both !important). */
+.sentence.cmd-anchor-glyph.cmd-anchor-margin,
+.sentence.cmd-anchor-glyph.cmd-anchor-margin:hover {
+  background: none !important;
+}
+/* paged.js crops each sheet (overflow: hidden) — Firefox clips the gutter
+   glyphs to a sliver at the page edge. Content never reaches the sheet edge
+   (0.5in page margins), so releasing the crop only frees the gutter. */
+.pagedjs_sheet { overflow: visible !important; }
+
+/* &meta settings (TEX_COMMANDS_PLAN.md §5.5). Book-wide toggles applied as
+   body[data-*] attributes by the renderer. */
+body[data-chapter-align="center"] .cmd-chapter {
+  text-align: center;
+}
+body[data-chapter-align="left"] .cmd-chapter {
+  text-align: left;
+}
+body[data-part-align="left"] .cmd-part {
+  align-items: flex-start;
+  text-align: left;
+}
+body[data-title-align="left"] .cmd-title {
+  align-items: flex-start;
+  text-align: left;
+}
+/* divider-folios: off -> suppress the page number on title/part pages is
+   handled at the paged.js level; the attribute is a hook for that. */
+
+p {
+  text-align: justify;
+  text-indent: 0;
+  margin: 0;
+  /* 1, not 2: Paged.js (0.4.3) chooses each page break itself and does not
+     implement widows/orphans; the browser then enforces them inside Paged's
+     column box and pushes a line into the hidden second column — the line
+     vanishes from the page. Widow control needs a Paged.js handler. */
+  orphans: 1;
+  widows: 1;
+  hanging-punctuation: first last;
+}
+

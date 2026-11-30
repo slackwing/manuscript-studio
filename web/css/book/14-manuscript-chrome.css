@@ -1,0 +1,95 @@
+/* ============================================================
+   Manuscript chrome strip (HOME_PLAN.md): manuscript-specific info +
+   actions, moved out of the global top bar into the left margin above
+   the outline. The global bar itself is styled by chrome.css.
+   ============================================================ */
+#manuscript-chrome {
+  position: fixed;
+  top: calc(52px + var(--tabs-h, 0px));
+  /* left: set by JS (positionGutters) so this info header sits directly above
+     the outline in the same left band. */
+  width: var(--gutter-band-width);
+  z-index: 100;
+  /* Bottom rule lives on .pane-tabs (content width — flush with the text,
+     not the box padding), so the box needs almost no bottom padding. */
+  padding: 16px 12px 2px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  /* The strip itself must never eat clicks aimed at the page under it —
+     only its interactive children are pointer-targets (same rule as the
+     import zones). */
+  pointer-events: none;
+}
+/* The old chrome row (name + info left, push right) lives in .mc-top now
+   that the pane tabs sit under it. */
+#manuscript-chrome .mc-top {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+/* Under-title controls: THREE rows, each centered in the chrome, the same
+   at every width (the mobile block below only re-spaces). The button
+   containers inside a row are display:contents so every button and split
+   joins the row's own gap; menus anchor to .mc-split, not the container. */
+#manuscript-chrome .mc-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  margin-top: 2px;
+}
+#manuscript-chrome .mc-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-height: 24px;
+}
+#manuscript-chrome .mc-row:empty,
+#manuscript-chrome .mc-row:not(:has(.mc-btn)) { display: none; }
+#manuscript-chrome .mc-row .mc-btn,
+#manuscript-chrome .mc-row .mc-caret,
+#manuscript-chrome .mc-row .mc-menu,
+#manuscript-chrome .mc-row .mc-menu * {
+  pointer-events: auto;
+}
+/* Pane tabs (STATS_PLAN): flat letterspaced text links just above the
+   bottom rule. The rule is THIS row's border so it spans exactly the
+   content width — flush with the text, not the chrome box's padding.
+   The active tab is dark; the other is a link. */
+.pane-tabs {
+  display: flex;
+  gap: 16px;
+  margin-top: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e3e0d8;
+}
+.pane-tab {
+  pointer-events: auto;
+  cursor: pointer;
+  font: 10px "Helvetica", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #a39d90;
+  text-decoration: none;
+}
+.pane-tab:hover { color: #57503f; text-decoration: underline; }
+.pane-tab.active { color: #57503f; cursor: default; }
+.pane-tab.active:hover { text-decoration: none; }
+
+#mc-name {
+  font: 16px Georgia, serif;
+  color: #222;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#mc-info {
+  font: 10px "Helvetica", sans-serif;
+  letter-spacing: 0.02em;
+  color: #a39d90;
+}
+

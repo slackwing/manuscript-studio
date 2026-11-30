@@ -1,0 +1,383 @@
+/* ===== MULTI-NOTE UI STYLES ===== */
+
+/* Container for all sticky notes (vertical stack) */
+#sticky-notes-container {
+  display: none; /* Hidden by default */
+  flex-direction: column;
+  gap: 16px;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: all 0.1s cubic-bezier(0.4, 0.0, 0.2, 1);
+
+  /* Make scrollable when content overflows */
+  max-height: calc(100vh - var(--note-top) - 32px); /* Leave 32px bottom padding */
+  overflow-y: auto;
+
+  /* Add left padding to prevent animation from being cut off */
+  padding-left: 8px;
+  overflow-x: hidden;
+  padding-right: var(--page-gap); /* Space for scrollbar (2em = 32px) */
+  padding-top: var(--circle-radius); /* Space for color circle (13px) so it doesn't get cut off */
+}
+
+#sticky-notes-container.visible {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+/* The standard note size (note-widget.css) — explicit, not inherited from
+   the container's padding math. */
+#sticky-notes-container > .sticky-note { width: var(--sticky-note-width); }
+
+/* Individual Sticky Note */
+/* .sticky-note base moved to the component's notes/note-widget.css. */
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+/* First uncreated note - full grey UI, always visible */
+.first-uncreated {
+  background: var(--sticky-default);
+}
+
+/* Subsequent uncreated notes - gradient transparency (fades entire note) */
+.subsequent-uncreated {
+  background: var(--sticky-default);
+  position: relative;
+  /* Use mask to fade entire note including borders/shadows */
+  -webkit-mask-image: linear-gradient(to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.8) 30%,
+    rgba(0, 0, 0, 0.4) 50%,
+    rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.8) 30%,
+    rgba(0, 0, 0, 0.4) 50%,
+    rgba(0, 0, 0, 0) 100%);
+}
+
+/* On hover or when focused, remove mask and show full UI */
+.subsequent-uncreated.hovered {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Flash animation for rainbow bar clicks */
+@keyframes flashHighlight {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+#first-split .mc-menu-item { font-size: 10px; font-weight: 600; }
+.mc-first-sub { font-size: 9px; margin-left: 2px; }
+/* A numeral as an icon (the footnotes toggle's "1"). */
+.mc-num { font: 600 11px/1 "Helvetica", sans-serif; }
+.mc-count { font: 600 9px "Helvetica", sans-serif; color: #57503f; margin-left: 4px; }
+
+/* History bars on the LEFT margin: 3 lanes encoding "what changed across
+   each commit boundary". Mirror of right-side rainbow bars in geometry. */
+.history-bar-container {
+  position: absolute;
+  /* The container is a wide invisible box over the left gutter — it was
+     eating hover/clicks meant for the canonize + button. Only the visible
+     bar lanes are interactive, and the whole thing stacks BELOW the + so
+     the button is never visually buried either. */
+  pointer-events: none;
+  z-index: 2;
+}
+.history-bar { pointer-events: auto; }
+
+.history-bar {
+  border-radius: 1px;
+  transition: opacity 0.15s ease;
+}
+
+.history-bar-container:hover .history-bar {
+  opacity: 1;
+}
+
+.history-popup {
+  position: absolute;
+  z-index: 100;
+  background: #fafafa;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 8px 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  max-width: 480px;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.history-popup-row {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.history-popup-row:last-child {
+  border-bottom: none;
+}
+
+.history-popup-label {
+  flex: 0 0 56px;
+  color: #888;
+  font-family: "Helvetica", sans-serif;
+  font-size: 10px;
+  text-transform: uppercase;
+  padding-top: 2px;
+}
+
+.history-popup-text {
+  flex: 1 1 auto;
+  color: #333;
+}
+
+.history-popup-current .history-popup-label {
+  color: #2a7bb0;
+}
+
+.history-popup-current .history-popup-text {
+  color: #333;
+}
+
+.history-popup-empty {
+  color: #aaa;
+  font-style: italic;
+}
+
+/* A pending suggested edit is signaled by its coloring — red/green word diff
+   for prose, blue for a changed command/header — so no separate underline is
+   needed. (Removed: the old .has-suggestion dashed underline was redundant.) */
+
+/* Inline diff inside a suggested-edit span (rendered by suggestion-diff.js). */
+.sentence del {
+  color: #b33b3a;
+  text-decoration: line-through;
+}
+
+.sentence strong {
+  color: #1f6f1f;
+  font-weight: 600;
+}
+
+/* An added/removed INVISIBLE command in a diff shows as a small diamond —
+   the diamond IS the command; the diff color says which way it went. Color
+   inherits from the wrapping del (red) / strong (green); inline-block keeps
+   the del strikethrough off the glyph. Committed commands render nothing —
+   EXCEPT display types: &fix shows its prose, &marker keeps a black
+   diamond after commit. Hover reveals the raw command. */
+.cmd-diamond-marker { color: #1a1a1a; }
+/* &fix{…}: the author's visible fix-me — the wrapped prose, bold purple. */
+.cmd-fix { font-weight: 700; color: #7d35a5; }
+/* The fix wrapper's own diff diamonds sit in EQUAL (bare) text, so they
+   carry their colors explicitly: purple = fix added, red = fix removed. */
+.cmd-diamond-fixadd { color: #7d35a5; }
+.cmd-diamond-fixrem { color: #b33b3a; }
+/* Fix diamonds are FLUSH by construction (the stripped wrapper leaves no
+   space token) — breathe on the right. Ordinary diamonds keep the text's
+   own spacing, so no blanket margin. */
+.cmd-diamond-fixadd, .cmd-diamond-fixrem { margin-right: 0.3em; }
+.cmd-fix em { color: inherit; }
+
+.cmd-diamond {
+  display: inline-block;
+  /* text-indent INHERITS, and an inline-block applies it to its own first
+     line — inside p.indented that grew the span by a phantom 2em (the
+     "double indent" / mystery gap). */
+  text-indent: 0;
+  /* UNSCOPED + fixed px: the suggest-edit modal's diff pane isn't inside
+     .sentence, so an em-scoped rule would size the two differently. The
+     glyph is an SVG lozenge (renderCmdTokensInHtml) — no font metrics, so
+     the alignment below lands identically in Firefox and Chromium. */
+  line-height: 0;
+  cursor: default;
+}
+.cmd-diamond svg {
+  display: inline-block;
+  /* Box middle → baseline + x-height/2 — the canonical optical middle,
+     computed from the PARENT font so Firefox and Chromium agree. */
+  vertical-align: middle;
+}
+
+/* A del/ins whose content is ONLY emphasis markers (a moved `*` or `_`) —
+   real change, but noise at full weight. Keep the red/green so it's still
+   reviewable, drop it to whisper volume so the prose reads through. */
+.sentence del.md-marker,
+.sentence strong.md-marker {
+  opacity: 0.45;
+  font-size: 0.85em;
+  font-weight: normal;
+}
+
+/* Pending structural markers in a suggested edit. The visible glyph is
+   muted; the visual line break + indent mimic what a real paragraph
+   break would look like after commit + resegmentation. Inside <del>
+   the glyph picks up the strikethrough — no <br> is emitted there.
+
+   These rules cover the PAGE. The suggest-edit modal's formatted panes
+   mount the same markers inside scratch-render's shadow tree, which has no
+   .sentence ancestor — that copy is restated in scratch-render.js's own
+   shadow <style> (the linked stylesheet did not carry these rules into the
+   shadow tree reliably; owner's report, 2026-09-27). Change one, check the
+   other. */
+.sentence .suggested-marker {
+  color: #888;
+  opacity: 0.7;
+  font-weight: normal;
+}
+
+/* Indent for a paragraph-break preview. Uses nbsps as content (not
+   width:) so text-align: justify on the parent <p> can't collapse it. */
+.sentence .suggested-pindent {
+  /* The book's own paragraph indent (p.indented text-indent: 2em) as an
+     atomic inline box: text-align: justify on the parent <p> can neither
+     stretch nor collapse it. Its inherited text-indent is zeroed — an
+     inline-block applies it to its first line (the .cmd-diamond trap). */
+  display: inline-block;
+  width: 2em;
+  text-indent: 0;
+  white-space: pre;
+}
+
+/* Suggested-edit modal. Monospace textarea since the user is editing source. */
+#suggestion-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 200;
+}
+
+/* Suggest-edit modal title-bar REJECT (red, spaced) and the left pane's
+   quieter revert link. The bar is CSS-uppercased, so "Reject" renders
+   REJECT. */
+
+#suggestion-modal {
+  /* The shared pane-widget shell (pane-widget.js), floated: its chrome is
+     scratchpad.css verbatim — this block only positions the floating shell
+     and bounds its height. */
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(980px, 94vw);
+  max-height: 86vh;
+  background: #fbfaf7;
+  border: 1px solid #c9c2b2;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  z-index: 201;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: "Helvetica", sans-serif;
+}
+/* The pane-widget shell (pane-widget.js) fills the modal; each pane's
+   content column scrolls on its own, so the two panes are ALWAYS the same
+   height and an overlong old version scrolls internally. */
+#suggestion-modal .pw { flex: 1; min-height: 0; }
+#suggestion-modal .pw-content { overflow-y: auto; }
+#suggestion-modal .sgm-left { flex: 1; display: flex; flex-direction: column; }
+#suggestion-modal .sgm-left .sn-text-wrap { flex: 1; }
+#suggestion-modal .pw-content-right .sn-text-wrap { flex: 1; }
+#suggestion-modal .sgm-version-text { border: none; resize: none; background: #e7e2d6; }
+#suggestion-modal .pw-content-right .sn-text-wrap { background: #e7e2d6; }
+/* The widget chrome gives its header no padding of its own here (no
+   .sn-head-left wrapper) — pad it so SUGGEST EDIT doesn't hug the corner.
+   No close button: clicking the dark backdrop (or Escape) closes. */
+#suggestion-modal .sn-header { padding: 8px 12px; align-items: center; }
+
+/* The edit pane itself wears the sketch widget's .sn-text styles
+   (scratchpad.css, shared) — .suggestion-modal-textarea stays as a hook only.
+   The read-only version pane copies .sn-text's EXACT metrics (12px/1.55
+   Monaco, tab-size 4, same padding) so the panes align char-for-char. */
+.sgm-version-text {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font: 12px/1.55 "Monaco", monospace;
+  tab-size: 4;
+  -moz-tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  border: none;
+  margin: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  outline: none;
+}
+/* Read-only reads greyer than the editable .sn-text it shares a class with
+   (scratchpad.css, later in the cascade): both classes, so specificity — not
+   sheet order — decides. (Paged's copy of book.css used to make this win on
+   the book page only; the settings history dialog showed #222.) */
+.sgm-version-text.sn-text { color: #444; }
+
+/* Structural-break glyph diff in a suggested prose fragment: green § / ¶ for
+   an added break, struck-through for a removed one. */
+.marker-added {
+  color: #2e7d32;
+  font-weight: bold;
+  margin-right: 0.15em;
+}
+.marker-removed {
+  color: #c0392b;
+  text-decoration: line-through;
+  margin-right: 0.15em;
+}
+
+/* Action-button row container (v3.3) — the row's look lives in .mc-btn. */
+.push-button-container {
+  position: relative;
+  vertical-align: middle;
+}
+
+.push-btn-spinner { animation: push-spin 0.8s linear infinite; }
+
+@keyframes push-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Dropdown panel — borrows GitHub's merge-button look: white surface,
+   subtle border + shadow, items separated by hairlines. */
+/* Items: two-row layout (label on top, smaller dim description below) with
+   a leading icon column. <button> and <a> share identical layout so they
+   look uniform. Anchor under #controls to beat `#controls button { ... }`. */
+#controls #logout-btn {
+  margin-left: 20px;
+  padding: 5px 12px;
+  font-family: "Helvetica", sans-serif;
+  font-size: 13px;
+  background: #b03a2e;
+  color: #fff;
+  border: 1px solid #b03a2e;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#controls #logout-btn:hover { background: #8b2e25; border-color: #8b2e25; }
+
+/* Print styles */
+@media print {
+  #controls,
+  #note-sidebar,
+  #note-margin {
+    display: none;
+  }
+
+  .sentence:hover {
+    background-color: transparent;
+  }
+}
+

@@ -164,8 +164,9 @@ N2 = H5, N4 = H2, N8 = H4, N14 = H3.
 - **N11** A test that creates suggestions deletes them before
   `cleanupTestNotes()`: `suggested_change` references `sentence`, and the
   cascading delete otherwise fails and leaves dirty data for the next test.
-- **N12** A responsive `@media` block in `book.css` goes after the base rules
-  it overrides (same specificity — source order decides). Verify layout
+- **N12** A responsive `@media` block goes after the base rules it overrides
+  (same specificity — source order decides; across `css/book/` partials the
+  `@import` order in `book.css` is the source order). Verify layout
   changes with screenshots at both widths.
 - **N13** The page is centred between two mirror gutters (outline left,
   notes right), each `--horizontal-gap` (32 px) from the page and

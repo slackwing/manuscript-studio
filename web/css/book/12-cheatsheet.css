@@ -1,0 +1,41 @@
+/* ---- Syntax cheatsheet (cheatsheet.html — a tab since 2026-11-25) ------ */
+body.home-page main.cheatsheet-main {
+  /* Centered, never wider than 560px, and never flush with the viewport:
+     16px of air each side however narrow the pane gets. */
+  width: min(560px, calc(100% - 32px));
+  max-width: none;
+  margin: 28px auto 60px;
+  padding: 18px 26px 26px;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px -18px rgba(20, 16, 8, 0.6);
+}
+.cheatsheet-main .cheatsheet-row { background: none; border: 0; padding: 3px 0; }
+.cheatsheet-main .cheatsheet-code { background: none; padding: 0; font-size: 13px; }
+.cheatsheet-section { margin: 14px 0 4px; }
+.cheatsheet-h {
+  font-family: "Helvetica", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #57606a;
+  margin: 0 0 4px;
+}
+
+.cheatsheet-row {
+  padding: 6px 0;
+  border-top: 1px solid #f0f2f4;
+}
+.cheatsheet-code {
+  display: block;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #2a6fb0;
+  background: #f6f8fa;
+  border-radius: 4px;
+  padding: 4px 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+

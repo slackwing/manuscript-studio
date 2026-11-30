@@ -1,0 +1,158 @@
+/* ============================================================
+   Canonize from scratchpad (SCRATCHPAD_PLAN.md §7)
+   ============================================================ */
+
+/* + rule between paragraphs (position-derived, rebuilt after pagination).
+   The zone NEVER intercepts pointer events — paragraphs often have no
+   vertical gap, so a clickable strip would steal clicks from the prose
+   (and from every click-driven test). Only the small left-margin + tab is
+   interactive; hovering it reveals the insertion rule. */
+/* The zone spans the paragraph width and sits in the gap ABOVE the paragraph.
+   It NEVER intercepts pointer events (it can overlay prose where paragraphs are
+   tight) — only the left-margin + tab is interactive. The + is HIDDEN by
+   default and revealed only when the mouse is near this gap; proximity is
+   detected by an invisible hit-area on the tab that reaches right into the gap,
+   so no persistent + shows at every paragraph. */
+.import-zone {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  z-index: 30; /* above the history/diff bars (z 2) — + always on top */
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+.import-rule {
+  flex: 1;
+  border-top: 1px dashed transparent;
+}
+.import-tab {
+  pointer-events: auto;
+  position: absolute;
+  left: -30px;
+  top: -3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #2a6fb0;
+  background: #fff;
+  color: #2a6fb0;
+  /* The + is an SVG (WriteSysIcons.plus), centered by flex — never a font
+     glyph, whose position depends on the fallback font. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.import-tab svg, .import-end-tab svg { display: block; flex: none; }
+.import-tab:hover {
+  opacity: 1;
+  background: #2a6fb0;   /* fill in on hover — clearly clickable */
+  color: #fff;
+}
+.import-tab:hover ~ .import-rule { border-top-color: #2a6fb0; }
+
+/* Reveal the gap's + when the mouse is near that gap: the renderer marks the
+   paragraph the gap sits above with .import-gap-below and points it at its zone
+   via a shared data attr, and hovering that paragraph (where the mouse is when
+   "near" the gap) fades the + in. This keeps .import-zone pointer-events:none
+   so prose is never blocked. */
+/* Proximity reveals ONLY the + — the dashed insertion rule shows on hovering
+   the button itself (it's a preview of where the region lands). */
+.import-hot .import-tab { opacity: 1; }
+
+/* "Fill from scratchpad" on a committed placeholder — left margin too. */
+.ph-fill-btn {
+  position: absolute;
+  left: -30px;
+  z-index: 9;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #2a6fb0;
+  background: #fff;
+  color: #2a6fb0;
+  font: 12px/17px "Helvetica", sans-serif;
+  text-align: center;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.18;
+}
+.ph-fill-btn:hover { opacity: 1; }
+
+/* Canonize modal. */
+#import-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(30, 26, 18, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#import-modal {
+  width: 440px;
+  max-width: 92vw;
+  max-height: 84vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #c9c2b2;
+  box-shadow: 0 12px 40px -12px rgba(20, 16, 8, 0.5);
+  padding: 16px 18px;
+  font-family: "Helvetica", sans-serif;
+  font-size: 13px;
+}
+#import-modal h3 { margin: 0 0 6px; font-size: 15px; }
+#import-modal .im-hint { color: #777; font-size: 11px; line-height: 1.5; margin: 0 0 12px; }
+#import-modal .im-hint code { font-size: 10px; }
+#import-modal label { display: block; margin: 8px 0 4px; font-size: 12px; color: #444; }
+#import-modal select, #import-modal input[type="text"] {
+  width: 100%;
+  padding: 6px;
+  font: 13px "Helvetica", sans-serif;
+  border: 1px solid #ccc;
+  margin-top: 3px;
+}
+#import-modal .im-row { display: flex; gap: 10px; }
+#import-modal .im-row label { flex: 1; }
+.im-blocks { margin: 10px 0; max-height: 180px; overflow-y: auto; }
+.im-block {
+  display: flex !important;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 8px;
+  border: 1px solid #e4ded1;
+  margin: 0 0 4px !important;
+  cursor: pointer;
+}
+.im-block:hover { background: #faf7f0; }
+.im-block-text { font: 11px/1.5 "Monaco", monospace; color: #333; white-space: pre-wrap; }
+.im-block-letter {
+  flex: none;
+  font: 700 10px "Helvetica", sans-serif;
+  color: #57503f;
+  background: #efe9dc;
+  border: 1px solid #d0c8b8;
+  border-radius: 3px;
+  padding: 2px 5px;
+  margin-right: 2px;
+  align-self: flex-start;
+}
+.im-muted { color: #999; font-size: 12px; }
+.im-error { color: #b33b3a; font-size: 12px; margin-top: 8px; }
+.im-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.im-actions button {
+  font: 600 12px "Helvetica", sans-serif;
+  padding: 7px 12px;
+  border: 1px solid #ccc;
+  background: #fff;
+  cursor: pointer;
+}
+.im-actions #im-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
+.im-actions #im-go:disabled { opacity: 0.5; cursor: default; }
+

@@ -1,0 +1,45 @@
+/* ============================================================
+   &placeholder (PLACEHOLDER_PLAN.md v2, 2026-11-25)
+
+   Grey lorem ipsum that paginates like prose — visibly filler, never
+   mistaken for the book. One sentence: the whole run carries the command's
+   sentence id. Unselectable so copies of the prose never pick it up.
+   ============================================================ */
+.ph {
+  color: #9a9a9a;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+/* A suggested placeholder reads blue like any other suggested text (the
+   grey above would otherwise out-specify .cmd-suggested .sentence). */
+.cmd-suggested .ph,
+.sentence.has-suggestion .ph {
+  color: #2a6fb0;
+}
+/* A placeholder a suggestion DELETES: struck like deleted prose, but it
+   stays blue — it is a suggested command, and blue is what every suggested
+   command reads as (owner, 2026-11-28). The rule below .sentence.suggested-
+   delete would otherwise paint it red. */
+.sentence.suggested-delete .ph,
+.sentence.suggested-delete.ph,
+.cmd-placeholder.suggested-delete .ph {
+  color: #2a6fb0;
+  text-decoration: line-through;
+  text-decoration-color: rgba(42, 111, 176, 0.65);
+}
+/* The same placeholder inside a word diff — a <del> (removed) or <strong>
+   (added) in the suggest-edit / history panes, which render in a shadow
+   tree that links this file but has no .sentence.has-suggestion ancestor:
+   the base grey above was winning over the del's red there, so a deleted
+   placeholder read grey-struck in the pane and blue-struck on the page
+   (owner, 2026-11-28). One look everywhere: a suggested placeholder is
+   blue; the del's strike is inherited. */
+del .ph,
+strong .ph {
+  color: #2a6fb0;
+}
+.cmd-placeholder {
+  position: relative;
+}
+

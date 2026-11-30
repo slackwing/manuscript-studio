@@ -1,0 +1,87 @@
+/* App container - wraps manuscript for Paged.js */
+#app-container {
+  position: relative;
+  z-index: 1;
+  /* NO padding-top here: .pagedjs_pages' margin-top collapses through this
+     container and carries the fixed-chrome clearance (incl. the tabs strip).
+     Non-zero padding would stop the collapse and pull the container's own
+     top edge under the fixed bars (breaks background-click deselect). */
+}
+
+/* Paged.js container styling */
+.pagedjs_pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--page-gap);
+  padding: 2em;
+  /* Plain grey around the pages — no photo here: reading the manuscript
+     should have zero distractions. */
+  background: #f5f5f5;
+  min-height: calc(100vh - 60px - var(--tabs-h, 0px));
+  margin-top: calc(60px + var(--tabs-h, 0px)) !important; /* Space for fixed controls + tabs strip */
+}
+
+/* Paged.js page styling - force exact dimensions to match reference */
+.pagedjs_page {
+  background: white !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid #ccc;
+  width: 576px !important;
+  height: 864px !important;
+}
+
+/* Force ALL internal Paged.js containers to correct size */
+.pagedjs_sheet,
+.pagedjs_pagebox {
+  width: 576px !important;
+  height: 864px !important;
+}
+
+/* Grid template is set by JavaScript in pagedjs-config.js after rendering */
+
+/* Force margin boxes to our desired dimensions */
+.pagedjs_margin-top,
+.pagedjs_margin-bottom {
+  height: 72px !important;  /* 0.75in top/bottom margins */
+}
+
+.pagedjs_margin-left,
+.pagedjs_margin-right {
+  width: 48px !important;   /* 0.5in left/right margins */
+}
+
+/* Content area should fill remaining space */
+.pagedjs_area {
+  width: 480px !important;   /* 576 - 2*48 */
+  height: 720px !important;  /* 864 - 2*72 */
+}
+
+/* Page content area fills the area exactly — minus whatever Paged.js
+   reserves for the page's footnotes (--pagedjs-footnotes-height, set on
+   .pagedjs_area while it lays notes out; 0 on a page without notes).
+   Pinning a flat 720px here pushed the footnote area into the bottom
+   margin (FOOTNOTES_PLAN.md §8a, 2026-09-11). */
+.pagedjs_page_content {
+  width: 480px !important;
+  height: calc(720px - var(--pagedjs-footnotes-height, 0px)) !important;
+  margin: 0 !important;  /* No margin - area handles spacing */
+  padding: 0 !important;
+}
+
+/* Page number styling - force visibility */
+.pagedjs_margin-bottom-right {
+  font-family: Georgia, serif !important;
+  font-size: 10pt !important;
+  color: #222 !important;
+  visibility: visible !important;
+}
+
+/* No folio on title/part divider pages. paged.js can't select @page by
+   content, so the config handler tags these pages .no-folio after render and
+   we hide the rendered page-number box here. */
+.pagedjs_page.no-folio .pagedjs_margin-bottom-right {
+  visibility: hidden !important;
+  content: none !important;
+}
+

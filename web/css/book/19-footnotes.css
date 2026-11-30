@@ -1,0 +1,65 @@
+/* ---- Footnotes (FOOTNOTES_PLAN.md) ------------------------------------
+   &footnote{…} renders as .fn-body INSIDE its host sentence's span; Paged.js
+   floats it into the page's footnote area (paged.css) and leaves a
+   [data-footnote-call] at the call site. footnotes.js numbers both ends
+   after pagination (data-fn-mark) by the &meta policy — the counters in
+   Paged's own stylesheet stand only until then (and for the first paint). */
+/* (The float itself and the @footnote area are css/paged.css.) */
+.pagedjs_footnote_area {
+  font-size: 9.5pt;
+  line-height: 1.35;
+}
+/* One note per line (Paged's footnote-display: block does not reach a
+   span body reliably); a little air between notes. Book typography: the
+   mark sits in its own column and every line of the note starts at the
+   same left edge (hanging indent — padding pulls the block in, the
+   negative text-indent hangs the first line back out and the mark's
+   inline-block fills exactly that gap), justified like the body text. */
+.pagedjs_footnote_area .fn-body {
+  display: block;
+  margin-bottom: 3pt;
+  padding-left: 1.6em;
+  text-indent: -1.6em;
+  text-align: justify;
+}
+/* Paged's rules are inserted at runtime AFTER book.css at equal specificity
+   — these win by specificity ([data-fn-mark] present = relabelled). The
+   call is a true superscript: Paged prefers font-variant-position: super,
+   which Chromium honours only for fonts with sups glyphs (ours have none)
+   and otherwise paints a full-size baseline digit. */
+.pagedjs_pages [data-footnote-call][data-fn-mark]::after {
+  content: attr(data-fn-mark);
+  font-variant-position: normal;
+  vertical-align: super;
+  font-size: 65%;
+  line-height: 0;
+}
+.pagedjs_pages [data-footnote-marker][data-fn-mark]::before {
+  content: attr(data-fn-mark) ". ";
+  /* The mark column: as wide as the hanging indent, so the note's first
+     line starts where its other lines do. A wider mark (‡‡‡, 12.) grows
+     the column and nudges only that first line. */
+  display: inline-block;
+  min-width: 1.6em;
+  text-indent: 0;
+}
+body[data-footnote-marks="symbols"] .pagedjs_pages [data-footnote-marker][data-fn-mark]::before { content: attr(data-fn-mark) " "; }
+/* A long note split across pages: its continuation carries no mark — and
+   with no mark to fill the hang, its first line aligns with the rest. */
+.pagedjs_pages [data-footnote-marker][data-split-from]::before { content: none; }
+.pagedjs_pages .fn-body[data-split-from] { text-indent: 0; }
+/* A footnote is its host sentence: the body highlights with it. */
+.pagedjs_footnote_area .fn-body.hover,
+.pagedjs_footnote_area .fn-body.selected { border-radius: 2px; }
+/* A note added/removed WHOLE by a suggestion (suggestion-diff.js emits both a
+   body and a diff-colored command icon): the page shows the body in the
+   footnote area — Paged's call marks the spot — and hides the icon; the
+   modal's diff pane, unpaginated, shows the icon and hides the body. */
+.pagedjs_pages .fn-diamond { display: none; }
+.fn-body.fn-added:not(.pagedjs_pages *),
+.fn-body.fn-removed:not(.pagedjs_pages *) { display: none; }
+/* Outside pagination (the edit modal's formatted panes, pre-render source)
+   float: footnote means nothing — show the note inline, bracketed. */
+.fn-body:not(.pagedjs_pages *) { font-size: 0.85em; color: #57503f; }
+.fn-body:not(.pagedjs_pages *)::before { content: " ⟦"; color: #a8a08c; }
+.fn-body:not(.pagedjs_pages *)::after { content: "⟧ "; color: #a8a08c; }

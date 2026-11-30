@@ -1,0 +1,290 @@
+/* ============================================================
+   Narrow layout — MUST be last in the file (equal-specificity rules win by
+   source order; these override the desktop #controls / #manuscript-chrome /
+   #outline-margin / .pagedjs_* rules defined earlier).
+
+   Breakpoint = 1240px = 2 × (--gutter-band-width + --horizontal-gap) +
+   PAGE_WIDTH = 2×(300+32) + 576. This is exactly the DESIGN RULE: desktop only
+   when the centered page plus BOTH page-anchored gutter bands (outline left,
+   sticky notes right) fit; the moment the outline band can't fit beside the
+   page, we're "mobile". Keep in sync with :root's gutter vars and
+   notes.js DESKTOP_MIN_WIDTH. (Breakpoint is 1239px — exclusive — so the
+   exact 1240px fit still counts as desktop.)
+
+   Below it, the left gutter can't hold the outline, so the manuscript chrome
+   (info) and the outline relocate into a SECOND horizontal bar under the top
+   bar: info in the left 1/3, outline in the right 2/3. NOTE: notes.js
+   sets an inline `left` on #manuscript-chrome / #outline-margin (the desktop
+   mirror positioning), so these must use `left: … !important` to win here.
+   (The page is scaled to fit at ≤768px — see renderer.applyResponsiveScaling.)
+   ============================================================ */
+@media (max-width: 1239px) {
+  /* --- top bar: fixed short height so the second bar butts flush against it
+         (no book showing through a gap). Smaller controls let it shrink. --- */
+  /* SAME height as desktop (52px) — the header and wordmark band no
+     longer shrink on mobile (owner call, 2026-09-07); only the search
+     and buttons compact. */
+  #controls {
+    box-sizing: border-box;
+    height: 52px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+  /* Wordmark on ONE line: shrink it and forbid the wrap that split it into
+     "manuscript / studio". */
+  #brand { font-size: 15px; white-space: nowrap; }
+  #controls #gs-input {
+    font-size: 12px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  #global-search { width: min(190px, 32vw); }
+  #controls #logout-btn { font-size: 11px; padding: 4px 8px; }
+
+  /* --- second bar, left third: the info panel (name + updated line + push),
+         centered both axes so it reads as a tidy little panel --- */
+  #manuscript-chrome {
+    top: calc(52px + var(--tabs-h, 0px));
+    left: 0 !important;          /* beat the inline left JS sets for desktop */
+    width: 33.333%;
+    height: 200px;               /* room for name + info + control rows */
+    box-sizing: border-box;
+    padding: 6px 8px;
+    flex-direction: column;
+    align-items: center;         /* horizontal center */
+    justify-content: center;     /* vertical center */
+    gap: 5px;
+    background: #fff;
+    border-right: 1px solid #e3e0d8;
+    border-bottom: 1px solid #e3e0d8;
+    overflow: hidden;
+  }
+  /* The chrome's row content lives in .mc-top now; stack and center it the
+     way the chrome itself used to be, with the pane tabs centered below. */
+  #manuscript-chrome .mc-top {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  #mc-name { font-size: 13px; white-space: normal; line-height: 1.15; text-align: center; }
+  #mc-info { font-size: 9px; text-align: center; }
+  /* The three control rows are the same markup as desktop, a little
+     tighter so name + info + three rows fit the 200px cell. */
+  #manuscript-chrome .mc-controls { gap: 4px; margin-top: 0; }
+  /* Updated-line: drop the dot, commit hash on its own line. */
+  #mc-info .mc-info-sep { display: none; }
+  #mc-info .mc-commit { display: block; }
+  /* Pane tabs leave the chrome cell and become REAL TABS capping the right
+     two-thirds: a fixed strip between the top bar and the outline/stats
+     content. (position:fixed escapes the chrome's overflow:hidden.) */
+  #manuscript-chrome .pane-tabs {
+    position: fixed;
+    top: calc(52px + var(--tabs-h, 0px));
+    left: 33.333%;
+    width: 66.667%;
+    height: 26px;
+    margin: 0;
+    padding: 0 10px;
+    box-sizing: border-box;
+    background: #fff;
+    border-bottom: 1px solid #e3e0d8;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    pointer-events: auto;
+    z-index: 101;
+  }
+  #manuscript-chrome .pane-tab {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;         /* the active rule sits ON the strip's rule */
+  }
+  #manuscript-chrome .pane-tab.active { border-bottom-color: #57503f; }
+  #manuscript-chrome .pane-tab:hover { text-decoration: none; }
+
+  /* --- second bar, right two-thirds: the outline (only when there's real
+         structure — an outline-less manuscript shows no empty bar) --- */
+  #outline-margin.has-outline {
+    display: block !important;
+    top: calc(78px + var(--tabs-h, 0px));  /* 52 top bar + 26 tab strip */
+    left: 33.333% !important;    /* beat the inline left JS sets for desktop */
+    width: 66.667%;
+    height: 174px;               /* 200 bar − 26 tabs */
+    max-height: 174px;
+    box-sizing: border-box;
+    padding: 6px 10px 6px 10px;
+    background: #fff;
+    border-bottom: 1px solid #e3e0d8;
+    overflow-y: auto;
+  }
+  /* Compact the outline to fit the short bar. The reading-position caret stays
+     (outline.js updateActive scrolls the active row into view on overflow). */
+  #outline-margin .outline-nav { font-size: 11px; line-height: 1.35; }
+
+  #outline-margin .outline-part { margin-top: 0.3em; }
+  /* The caret inherits the nav font-size (now 11px) — too small to spot on a
+     phone. Bump it so the reading-position marker is easy to see. */
+  #outline-margin .outline-caret { font-size: 16px; }
+
+  /* Stats pane takes the outline's second-bar slot when its tab is active
+     (visibility itself is decided by the .pane-on/.pane-off rules at the
+     very end of the file). */
+  #stats-margin.pane-on {
+    top: calc(78px + var(--tabs-h, 0px));  /* 52 top bar + 26 tab strip */
+    left: 33.333% !important;    /* beat the inline left JS sets for desktop */
+    width: 66.667%;
+    height: 174px;               /* 200 bar − 26 tabs */
+    max-height: 174px;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    background: #fff;
+    border-bottom: 1px solid #e3e0d8;
+    overflow-y: auto;
+  }
+  #stats-margin .stats-pane { font-size: 11px; }
+  #stats-margin .stats-row { padding: 1px 0; }
+
+  /* --- fit the reading page to the viewport width while KEEPING the book-page
+         look. The sheet is scaled by renderer.applyResponsiveScaling (transform
+         + transform-origin: top left). Here we:
+         (a) clear the top space for BOTH fixed bars via #app-container padding
+             — NOT .pagedjs_pages, which carries the scale transform;
+         (b) no flex-centering (it drifts under the transform): the renderer
+             sets the left margin itself — the gutter while the sheet fills the
+             width, a centering margin when it doesn't (2026-11-25);
+         (c) PRESERVE the grey backdrop, inter-page gap, page border and drop
+             shadow so each sheet still reads as a physical book page. (An early
+             version stripped all of these to "maximize" width — that made the
+             pages stop looking like pages. Don't do that again; a dedicated
+             mobile UI comes later.) --- */
+  #app-container { padding-top: calc(252px + var(--tabs-h, 0px)); }   /* 52 top bar + 200 second bar */
+  .pagedjs_pages {
+    /* margin-top: the base rule's (60px + tabs) stays on phones too. This
+       override once set it to 0, but Paged.js's copy of book.css (it dropped
+       every screen @media block and re-asserted the base rules after all
+       sheets) put the margin back on every paginated page — so that is what
+       phones have shown. Kept as seen when Paged stopped getting book.css
+       (2026-11-30); whether to drop the gap is the owner's call. */
+    /* small top/bottom breathing room; the horizontal fit is handled by the
+       scale + left-hug, so no big side padding. */
+    padding: 10px 0 !important;
+    /* Left-hug ONLY while the page is scaled to fill the width (≤768px, a
+       phone): with transform-origin:top-left, centering would push the scaled
+       sheet off-screen. See the ≥769px override below — there the page is NOT
+       scaled, so it must CENTER (otherwise it glues to the left in a wide window
+       with a big empty grey area on the right — the "in-between looks broken"
+       report). */
+    align-items: flex-start !important;
+    /* keep grey backdrop + inter-page gap (do NOT zero them) */
+  }
+  /* the page keeps its shadow + border (the book-page look) — inherited from
+     the base .pagedjs_page rule; nothing overridden here. */
+
+  /* --- kill horizontal document overflow. `transform: scale()` shrinks the
+         page VISUALLY but NOT its layout/scroll width, so the un-scaled 576px
+         sheet (plus the desktop-positioned #note-margin, which sits far
+         off to the right on mobile) made the document wider than the viewport.
+         On a real device the browser then zooms out to fit the whole width —
+         the "starts zoomed in, scrolls right, gap on the right edge" bug.
+         Clipping overflow-x at the root removes that phantom width so the page
+         loads at 1:1 with no side-scroll. (Pre-existing; exposed once the rest
+         of the mobile layout was correct.) --- */
+  html, body { overflow-x: hidden; max-width: 100%; }
+  /* The sticky-note margin isn't part of the mobile layout (notes float
+     under the suggest-edit modal instead — #sgm-notes-stack); it's positioned
+     for the desktop gutter, so on mobile it just juts off-screen right. Hide
+     it so it can't add width. */
+  #note-margin { display: none !important; }
+
+  /* Suggest-edit on mobile: the OVERLAY is a scrollable column and the modal
+     + note stack are normal flowing children inside it — no fixed-position
+     coordinate math (pinch zoom, keyboards and collapsing URL bars make
+     measured positions lie on real phones). Tapping the dark backdrop
+     itself closes (the JS checks the click target). */
+  #suggestion-modal-overlay {
+    /* ONE gutter for the whole column: the side margins (94vw centered)
+       are also the top margin, the gap under the modal and the gap
+       between notes. */
+    --sgm-gutter: 3vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+    padding: var(--sgm-gutter) 0 32px;
+    -webkit-overflow-scrolling: touch;
+    /* Above the fixed top bar (#controls, z 10000) — desktop centers the
+       modal clear of the bar, but here it sits at the top and was sliding
+       UNDER it, decapitating the title bar. */
+    z-index: 21000;
+    /* Track the DYNAMIC viewport: with inset:0 alone, Android's collapsing
+       URL bar left a gap of undarkened page below the backdrop mid-scroll.
+       An explicit dvh height animates with the bar (bottom is ignored when
+       top+height are set). */
+    height: 100vh;   /* fallback */
+    height: 100dvh;
+    /* A flick past the column's end must NOT chain to the book behind it
+       (the column rarely overflows at all, so every flick used to). */
+    overscroll-behavior: contain;
+  }
+  /* While the phone modal is up the BOOK is pinned (suggestion-modal.js
+     createPagePin: the iOS-proof lock — fixed at -scrollY, restored on close).
+     Without it a flick in the modal, or iOS revealing a focused textarea,
+     scrolled the page underneath, and the post-edit re-render then kept
+     that drifted position: "sent somewhere way above my sentence". */
+  body.sgm-page-locked {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100%;
+    overflow-y: hidden;
+  }
+  #suggestion-modal {
+    position: static;
+    transform: none;
+    flex: none;
+    width: calc(100% - 2 * var(--sgm-gutter));
+    max-height: 62vh;   /* fallback */
+    max-height: 62dvh;  /* keyboard/URL bar can't push it past the backdrop */
+    margin: 0 0 var(--sgm-gutter);
+  }
+  /* The sentence's notes below the modal — each card its own island, the
+     backdrop showing through the gaps. Never truly empty anymore: the
+     create affordance (grey first-note UI / gradient + card) always rides
+     at the bottom, same as the desktop margin. Laid out by the shared
+     .sticky-note-grid (note-widget.css): notes keep the standard size, as
+     many per row as fit, left-aligned — never full-width. */
+  #sgm-notes-stack {
+    flex: none;
+    width: calc(100% - 2 * var(--sgm-gutter));
+    gap: var(--sgm-gutter);
+  }
+  #sgm-notes-stack:empty { display: none; }
+  #sgm-notes-stack .sticky-note {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* In the wider part of the compact layout (769–1239px: too narrow for the
+   desktop side gutters, but wider than a phone) the page is NOT scaled — it's a
+   full-size 576px sheet. CENTER it, so it sits mid-viewport with even grey
+   margins instead of glued to the left with a big empty area on the right (the
+   "in-between looks broken" report). Below 769px the page IS scaled to fill the
+   width, so it stays left-hugged (see the rule above). */
+@media (min-width: 769px) and (max-width: 1239px) {
+  .pagedjs_pages { align-items: center !important; }
+}
+
+/* A pending DELETION proposal (empty suggestion): the committed text stays
+   visible, struck through in red, clickable like any suggestion to review or
+   revert. It only actually disappears when pushed. */
+.sentence.suggested-delete {
+  color: #a94442;
+  text-decoration: line-through;
+  text-decoration-color: rgba(169, 68, 66, 0.65);
+}
+

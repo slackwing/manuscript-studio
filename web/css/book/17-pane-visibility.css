@@ -1,0 +1,252 @@
+/* ============================================================
+   Pane visibility (STATS_PLAN) — MUST be the last rules in the file: they
+   arbitrate the OUTLINE/STATISTICS tabs and have to beat the mobile
+   block's `#outline-margin.has-outline { display: block !important }` and
+   `#stats-margin.pane-on { … }` by source order (equal specificity).
+   ============================================================ */
+#outline-margin.pane-off { display: none !important; }
+#stats-margin.pane-on { display: block !important; }
+
+/* Manuscript create/settings modal (MANUSCRIPT_LIFECYCLE_PLAN §2, §4) —
+   the sketch-sel-modal look, shared by home page and book page. New unique
+   selectors only; no interaction with the responsive blocks above. */
+#msm-overlay {
+  position: fixed; inset: 0; z-index: 4000;
+  background: rgba(30, 26, 18, 0.45);
+  display: flex; align-items: center; justify-content: center;
+}
+#msm-overlay .msm-box {
+  background: #fdfcf8; border-radius: 10px; padding: 20px 22px;
+  width: 420px; max-width: calc(100vw - 40px);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45);
+}
+#msm-overlay h3 { margin: 0 0 14px; font: 17px Georgia, serif; }
+#msm-overlay .msm-row { display: block; margin: 10px 0; }
+#msm-overlay .msm-label {
+  display: block; font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.06em; color: #8a8378; margin-bottom: 3px;
+}
+#msm-overlay input[type="text"], #msm-overlay input[type="date"], #msm-overlay input[type="number"] {
+  width: 100%; box-sizing: border-box; padding: 6px 8px;
+  border: 1px solid #ccc; border-radius: 6px; background: #fff;
+  font: 14px Georgia, serif;
+}
+#msm-overlay .msm-hint { display: block; font-size: 11px; color: #a29a8b; margin-top: 2px; }
+
+#msm-overlay .msm-radio-row { display: block; }
+#msm-overlay .msm-radio { display: block; font-size: 13px; margin: 4px 0; }
+#msm-overlay .msm-radio.msm-disabled { color: #b3ac9c; }
+#msm-overlay .msm-ro .msm-ro-value { font: 14px Georgia, serif; color: #57503f; }
+#msm-overlay .msm-error { color: #b03030; font-size: 12px; margin: 8px 0 0; white-space: pre-wrap; }
+#msm-overlay .msm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+#msm-overlay .msm-actions button {
+  padding: 6px 14px; border-radius: 6px; border: 1px solid #ccc;
+  background: #fff; cursor: pointer;
+}
+#msm-overlay #msm-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
+#msm-overlay #msm-go:disabled { opacity: 0.6; }
+
+/* Title-strip gear: "The Argument ⚙" — INLINE, right of the title (the
+   .mc-left column would otherwise stack it underneath).
+   pointer-events: the chrome strip is none (clicks pass through to the
+   page); interactive children opt back in, same as the push button. */
+.mc-settings {
+  color: #57503f; flex: none;
+  pointer-events: auto;
+}
+
+/* Uniform icon-button row (v3.3): ⚙ · accept pair · push pair · view. */
+.mc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 30px;
+  padding: 0 6px;
+  border: 1px solid #d5d1c4;
+  border-radius: 6px;
+  background: #fff;
+  color: #57503f;
+  cursor: pointer;
+  gap: 3px;
+  pointer-events: auto;
+  text-decoration: none;
+}
+.mc-btn:hover:not(:disabled) { border-color: #2a6fb0; color: #2a6fb0; }
+/* Daily tasks stands out — blue at rest, everywhere it appears. */
+.mc-btn.mc-daily { color: #2a6fb0; }
+.mc-btn:disabled { opacity: 0.4; cursor: default; }
+.push-button-container { display: contents; }
+/* View toggles (row 3): pressed = ink; pending = disabled + a spinner over
+   the (hidden, still laid-out) icon, so the width never changes. */
+.mc-btn.mc-toggle { position: relative; }
+.mc-btn.mc-toggle[aria-pressed="true"] {
+  background: #57503f;
+  border-color: #57503f;
+  color: #faf8f2;
+}
+.mc-btn.mc-toggle[aria-pressed="true"]:hover:not(:disabled) { background: #6a624f; border-color: #6a624f; color: #fff; }
+/* Attention: the area under the bell goes green (the envelope's colour)
+   on hover and while pinned. */
+#mc-attention:hover:not(:disabled) .ic-fill,
+#mc-attention[aria-pressed="true"] .ic-fill { fill: #3fae4a; fill-opacity: .55; }
+#mc-attention[aria-pressed="true"] .ic-fill { fill: #8fe09a; fill-opacity: .8; }
+.mc-btn.mc-toggle:disabled { opacity: 1; color: #a8a08c; cursor: default; }
+.mc-btn.mc-toggle[aria-pressed="true"]:disabled { color: #c9c1ad; }
+.mc-btn.mc-toggle:disabled > * { visibility: hidden; }
+.mc-btn.mc-toggle:disabled::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -6px 0 0 -6px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mc-toggle-spin 0.8s linear infinite;
+}
+@keyframes mc-toggle-spin { to { transform: rotate(360deg); } }
+.mc-split { position: relative; display: inline-flex; }
+.mc-split .mc-btn { border-radius: 6px 0 0 6px; }
+.mc-caret {
+  border: 1px solid #d5d1c4;
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+  background: #fff;
+  color: #a29a8b;
+  font-size: 8px;
+  padding: 0 4px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.mc-caret:hover { color: #2a6fb0; border-color: #2a6fb0; }
+.mc-menu {
+  position: absolute;
+  top: calc(100% + 3px);
+  right: 0;
+  z-index: 1300;
+  background: #fff;
+  border: 1px solid #c9c2b2;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px -10px rgba(20, 16, 8, 0.5);
+  padding: 3px;
+  white-space: nowrap;
+}
+.mc-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  padding: 5px 9px;
+  font: 11px "Helvetica", sans-serif;
+  color: #57503f;
+  cursor: pointer;
+  border-radius: 4px;
+  width: 100%;
+}
+.mc-menu-item:hover:not(:disabled) { background: #eef4fa; color: #2a6fb0; }
+.mc-menu-item:disabled { opacity: 0.4; cursor: default; }
+
+/* Insert menu on the + affordance (LIFECYCLE §6): tiny anchored dropdown
+   with the two insert actions. */
+#insert-menu {
+  position: absolute;
+  z-index: 1200;
+  background: #fff;
+  border: 1px solid #c9c2b2;
+  box-shadow: 0 8px 24px -10px rgba(20, 16, 8, 0.5);
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+}
+#insert-menu button {
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 7px 12px;
+  font: 12px "Helvetica", sans-serif;
+  cursor: pointer;
+  color: #333;
+}
+#insert-menu button:hover { background: #eef4fa; color: #2a6fb0; }
+
+/* End-of-manuscript zone: a centered + below the final text block —
+   absolutely anchored inside it (position:relative host) so it stays out
+   of paged.js layout flow entirely. The zone itself never eats clicks. */
+.import-endzone {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 22px;
+  pointer-events: none;
+}
+.import-endzone .import-end-tab { pointer-events: auto; }
+.import-end-tab {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px dashed #b3ac9c;
+  background: #fff;
+  color: #b3ac9c;
+  display: inline-flex;   /* SVG +, flex-centered (see .import-tab) */
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+.import-end-tab:hover { border: 1px solid #2a6fb0; color: #2a6fb0; }
+
+/* Docx import modal — the import-modal look. */
+#import-docx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(30, 26, 18, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#import-docx-modal {
+  /* Scratchpad-modal sizing; the sn-* chrome inside matches the sketch
+     widget (see scratchpad/scratchpad.css .sn-main family). */
+  width: min(980px, 94vw);
+  height: min(86vh, 900px);
+  background: #fff;
+  border: 1px solid #c9c2b2;
+  box-shadow: 0 12px 40px -12px rgba(20, 16, 8, 0.5);
+  display: flex;
+  font-family: "Helvetica", sans-serif;
+  font-size: 13px;
+}
+#import-docx-modal .sn-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+#import-docx-modal .sn-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e4ded1;
+}
+#import-docx-modal .sn-status { font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; color: #57503f; }
+#import-docx-modal .sn-body { flex: 1; overflow-y: auto; padding: 12px 14px; }
+#import-docx-modal .idx-messages { color: #8a6d1a; font-size: 11px; margin-top: 8px; }
+#import-docx-modal .idx-error { color: #b03030; font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
+#import-docx-modal .idx-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid #e4ded1;
+}
+#import-docx-modal .idx-actions button { padding: 6px 14px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 6px; }
+#import-docx-modal #idx-go { background: #2a6fb0; border-color: #2a6fb0; color: #fff; }
+#import-docx-modal #idx-go:disabled { opacity: 0.6; }
+

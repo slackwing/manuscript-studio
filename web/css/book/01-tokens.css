@@ -1,0 +1,77 @@
+/* Spacing constants - critical invariants tested in spacing-invariants-test.js */
+:root {
+  --page-gap: 2em;              /* Vertical gap between pages (32px) */
+  --note-top: 150px;       /* Top margin from viewport to notes */
+  --note-width: 272px;     /* Fixed width of note container (240 + 32px page gap) */
+
+  /* ── Gutter layout (the two page-anchored side bands) ───────────────────
+     The book page is centered; each side has a gutter the outline (left) and
+     the sticky notes (right) live in. They are MIRROR IMAGES: both sit
+     --horizontal-gap from the page edge and reserve a --gutter-band-width band.
+     The dynamic left/right offsets are computed in notes.js
+     (initNoteMargin → positionGutters) from the SAME numbers, so there is
+     one source of truth — do not hardcode a competing left/right here.
+
+     Desktop only when the page + both bands + both gaps fit:
+       2 × (band + gap) + page = 2×(300+32) + 576 = 1240px.
+     Below 1240px the layout switches to the mobile second-bar (see the @media
+     block at the end of this file). Keep these three numbers, notes.js
+     SPACING, and that breakpoint in sync. */
+  --horizontal-gap: 32px;        /* gap from page edge to gutter content, BOTH sides */
+  --gutter-band-width: 300px;    /* reserved band each side (outline / sticky mirror) */
+
+  /* Color system - Kindle-like highlights and sticky notes */
+  /* Highlight colors (sentence backgrounds) - used across highlight classes and rainbow bars */
+  --highlight-yellow: #FFF3A3;
+  --highlight-green: #C3FDB8;
+  --highlight-blue: #AEDFF7;
+  --highlight-purple: #E0BBE4;
+  --highlight-red: #FFCCCB;
+  --highlight-orange: #FFD8A8;
+  /* Selected-state: roughly halfway between the base highlight and a fully
+     dark variant. Used as the background when a highlighted sentence is
+     selected. */
+
+  /* Sticky note backgrounds (lighter versions) */
+  --sticky-yellow: #fef3c7;
+  --sticky-green: #d4f4cc;
+  --sticky-blue: #cce7f5;
+  --sticky-purple: #e8d4ec;
+  --sticky-red: #ffe0de;
+  --sticky-orange: #ffe7d1;
+
+  /* Tag/chip colors (darker shades for contrast) */
+  --chip-yellow: #f4d03f;
+  --chip-yellow-text: #5a4a0f;
+  --chip-green: #85e085;
+  --chip-green-text: #1e4d1e;
+  --chip-blue: #6fc3ed;
+  --chip-blue-text: #1a4d6b;
+  --chip-purple: #c299d4;
+  --chip-purple-text: #4a2d5a;
+  --chip-red: #ff9999;
+  --chip-red-text: #660000;
+  --chip-orange: #ffc170;
+  --chip-orange-text: #663800;
+
+  /* Palette outline colors (active state) */
+  --outline-yellow: #D4C300;
+  --outline-green: #7BC473;
+  --outline-blue: #6BB9DB;
+  --outline-purple: #B57BB8;
+  --outline-red: #E69999;
+  --outline-orange: #E6A85C;
+
+  /* Neutral colors */
+  --sticky-default: #e8e8e8;     /* Default grey (no note) */
+
+  /* Color circle dimensions and spacing */
+  --circle-size: 22px;           /* Inner circle size (excluding border) */
+  --circle-border: 2px;          /* Border width */
+  --circle-total: 26px;          /* Total outer diameter: 22 + 2*2 = 26px */
+  --circle-radius: 13px;         /* Half of total: 26 / 2 = 13px */
+  --circle-gap: 6px;             /* Gap between circle edges */
+  --circle-spacing: 32px;        /* Center-to-center distance: 26 + 6 = 32px */
+  --palette-hover-padding: 16px; /* Hover zone padding around palette circles */
+}
+

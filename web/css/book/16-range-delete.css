@@ -1,0 +1,52 @@
+/* ---- Range delete (shift-click) ---- */
+/* A range is a selection first (copy / sketch / delete): the usual
+   selection gray. Only an ARMED trash (first click) turns it red — the
+   disarm puts the gray back with the trash. */
+.sentence.range-selected {
+  background: #d0d0d0 !important; /* = .sentence.selected */
+}
+body.range-delete-armed .sentence.range-selected {
+  background: rgba(217, 83, 79, 0.16) !important;
+}
+/* While a range is live, the canonize + affordances get out of the way. */
+body.range-delete-mode .import-zone { display: none !important; }
+/* While a range is active, native text selection stays off in the book —
+   our range highlight is the only selection visual. */
+body.range-delete-mode .pagedjs_pages {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The persistent red trash circle in the left gutter (import-tab geometry,
+   red family; house two-click confirm). */
+/* The floating stack (range-delete.js showTrash/placeStack): a fixed
+   column centred in the page's left MARGIN (over the history bars, clear
+   of the gutter's ⚓ glyphs) that holds the screen's middle and pegs to
+   the selection's top/bottom edge once you scroll past it. */
+.range-stack {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 31;
+}
+.range-trash {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #d9534f;
+  background: #fff;
+  color: #d9534f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.range-trash:hover { background: #d9534f; color: #fff; }
+.range-trash.confirming {
+  background: #d9534f;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(217, 83, 79, 0.35);
+}
+

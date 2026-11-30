@@ -1,0 +1,160 @@
+/* ---- Permissions v3 / multi-user surfaces (PERMISSIONS_PLAN.md) ---- */
+
+/* People pane: the outline/stats sibling band. Same fixed-band geometry
+   (left/top set by notes.js positionGutters). */
+#people-margin {
+  position: fixed;
+  width: var(--gutter-band-width);
+  z-index: 100;
+  padding: 8px 12px 12px 16px;
+  display: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#people-margin::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#people-margin.pane-on { display: block; }
+/* Mobile: People joins the second-bar slot under the tabs, like stats —
+   without this it kept its desktop gutter-band geometry and floated as a
+   detached piece. (Lives here, after the base rules, to win source order.) */
+@media (max-width: 1239px) {
+  #people-margin.pane-on {
+    top: calc(78px + var(--tabs-h, 0px));  /* 52 top bar + 26 tab strip */
+    left: 33.333% !important;    /* beat the inline left JS sets for desktop */
+    width: 66.667%;
+    height: 174px;               /* 200 bar − 26 tabs */
+    max-height: 174px;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    background: #fff;
+    border-bottom: 1px solid #e3e0d8;
+    overflow-y: auto;
+  }
+}
+.people-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #e4e1d8;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  background: #fff;
+  cursor: grab;
+}
+.people-row.dragging { opacity: 0.5; }
+.people-grip { color: #c9c2b2; font-size: 11px; }
+.people-letter {
+  flex: none;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #57503f; color: #fff;
+  font: 700 11px/20px "Helvetica", sans-serif;
+  text-align: center;
+}
+.people-name { font: 12px "Helvetica", sans-serif; color: #333; }
+.people-roles { margin-left: auto; font: 9px "Helvetica", sans-serif; color: #a29a8b; text-align: right; }
+
+/* Stale-suggestion affordance: dotted underline on the sentence. */
+.sentence.has-stale-sugg { border-bottom: 1px dotted #b3ac9c; }
+
+.sgm-widget .sn-rail-btn.stale { opacity: 0.5; }
+.sgm-other-view {
+  font: 12px/1.6 "Monaco", monospace;
+  white-space: pre-wrap;
+  background: #e7e2d6;
+  border: 1px solid #d8d2c4;
+  padding: 10px;
+  min-height: 120px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.sgm-other-view.stale { background: #f5f2ea; color: #6b6558; }
+/* Pane NEW badge (pane-widget entries with ts): the right pane's content
+   postdates what the left pane shows. */
+.pw .pw-main { position: relative; }
+.pw-new {
+  position: absolute; top: 2px; right: 2px; z-index: 3;
+  background: #b03030; color: #fff;
+  font: 700 8px/1 "Helvetica", sans-serif; letter-spacing: 0.5px;
+  padding: 2px 3px; border-radius: 2px;
+}
+.pw-new[hidden] { display: none; }
+
+/* Accept/Reject are pw-actbtn STATE buttons (pane-widget.css) now. */
+
+/* Settings-modal access section (v3). */
+#msm-overlay .msm-access { margin-top: 14px; border-top: 1px solid #e4e1d8; padding-top: 10px; }
+#msm-overlay .msm-access-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 5px 0; }
+#msm-overlay .msm-access-user { font: 13px Georgia, serif; margin-right: 6px; }
+#msm-overlay .msm-role-chip {
+  font: 10px "Helvetica", sans-serif; color: #57503f;
+  background: #f0ede4; border: 1px solid #dcd7c9; border-radius: 9px;
+  padding: 1px 7px; display: inline-flex; align-items: center; gap: 3px;
+}
+#msm-overlay .msm-role-x { border: none; background: none; cursor: pointer; color: #a29a8b; font-size: 11px; padding: 0; }
+#msm-overlay .msm-role-x:hover { color: #b03030; }
+#msm-overlay .msm-access-add { display: flex; gap: 6px; margin-top: 8px; }
+#msm-overlay .msm-add-user-wrap { flex: 1; position: relative; }
+#msm-overlay .msm-access-add input { width: 100%; padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font: 12px "Helvetica", sans-serif; }
+#msm-overlay .msm-user-ac {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
+  background: #fff; border: 1px solid #ccc; border-radius: 6px;
+  margin-top: 2px; max-height: 160px; overflow-y: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+#msm-overlay .msm-user-ac-item { padding: 5px 8px; font: 12px "Helvetica", sans-serif; cursor: pointer; }
+#msm-overlay .msm-user-ac-item:hover { background: #eef4fa; }
+#msm-overlay .msm-access-add select {
+  border: 1px solid #ccc; border-radius: 6px;
+  font: 12px "Helvetica", sans-serif;
+  padding: 4px 8px; height: 30px; box-sizing: border-box;
+  background: #fff; color: #333;
+}
+#msm-overlay .msm-access-add input { height: 30px; box-sizing: border-box; }
+#msm-overlay .msm-access-add button { padding: 4px 12px; border: 1px solid #2a6fb0; color: #2a6fb0; background: #fff; border-radius: 6px; cursor: pointer; }
+
+/* Chapter… prompt (the + menu's third item). */
+#chapter-prompt {
+  position: absolute;
+  z-index: 1200;
+  display: flex;
+  gap: 6px;
+  background: #fff;
+  border: 1px solid #c9c2b2;
+  box-shadow: 0 8px 24px -10px rgba(20, 16, 8, 0.5);
+  padding: 6px;
+  border-radius: 6px;
+}
+#chapter-prompt input {
+  width: 220px;
+  padding: 4px 8px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font: 12px "Helvetica", sans-serif;
+}
+#chapter-prompt button {
+  padding: 4px 10px;
+  border: 1px solid #2a6fb0;
+  color: #fff;
+  background: #2a6fb0;
+  border-radius: 5px;
+  cursor: pointer;
+  font: 12px "Helvetica", sans-serif;
+}
+
+/* Formatted pane views (2026-08-23): serif book look at rest, click for
+   mono. The left view carries the red/green word diff against the right
+   pane's shown version. */
+.sgm-fmt { flex: 1; min-height: 60px; cursor: pointer; overflow-y: auto; background: #e7e2d6; }
+/* YOUR suggestion's formatted view is a click-to-edit surface — white,
+   like every editable face; tan stays for truly read-only views. */
+.sgm-fmt-left:not(.sgm-fmt-ro) { background: #fff; }
+.sgm-fmt[hidden] { display: none; }
+
+/* Attention envelope (ATTENTION_PLAN.md): per-page overlays hide until
+   Tab is HELD or the stats-pane toggle is on. Geometry/z-order styling is
+   inline (attention.js) — the negative-z-behind-text mechanism is
+   documented there. */
+.attention-overlay { display: none; }
+html.attention-held .attention-overlay { display: block; }
+

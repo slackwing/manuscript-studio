@@ -261,7 +261,12 @@ each 32 px from the page and 300 px wide, positioned in one place
 (`notes.js positionGutters`); the breakpoint (1240 px) is derived from them
 (N13). The sticky note is 232 px wide and grows downward (N15). No `scale()`
 for sizing (N7). Six note colours, each with highlight, note, border and
-accent shades (`:root` in `book.css`).
+accent shades (`:root` in `css/book/01-tokens.css`).
+
+Stylesheets: `css/book.css` is an ordered list of `@import`s of
+`css/book/NN-*.css` partials, one concern each — the order is the cascade.
+A component's rules live with it (`notes/note-widget.css`); Paged.js
+paginates by `css/paged.css` alone (the page box, breaks, footnote float).
 
 ## 8. Tests
 
@@ -280,5 +285,5 @@ accent shades (`:root` in `book.css`).
 prefix, middleware strips it from both `req.URL.Path` and chi's
 `RouteContext.RoutePath`, the server injects `<base href="/manuscripts/">`
 into every HTML response, and the client uses relative URLs throughout;
-libraries that fetch by script (Paged.js) get `new URL('css/book.css',
+libraries that fetch by script (Paged.js) get `new URL('css/paged.css',
 document.baseURI)`. With no prefix there is no `<base>` at all.

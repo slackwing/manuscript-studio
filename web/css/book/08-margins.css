@@ -1,0 +1,119 @@
+/* Note margin container - floats in right grey margin */
+#note-margin {
+  position: fixed;
+  top: var(--note-top);
+  right: 0;
+  z-index: 100;
+  pointer-events: none; /* Allow clicks through to page */
+  overflow: visible;
+}
+
+/* Left-margin document outline navigator. The MIRROR of the right note
+   margin: same band width, same gap from the page edge. `left` is set in JS
+   (notes.js positionGutters) so it tracks the centered page — don't pin
+   it here. Only shown when there's structure. */
+#outline-margin {
+  position: fixed;
+  top: calc(142px + var(--tabs-h, 0px)); /* below #manuscript-chrome (HOME_PLAN.md) */
+  /* left: set by JS (mirrors the sticky-note gutter). */
+  width: var(--gutter-band-width);
+  max-height: calc(100vh - 162px);
+  overflow-y: auto;
+  z-index: 100;
+  /* Top padding gives the nav air below the chrome's tab row + rule. */
+  padding: 8px 12px 12px 16px;
+  display: none;
+  /* Scrollable but with NO visible scrollbar, in every view (desktop gutter
+     and the mobile second bar). Firefox + WebKit/Blink. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#outline-margin::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#outline-margin.has-outline {
+  display: block;
+}
+.outline-nav {
+  font-family: Georgia, serif;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.outline-nav {
+  position: relative; /* caret positions against this */
+}
+.outline-item {
+  display: flex;
+  align-items: baseline;
+  color: #555;
+  cursor: pointer;
+  text-decoration: none;
+  padding: 1px 0;
+  /* Room on the right for the caret column so text never sits under it. */
+  padding-right: 14px;
+}
+.outline-item:hover .outline-text {
+  color: #000;
+  text-decoration: underline;
+}
+.outline-item.active .outline-text {
+  color: #000;
+}
+.outline-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Two right columns: page number (dark, like chapters) then count (light). */
+.outline-pageinfo {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  display: flex;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.outline-page {
+  color: #333;      /* dark grey — same weight as chapter text */
+  font-size: 10px;
+  min-width: 1.5em;
+  text-align: right;
+}
+.outline-count {
+  color: #bbb;      /* light grey */
+  font-size: 10px;
+  min-width: 2.4em;
+  text-align: right;
+}
+/* Single reading-position caret that GLIDES (translateY transition) to the
+   active row. Sits in the caret column at the far right of the nav, pointing
+   left (◂) at the row. Its vertical position is set in JS. */
+.outline-caret {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: #2a6fb0;
+  line-height: 1;
+  opacity: 0;
+  transform: translateY(0);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+  pointer-events: none;
+  /* nudge up so the glyph baseline centers on the row's center */
+  margin-top: -0.5em;
+}
+
+.outline-part {
+  font-weight: 600;
+  color: #333;
+  margin-top: 0.6em;
+}
+.outline-chapter .outline-text {
+  padding-left: 10px;
+}
+.outline-anchor .outline-text {
+  padding-left: 22px;
+  font-size: 11px;
+  color: #999;
+  font-style: italic;
+}
+
