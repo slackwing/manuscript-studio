@@ -102,6 +102,11 @@ function overlaps(a, b) {
     check('outline band is the shared 300px width',
       m.outline && Math.abs(m.outline.w - BAND) <= 1, `w=${m.outline && m.outline.w}`);
     check('no horizontal overflow', m.docWidth <= m.winWidth + 1, `doc=${m.docWidth} win=${m.winWidth}`);
+    // Paged.js lays each page out as a column box; anything the browser moves
+    // into a second column (widows/orphans did) is clipped off the page.
+    const spilled = await page.evaluate(() => [...document.querySelectorAll('.pagedjs_page_content > div')]
+      .map((d, i) => ({ i, n: d.getClientRects().length })).filter((x) => x.n > 1).map((x) => x.i + 1));
+    check('no page spills text into Paged.js\'s hidden second column', spilled.length === 0, `pages ${spilled.join(',')}`);
   }
 
   // ---- Just below the 1240px breakpoint: must already be the second bar

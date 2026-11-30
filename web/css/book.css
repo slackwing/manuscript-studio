@@ -693,8 +693,12 @@ p {
   text-align: justify;
   text-indent: 0;
   margin: 0;
-  orphans: 2;
-  widows: 2;
+  /* 1, not 2: Paged.js (0.4.3) chooses each page break itself and does not
+     implement widows/orphans; the browser then enforces them inside Paged's
+     column box and pushes a line into the hidden second column — the line
+     vanishes from the page. Widow control needs a Paged.js handler. */
+  orphans: 1;
+  widows: 1;
   hanging-punctuation: first last;
 }
 
