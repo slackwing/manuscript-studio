@@ -50,7 +50,7 @@ const LATENCY_MS = 300; // widgets must straggle in while the settle-scroll runs
   await focusEnd();
   for (let i = 0; i < 6; i++) { await page.keyboard.type(`Closing prose paragraph ${i} before the note. `); await page.keyboard.press('Enter'); }
   await page.keyboard.type('DEEPLINK TARGET note text lives here at the bottom. ');
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => /DEEPLINK TARGET note text lives here/.test(window.WriteSysScratchpad.view.state.doc.textContent), null, { timeout: 5000, polling: 100 });
 
   // Note on "TARGET" (bottom of the pad).
   const noteId = await page.evaluate(async () => {
@@ -65,21 +65,18 @@ const LATENCY_MS = 300; // widgets must straggle in while the settle-scroll runs
     return null;
   }).then(async () => {
     await waitForPadSelection(page);
+    const created = page.waitForResponse((r) => /\/api\/notes$/.test(r.url()) && r.request().method() === 'POST', { timeout: 8000 });
     await page.locator('.sn-note-colorbar .sn-note-colorbtn').first().click();
-    await page.waitForTimeout(900);
-    return page.evaluate(() => {
-      // The newest ref is the TARGET note's (the earlier ones are the sketches').
-      const ids = [...document.querySelectorAll('.spm-editor .ProseMirror .sn-note-ref')].map((r) => parseInt(r.dataset.noteId, 10)).filter(Boolean);
-      return ids.length ? Math.max(...ids) : null;
-    });
+    const made = await (await created).json();
+    await page.waitForSelector(`.spm-editor .ProseMirror .sn-note-ref[data-note-id="${made.note_id}"]`, { timeout: 5000 });
+    return made.note_id;
   });
   check('note created at the bottom of a long pad', !!noteId, `noteId=${noteId}`);
 
   // Close the float (click inside the editor) then the pad; wait for saves.
   const ebox = await page.locator('.spm-editor').boundingBox();
   await page.mouse.click(ebox.x + ebox.width / 2, ebox.y + 40);
-  await page.waitForTimeout(1600);
-  await page.click('#spm-close');
+  await page.click('#spm-close'); // the close flushes the pad's save before the overlay goes
   await page.waitForSelector('.spm-overlay', { state: 'detached', timeout: 10000 });
 
   // Landing again, WITH latency so widget loads straggle during the settle.
@@ -117,8 +114,13 @@ const LATENCY_MS = 300; // widgets must straggle in while the settle-scroll runs
   }, noteId, { timeout: 15000, polling: 100 }).then(() => true).catch(() => false); // rAF polling stalls in idle headless pages
   check('deep link scrolls TO the note (ref inside the viewport)', landed);
 
-  // And it STAYS there: no late widget build may yank the view away.
-  await page.waitForTimeout(2500);
+  // And it STAYS there: no late widget build may yank the view away — once
+  // every sketch widget has loaded (none still says "loading…").
+  await page.waitForFunction(() => {
+    const ws = [...document.querySelectorAll('.spm-editor .sn-widget')];
+    return ws.length >= 3 && ws.every((w) => !/loading…/.test((w.querySelector('.sn-status') || {}).textContent || ''));
+  }, null, { timeout: 15000, polling: 100 });
+  await page.evaluate(() => new Promise((res) => setTimeout(res, 0))); // let their load handlers run
   const stillThere = await page.evaluate((nid) => {
     const host = document.querySelector('.spm-editor');
     const ref = document.querySelector(`.sn-note-ref[data-note-id="${nid}"]`);
