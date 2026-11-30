@@ -27,7 +27,7 @@ const { TEST_URL, loginAsTestUser,
     const prevRender = window.WriteSysSuggestions.renderBySentenceId;
     window.WriteSysSuggestions.bySentenceId = sug;
     window.WriteSysSuggestions.renderBySentenceId = sug; // v3 render map
-    const html = R.renderSentencesToHTML(sentences);
+    const html = window.WriteSysRenderHTML.renderSentencesToHTML(sentences);
     window.WriteSysSuggestions.bySentenceId = prev;
     window.WriteSysSuggestions.renderBySentenceId = prevRender;
     return html;

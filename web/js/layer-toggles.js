@@ -35,7 +35,8 @@ const WriteSysLayerToggles = {
     const attnDenied = window.currentSession && !(Act && Act.has(Act.currentManuscriptId(), 'see-attention'));
     const attnReady = !!(A && A._pages && A._pages.length);
     const attnOn = !!(A && A.pinned);
-    const mkDenied = window.currentSession && !(R && (R.canSeeMarkers() || R.canSeeCommandGlyphs()));
+    const H = window.WriteSysRenderHTML;
+    const mkDenied = window.currentSession && !(H && (H.canSeeMarkers() || H.canSeeCommandGlyphs()));
     const hidden = (R && R.hiddenLayers) || {};
     const reflowing = (R && R.reflowingLayers) || {};
     const layer = (kind, body, title) =>

@@ -6,7 +6,7 @@
  * effective text, so sentence granularity isn't enough.
  *
  * Returns pseudo-sentences [{id, text}] (marker-prefixed fragment texts)
- * ready for WriteSysRenderer.renderSentencesToHTML. Regions may NEST (an
+ * ready for WriteSysRenderHTML.renderSentencesToHTML. Regions may NEST (an
  * inner region's anchor/end ride through as ordinary fragments); matching is
  * slug-specific so crossing is impossible to *resolve* — strict validation
  * happens at canonize time.

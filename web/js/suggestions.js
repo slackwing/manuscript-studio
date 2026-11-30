@@ -735,8 +735,7 @@ const WriteSysSuggestions = {
       const k = w.rightKey == null ? 0 : w.rightKey;
       return (versions[k] && versions[k].text) || '';
     };
-    const dmpInst = (window.WriteSysRenderer && window.WriteSysRenderer._dmp)
-      ? window.WriteSysRenderer._dmp() : null;
+    const dmpInst = window.WriteSysRenderHTML ? window.WriteSysRenderHTML._dmp() : null;
     // glyphizeWS paints the mono overlay's →/↵ markers over the raw
     // whitespace of an (already-escaped) HTML string — the formatted views
     // keep the suggested edit's structure visible, matching the mono form.
@@ -772,9 +771,9 @@ const WriteSysSuggestions = {
         // the way the raw view and the right pane do (↵ →), or the left
         // pane loses its paragraph indent the moment the text differs
         // (e.g. an anchor added).
-        const R = window.WriteSysRenderer;
-        const leadTxt = (R && R.leadingMarker) ? R.leadingMarker(txt) : '';
-        const leadSrc = (R && R.leadingMarker) ? R.leadingMarker(src) : '';
+        const H = window.WriteSysRenderHTML;
+        const leadTxt = H ? H.leadingMarker(txt) : '';
+        const leadSrc = H ? H.leadingMarker(src) : '';
         const lead = (leadTxt && leadTxt === leadSrc) ? glyphizeWS(escapeHTML(leadTxt)) : '';
         if (window.WriteSysScratchRender) window.WriteSysScratchRender.renderHTML(leftFmt, lead + html);
         else leftFmt.innerHTML = lead + html;
@@ -1101,10 +1100,10 @@ const WriteSysSuggestions = {
 // pane with nothing to diff (the committed version; your own not-yet-
 // edited copy) escaped the raw text and printed "&marker#picture" as prose.
 function renderCommandsHTML(html) {
-  const R = window.WriteSysRenderer;
+  const H = window.WriteSysRenderHTML;
   // inline: a pane has no margin, so an anchor's ⚓ rides in the prose here
   // (the page puts it in the gutter — 2026-11-28).
-  return (R && R.renderInlineCommandsInHtml) ? R.renderInlineCommandsInHtml(html, { inline: true }) : html;
+  return H ? H.renderInlineCommandsInHtml(html, { inline: true }) : html;
 }
 
 // Render a word-level diff as <del>removed</del><strong>added</strong>.
@@ -1159,8 +1158,8 @@ function renderDiffHTML(oldText, newText, dmp) {
   const n = liftFootnotes(newText);
   const html = renderDiffHTMLCore(o.text, n.text, dmp);
   if (!o.notes.length && !n.notes.length) return html;
-  const emph = (t) => (window.WriteSysRenderer && window.WriteSysRenderer.emphasize)
-    ? window.WriteSysRenderer.emphasize(escapeHTML(t)) : escapeHTML(t);
+  const emph = (t) => (window.WriteSysRenderHTML
+    ? window.WriteSysRenderHTML.emphasize(escapeHTML(t)) : escapeHTML(t));
   // A note added or removed WHOLE: on the page its body floats into the
   // footnote area (green / red-struck) and Paged's call marks the spot; in
   // the modal's diff pane — unpaginated, the body would sit inline — it

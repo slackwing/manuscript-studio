@@ -175,8 +175,8 @@ async function syncManuscript() {
       // shadow host, so the check doesn't depend on driving the modal.
       const probe = document.createElement('div');
       document.body.appendChild(probe);
-      const dmp = window.WriteSysRenderer && window.WriteSysRenderer._dmp
-        ? window.WriteSysRenderer._dmp() : null;
+      const dmp = window.WriteSysRenderHTML && window.WriteSysRenderHTML._dmp
+        ? window.WriteSysRenderHTML._dmp() : null;
       const html = renderDiffHTML('Committed line.',
         'Committed line.\n\nSection line.\n\tParagraph line that runs on a while.', dmp);
       window.WriteSysScratchRender.renderHTML(probe, html);

@@ -438,7 +438,8 @@ GitHub repo so they can open a PR. Single-user, single-repo, GitHub-only.
 | File | Responsibility |
 |------|---------------|
 | `auth.js` | Session helpers, the CSRF getter and `WriteSysHttp` — the one transport every API call goes through (credentials, CSRF on writes, JSON, `ApiError`). 401 → in-place re-login lives in `session-guard.js`'s fetch hook. |
-| `renderer.js` | Top-level render pipeline. See render-order constraint in §6.6. |
+| `renderer.js` | Top-level render pipeline: load, paginate, swap trees, anchor the scroll, note bars. See render-order constraint in §6.6. |
+| `render-html.js` | The fragment renderer: sentences + suggestion state + gates → the book's HTML (`WriteSysRenderHTML.renderSentencesToHTML` and its helpers). No renderer state; runs in Node (`tests/test-render-html-units.js`) and is pinned by the golden corpus (`tests/fixtures/render-*`). |
 | `annotations.js` | Sticky-note CRUD, color picker, two-click complete, auto-jump to next annotated sentence. |
 | `history.js` | Left-margin history bars (see §6.5). |
 | `suggestions.js` | Re-click-to-edit modal + inline diff (see §6.6). |

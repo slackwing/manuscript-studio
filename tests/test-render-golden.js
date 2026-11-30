@@ -23,7 +23,6 @@ const update = process.env.MS_UPDATE_GOLDEN === '1';
     await page.goto(TEST_URL);
     await waitForPagination(page);
     const got = await page.evaluate((cases) => {
-      const R = window.WriteSysRenderer;
       const S = window.WriteSysSuggestions;
       const A = window.WriteSysActions;
       const MS = window.WriteSysMarkerSymbols;
@@ -45,7 +44,7 @@ const update = process.env.MS_UPDATE_GOLDEN === '1';
           MS.display = !!gates.markers;
           MS.map = c.markerMap || {};
           if (O) O.slugMap = c.slugMap || {};
-          out[c.name] = R.renderSentencesToHTML(c.sentences);
+          out[c.name] = window.WriteSysRenderHTML.renderSentencesToHTML(c.sentences);
         }
       } finally {
         S.renderBySentenceId = saved.render; S.renderRowBySentence = saved.rows;

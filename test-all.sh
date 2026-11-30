@@ -20,6 +20,7 @@ set -u
 #        require waiting on hover-out timeouts and animation settles.
 FAST_TESTS=(
   test-one-csrf-source
+  test-render-html-units
   test-one-transport
   test-http-units
   test-api-tokens

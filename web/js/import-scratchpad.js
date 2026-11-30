@@ -399,7 +399,7 @@ const WriteSysImportScratchpad = {
     let suggested;
     if (target.mode === 'replace') {
       // Replace the placeholder command, keep its structural marker.
-      const marker = r.leadingMarker(committed);
+      const marker = WriteSysRenderHTML.leadingMarker(committed);
       suggested = `${marker}${openLine}\n\t${content}\n${endLine}`;
     } else {
       suggested = `${base.replace(/\s+$/, '')}\n${openLine}\n\t${content}\n${endLine}`;

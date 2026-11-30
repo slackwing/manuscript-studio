@@ -36,7 +36,7 @@ const { suggestEditor } = require('./test-utils');
     S.bySentenceId = sug;
     S.renderBySentenceId = sug; // v3 render map
     let html;
-    try { html = R.renderSentencesToHTML(sentences); }
+    try { html = window.WriteSysRenderHTML.renderSentencesToHTML(sentences); }
     finally { S.bySentenceId = prev; S.renderBySentenceId = prevRender; }
     return html;
   }, { sentences, sug });
@@ -125,10 +125,10 @@ const { suggestEditor } = require('./test-utils');
     const g = await page.evaluate(() => {
       const R = window.WriteSysRenderer;
       return {
-        added: R.markerGlyphDiff('', '\n\n'),
-        removed: R.markerGlyphDiff('\n\n', ''),
-        changed: R.markerGlyphDiff('\n\n', '\n\t'),
-        same: R.markerGlyphDiff('\n\t', '\n\t'),
+        added: window.WriteSysRenderHTML.markerGlyphDiff('', '\n\n'),
+        removed: window.WriteSysRenderHTML.markerGlyphDiff('\n\n', ''),
+        changed: window.WriteSysRenderHTML.markerGlyphDiff('\n\n', '\n\t'),
+        same: window.WriteSysRenderHTML.markerGlyphDiff('\n\t', '\n\t'),
       };
     });
     check('R4: break added → green §', g.added === '<span class="marker-added">§</span>', g.added);
@@ -175,11 +175,11 @@ const { suggestEditor } = require('./test-utils');
     const blockPath = await render([{ id: 'r6a', text: '&end#reg' }]);
     check('R6: block &end sentence renders nothing at all', blockPath === '', JSON.stringify(blockPath));
     const fragPath = await page.evaluate(() =>
-      window.WriteSysRenderer.renderBlockCommandFrag({ kind: 'end', slug: 'x', args: [], raw: '&end#x' }, 'id1', false, ''));
+      window.WriteSysRenderHTML.renderBlockCommandFrag({ kind: 'end', slug: 'x', args: [], raw: '&end#x' }, 'id1', false, ''));
     check('R6: renderBlockCommandFrag(end) → hidden cmd-end div',
       fragPath === '<div class="cmd-end" data-slug="x" hidden><span class="sentence" data-sentence-id="id1"></span></div>', fragPath);
     const inlinePath = await page.evaluate(() =>
-      window.WriteSysRenderer.renderInlineCommand({ kind: 'end', slug: 'x', notes: '', args: [], raw: '&end#x' }));
+      window.WriteSysRenderHTML.renderInlineCommand({ kind: 'end', slug: 'x', notes: '', args: [], raw: '&end#x' }));
     check('R6: renderInlineCommand(end) → invisible inline-end span',
       inlinePath === '<span class="inline-end" data-slug="x" aria-hidden="true"></span>', inlinePath);
     const mid = await render([{ id: 'r6b', text: 'before &end#x after' }]);
@@ -189,7 +189,7 @@ const { suggestEditor } = require('./test-utils');
     // preserved as data attributes for future tooling. (&marker is the
     // exception — a display type — so it's tested separately in R14.)
     const unk = await page.evaluate(() =>
-      window.WriteSysRenderer.renderInlineCommand({ kind: 'widget', slug: '', notes: '', args: ['interesting'], raw: '&widget{interesting}', unknown: true }));
+      window.WriteSysRenderHTML.renderInlineCommand({ kind: 'widget', slug: '', notes: '', args: ['interesting'], raw: '&widget{interesting}', unknown: true }));
     check('R6: renderInlineCommand(unknown) → invisible inline-cmd span',
       unk === '<span class="inline-cmd" data-kind="widget" data-args="interesting" aria-hidden="true"></span>', unk);
     const midUnk = await render([{ id: 'r6c', text: 'before &widget{tag} after' }]);
@@ -325,10 +325,10 @@ const { suggestEditor } = require('./test-utils');
     const out = await page.evaluate(() => {
       const R = window.WriteSysRenderer;
       return {
-        em: R.applyInlineFormatting('a *b* c'),
-        esc: R.applyInlineFormatting('5 < 6 & "q"'),
-        astral: R.applyInlineFormatting('\u{1D49C} *i* &reference#tgt-none{n} tail'),
-        anchor: R.applyInlineFormatting('a &anchor#s{} b'),
+        em: window.WriteSysRenderHTML.applyInlineFormatting('a *b* c'),
+        esc: window.WriteSysRenderHTML.applyInlineFormatting('5 < 6 & "q"'),
+        astral: window.WriteSysRenderHTML.applyInlineFormatting('\u{1D49C} *i* &reference#tgt-none{n} tail'),
+        anchor: window.WriteSysRenderHTML.applyInlineFormatting('a &anchor#s{} b'),
       };
     });
     check('R12: *x* → <em>', out.em === 'a <em>b</em> c', out.em);
@@ -341,8 +341,8 @@ const { suggestEditor } = require('./test-utils');
     // The suggest-edit panes (renderCommandsHTML → renderInlineCommandsInHtml
     // with inline:true) have no margin: the ⚓ rides in the prose there.
     const paneAnchor = await page.evaluate(() => ({
-      pane: window.WriteSysRenderer.renderInlineCommandsInHtml('a &amp;anchor{Probe} b', { inline: true }),
-      page: window.WriteSysRenderer.renderInlineCommandsInHtml('a &amp;anchor{Probe} b'),
+      pane: window.WriteSysRenderHTML.renderInlineCommandsInHtml('a &amp;anchor{Probe} b', { inline: true }),
+      page: window.WriteSysRenderHTML.renderInlineCommandsInHtml('a &amp;anchor{Probe} b'),
     }));
     check('R12: in a pane (inline option) the anchor shows an in-prose ⚓ with its label; on the page the margin glyph',
       paneAnchor.pane.includes('cmd-anchor-inline') && !paneAnchor.pane.includes('cmd-anchor-margin') && paneAnchor.pane.includes('title="Probe"') && paneAnchor.pane.includes('⚓')
@@ -354,9 +354,9 @@ const { suggestEditor } = require('./test-utils');
     const out = await page.evaluate(() => {
       const R = window.WriteSysRenderer;
       return {
-        b: R.emphasize('a **b** c'), u: R.emphasize('a __b__ c'), nest: R.emphasize('*it **bold** it*'),
-        triple: R.emphasize('***x***'), intra: R.emphasize('snake__case__name'), lone: R.emphasize('a ** b'),
-        prose: R.applyInlineFormatting('He **left** and *stayed*.'),
+        b: window.WriteSysRenderHTML.emphasize('a **b** c'), u: window.WriteSysRenderHTML.emphasize('a __b__ c'), nest: window.WriteSysRenderHTML.emphasize('*it **bold** it*'),
+        triple: window.WriteSysRenderHTML.emphasize('***x***'), intra: window.WriteSysRenderHTML.emphasize('snake__case__name'), lone: window.WriteSysRenderHTML.emphasize('a ** b'),
+        prose: window.WriteSysRenderHTML.applyInlineFormatting('He **left** and *stayed*.'),
       };
     });
     check('R21: **x** → <b>', out.b === 'a <b>b</b> c', out.b);
@@ -385,12 +385,12 @@ const { suggestEditor } = require('./test-utils');
       const prevMap = window.WriteSysOutline.slugMap;
       window.WriteSysOutline.slugMap = { tgt: 'sent-9' };
       const r = {
-        phValid: R.renderInlineCommand({ kind: 'placeholder', slug: 'p', notes: '', args: ['sentences', 's'], raw: '&placeholder#p{sentences}{s}' }),
-        phInvalid: R.renderInlineCommand({ kind: 'placeholder', slug: 'p', notes: '', args: ['paragraphs'], raw: '&placeholder#p{paragraphs}' }),
-        anchor: R.renderInlineCommand({ kind: 'anchor', slug: 's', notes: '', args: [], raw: '&anchor#s{}' }),
-        sketch: R.renderInlineCommand({ kind: 'sketch', slug: 's', notes: '', args: [], raw: '&sketch#s{}' }),
-        refOk: R.renderInlineCommand({ kind: 'reference', slug: 'tgt', notes: 'see here', args: ['see here'], raw: '&reference#tgt{see here}' }),
-        refBroken: R.renderInlineCommand({ kind: 'reference', slug: 'nope', notes: '', args: [], raw: '&reference#nope{}' }),
+        phValid: window.WriteSysRenderHTML.renderInlineCommand({ kind: 'placeholder', slug: 'p', notes: '', args: ['sentences', 's'], raw: '&placeholder#p{sentences}{s}' }),
+        phInvalid: window.WriteSysRenderHTML.renderInlineCommand({ kind: 'placeholder', slug: 'p', notes: '', args: ['paragraphs'], raw: '&placeholder#p{paragraphs}' }),
+        anchor: window.WriteSysRenderHTML.renderInlineCommand({ kind: 'anchor', slug: 's', notes: '', args: [], raw: '&anchor#s{}' }),
+        sketch: window.WriteSysRenderHTML.renderInlineCommand({ kind: 'sketch', slug: 's', notes: '', args: [], raw: '&sketch#s{}' }),
+        refOk: window.WriteSysRenderHTML.renderInlineCommand({ kind: 'reference', slug: 'tgt', notes: 'see here', args: ['see here'], raw: '&reference#tgt{see here}' }),
+        refBroken: window.WriteSysRenderHTML.renderInlineCommand({ kind: 'reference', slug: 'nope', notes: '', args: [], raw: '&reference#nope{}' }),
       };
       window.WriteSysOutline.slugMap = prevMap;
       return r;
@@ -418,19 +418,19 @@ const { suggestEditor } = require('./test-utils');
       const prevMap = window.WriteSysOutline.slugMap;
       window.WriteSysOutline.slugMap = { tgt: 'sent-9' };
       const r = {
-        ref: R.renderInlineCommandsInHtml('foo &amp;reference#tgt{see} bar'),
-        sketch: R.renderInlineCommandsInHtml('x &amp;sketch#ab{lbl} y'),
-        legacySnippet: R.renderInlineCommandsInHtml('x &amp;snippet#ab{lbl} y'),
-        straddle: R.renderInlineCommandsInHtml('x &amp;refer<del>ence#a{n}</del>'),
-        end: R.renderInlineCommandsInHtml('x &amp;end#zz y'),
-        ph: R.renderInlineCommandsInHtml('&amp;placeholder#p{sentences}{s}'),
-        unkAdded: R.renderInlineCommandsInHtml('was <strong>&amp;marker#interesting</strong> here'),
-        unkRemoved: R.renderInlineCommandsInHtml('was <del>&amp;marker#interesting</del> here'),
-        unkBrace: R.renderInlineCommandsInHtml('was &amp;widget{interesting} here'),
-        markerBrace: R.renderInlineCommandsInHtml('was &amp;marker{interesting} here'),
-        knownInDiff: R.renderInlineCommandsInHtml('<strong>&amp;end#zz</strong>'),
-        fixInDiff: R.renderInlineCommandsInHtml('<strong>&amp;fix{keep this prose}</strong>'),
-        blockMidProse: R.renderInlineCommandsInHtml('x &amp;title{The Fire} y'),
+        ref: window.WriteSysRenderHTML.renderInlineCommandsInHtml('foo &amp;reference#tgt{see} bar'),
+        sketch: window.WriteSysRenderHTML.renderInlineCommandsInHtml('x &amp;sketch#ab{lbl} y'),
+        legacySnippet: window.WriteSysRenderHTML.renderInlineCommandsInHtml('x &amp;snippet#ab{lbl} y'),
+        straddle: window.WriteSysRenderHTML.renderInlineCommandsInHtml('x &amp;refer<del>ence#a{n}</del>'),
+        end: window.WriteSysRenderHTML.renderInlineCommandsInHtml('x &amp;end#zz y'),
+        ph: window.WriteSysRenderHTML.renderInlineCommandsInHtml('&amp;placeholder#p{sentences}{s}'),
+        unkAdded: window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <strong>&amp;marker#interesting</strong> here'),
+        unkRemoved: window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <del>&amp;marker#interesting</del> here'),
+        unkBrace: window.WriteSysRenderHTML.renderInlineCommandsInHtml('was &amp;widget{interesting} here'),
+        markerBrace: window.WriteSysRenderHTML.renderInlineCommandsInHtml('was &amp;marker{interesting} here'),
+        knownInDiff: window.WriteSysRenderHTML.renderInlineCommandsInHtml('<strong>&amp;end#zz</strong>'),
+        fixInDiff: window.WriteSysRenderHTML.renderInlineCommandsInHtml('<strong>&amp;fix{keep this prose}</strong>'),
+        blockMidProse: window.WriteSysRenderHTML.renderInlineCommandsInHtml('x &amp;title{The Fire} y'),
       };
       window.WriteSysOutline.slugMap = prevMap;
       return r;
@@ -498,8 +498,8 @@ const { suggestEditor } = require('./test-utils');
       committedWeak.includes('data-weight="weak"') && committedWeak.includes('data-slug="pressure"')
       && committedWeak.includes('cmd-diamond-marker'), committedWeak);
     const weightDiff = await page.evaluate(() => ({
-      strong: window.WriteSysRenderer.renderInlineCommandsInHtml('was <strong>&amp;marker#twist{strong}</strong> here'),
-      tag: window.WriteSysRenderer.renderInlineCommandsInHtml('was <strong>&amp;marker#twist{note}</strong> here'),
+      strong: window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <strong>&amp;marker#twist{strong}</strong> here'),
+      tag: window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <strong>&amp;marker#twist{note}</strong> here'),
     }));
     check('R14: {strong} rides into the diff diamond as data-weight="strong"',
       weightDiff.strong.includes('data-weight="strong"') && weightDiff.strong.includes('cmd-diamond-added'), weightDiff.strong);
@@ -516,14 +516,14 @@ const { suggestEditor } = require('./test-utils');
     check('R14: unmapped slug wears the ※ default (2026-09-09: one default everywhere)',
       unmapped.includes('M1.7 3.7') && !unmapped.includes(TRI), unmapped);
     const mappedDiff = await page.evaluate(() =>
-      window.WriteSysRenderer.renderInlineCommandsInHtml('was <strong>&amp;marker#weird</strong> here'));
+      window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <strong>&amp;marker#weird</strong> here'));
     check('R14: mapped slug keeps its shape in a diff (green triangle)',
       mappedDiff.includes('cmd-diamond-added') && mappedDiff.includes(TRI), mappedDiff);
     await page.evaluate(() => { window.WriteSysMarkerSymbols.map = {}; });
     // Non-marker unknowns in diffs wear the ※ reference mark (2026-09-09:
     // the diamond belongs to markers now).
     const refMark = await page.evaluate(() =>
-      window.WriteSysRenderer.renderInlineCommandsInHtml('was <strong>&amp;widget{x}</strong> here'));
+      window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <strong>&amp;widget{x}</strong> here'));
     check('R14: added non-marker unknown → ※ reference mark',
       refMark.includes('cmd-diamond-added') && refMark.includes('M1.7 3.7'), refMark);
     // VISIBILITY GATES. Toggle off (the new-user default): committed
@@ -545,7 +545,7 @@ const { suggestEditor } = require('./test-utils');
     check('R14: no see-markers action → committed marker invisible',
       noRole.includes('inline-cmd') && !noRole.includes('cmd-diamond-marker'), noRole);
     const noRoleDiff = await page.evaluate(() =>
-      window.WriteSysRenderer.renderInlineCommandsInHtml('was <strong>&amp;marker#interesting</strong> here'));
+      window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <strong>&amp;marker#interesting</strong> here'));
     // A marker keeps an INVISIBLE data span (the attention envelope of an
     // alpha-reader must follow the suggested text); every other unknown
     // leaves nothing at all.
@@ -554,7 +554,7 @@ const { suggestEditor } = require('./test-utils');
       && noRoleDiff === 'was <strong><span class="inline-cmd" data-kind="marker" data-slug="interesting" data-diff="added" aria-hidden="true"></span></strong> here',
       noRoleDiff);
     const noRoleDiffUnk = await page.evaluate(() =>
-      window.WriteSysRenderer.renderInlineCommandsInHtml('was <strong>&amp;widget{x}</strong> here'));
+      window.WriteSysRenderHTML.renderInlineCommandsInHtml('was <strong>&amp;widget{x}</strong> here'));
     check('R14: no manage-suggestions → non-marker unknown leaves no trace',
       noRoleDiffUnk === 'was <strong></strong> here', noRoleDiffUnk);
     await page.evaluate(() => { window.currentSession = window.__savedSession; });

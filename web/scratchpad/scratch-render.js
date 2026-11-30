@@ -1,6 +1,6 @@
 /**
  * Book rendering inside the scratchpad (SCRATCHPAD_PLAN.md §6): reuses the
- * REAL pipeline — WriteSysRenderer.renderSentencesToHTML — inside a shadow
+ * REAL pipeline — WriteSysRenderHTML.renderSentencesToHTML — inside a shadow
  * root that links book.css, so book typography applies without leaking
  * page-wide book styles into the editor.
  * No pagination: the container grows with the content. No suggested-edit
@@ -105,8 +105,8 @@ const WriteSysScratchRender = {
   // shadow.
   render(host, pseudoSentences) {
     const container = this.ensure(host);
-    const r = window.WriteSysRenderer;
-    container.innerHTML = r ? r.renderSentencesToHTML(pseudoSentences) : '';
+    const H = window.WriteSysRenderHTML;
+    container.innerHTML = H ? H.renderSentencesToHTML(pseudoSentences) : '';
     if (typeof smartquotes !== 'undefined') smartquotes.element(container);
     return container;
   },
