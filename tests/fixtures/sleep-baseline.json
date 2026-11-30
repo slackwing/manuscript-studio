@@ -75,7 +75,6 @@
   "test-suggestion-modal-fixes.js": 10,
   "test-tabs.js": 1,
   "test-tag-api.js": 2,
-  "test-tags-comprehensive.js": 20,
   "test-tags-ui.js": 7,
   "test-trailing-sketch-caret.js": 2,
   "test-trash-deletion.js": 15,

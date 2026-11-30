@@ -11,70 +11,64 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   await page.setViewportSize({ width: 1600, height: 1000 });
-  // Auto-accept alerts from the frontend's addNewTag JSON-parse bug on 201 empty body.
-  page.on('dialog', async d => { try { await d.accept(); } catch (e) {} });
+  // A dialog would be a bug here (the old tag-add JSON-parse alert is gone):
+  // accept it so the run continues, and count it.
+  let dialogs = 0;
+  page.on('dialog', async d => { dialogs++; try { await d.accept(); } catch (e) {} });
 
   let failed = 0;
 
-  // Helper: add a tag via the per-note UI. Waits for the POST to be observed
-  // via network response so we know the tag was persisted before moving on.
-  // Retries on 500 (which can happen if the tag POST races with annotation
-  // creation or migration metadata not yet loaded).
+  // Every wait below is for the state it means — a response, an element,
+  // the note's writes settling — never a timer (principle 12).
+  const settled = () => page.evaluate(() => window.WriteSysNoteWidget.settled());
+  const selected = (id) => page.waitForFunction((id) => window.WriteSysRenderer.currentSelectedSentenceId === id, id, { timeout: 5000, polling: 100 });
+  const realNote = '.sticky-note:not(.uncreated-note)';
+
+  // Add a tag through the note's own tag row: the POST answers, the chip shows.
   async function addTagViaUI(tagName) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const newTag = page.locator('.sticky-note:not(.uncreated-note) .tag-chip.new-tag').first();
-      await newTag.scrollIntoViewIfNeeded();
-      await newTag.click({ force: true });
-      await page.waitForSelector('.sticky-note:not(.uncreated-note) .tag-input', { timeout: 5000 });
-      const input = page.locator('.sticky-note:not(.uncreated-note) .tag-input').first();
-      await input.type(tagName, { delay: 5 });
-      const responsePromise = page.waitForResponse(
-        r => /\/api\/notes\/\d+\/tags$/.test(r.url()) && r.request().method() === 'POST',
-        { timeout: 8000 }
-      );
-      await input.press('Enter');
-      try {
-        const resp = await responsePromise;
-        if (resp.ok()) {
-          await page.waitForTimeout(400);
-          return;
-        }
-        console.log(`  tag POST attempt ${attempt + 1} failed: ${resp.status()}`);
-      } catch (e) {
-        console.log(`  tag POST wait timed out (attempt ${attempt + 1})`);
-      }
-      await page.waitForTimeout(800);
-    }
-    throw new Error(`Failed to add tag "${tagName}" after 3 attempts`);
+    const newTag = page.locator(`${realNote} .tag-chip.new-tag`).first();
+    await newTag.scrollIntoViewIfNeeded();
+    await newTag.click({ force: true });
+    const input = page.locator(`${realNote} .tag-input`).first();
+    await input.waitFor({ timeout: 5000 });
+    await input.type(tagName, { delay: 5 });
+    const posted = page.waitForResponse(
+      (r) => /\/api\/notes\/\d+\/tags$/.test(r.url()) && r.request().method() === 'POST', { timeout: 8000 });
+    await input.press('Enter');
+    const resp = await posted;
+    if (!resp.ok()) throw new Error(`tag "${tagName}": POST answered ${resp.status()}`);
+    await page.waitForSelector(`${realNote} .tag-chip[data-tag-name="${tagName}"]`, { timeout: 5000 });
   }
 
-  // Helper: navigate away and back to re-fetch annotations from API.
+  // Select another sentence, then this one again: the margin re-renders its notes.
   async function refreshSentence(sentenceId) {
-    await page.locator('.sentence').nth(20).click();
-    await page.waitForTimeout(400);
+    const away = page.locator('.sentence').nth(20);
+    const awayId = await away.getAttribute('data-sentence-id');
+    await away.click();
+    await selected(awayId);
     await page.locator(`.sentence[data-sentence-id="${sentenceId}"]`).first().click();
-    await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 5000 });
-    await page.waitForTimeout(800);
+    await selected(sentenceId);
+    await page.waitForSelector(realNote, { timeout: 5000 });
   }
 
-  // Helper: create a yellow annotation on the selected sentence by clicking
-  // the palette's yellow circle. Checks for success between attempts to avoid
-  // double-creating annotations on retry.
+  // A yellow note on the selected sentence, from the uncreated card's
+  // palette: the create POST answers and the note replaces the card. (The
+  // palette opens on hover; a hover that misses is tried again.)
   async function createYellowAnnotation() {
     for (let attempt = 0; attempt < 3; attempt++) {
-      // If a real sticky note already exists, we're done.
-      if ((await page.locator('.sticky-note:not(.uncreated-note)').count()) > 0) return;
+      if ((await page.locator(realNote).count()) > 0) return;
       try {
         await page.locator('.sticky-note.uncreated-note .sticky-note-color-circle').first().hover({ force: true });
-        await page.waitForTimeout(400);
         await page.waitForSelector('.sticky-note.uncreated-note .sticky-note-palette.visible', { timeout: 2000 });
+        const created = page.waitForResponse((r) => /\/api\/notes$/.test(r.url()) && r.request().method() === 'POST', { timeout: 8000 });
         await page.locator('.sticky-note.uncreated-note .color-circle[data-color="yellow"]').first().click({ force: true });
-        await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 5000 });
-        await page.waitForTimeout(800);
+        const resp = await created;
+        if (!resp.ok()) throw new Error(`note create answered ${resp.status()}`);
+        await page.waitForSelector(realNote, { timeout: 5000 });
+        await settled();
         return;
       } catch (e) {
         if (attempt === 2) throw e;
-        await page.waitForTimeout(500);
       }
     }
   }
@@ -96,11 +90,8 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const sentenceId = await firstSentence.getAttribute('data-sentence-id');
     await firstSentence.click();
     await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
-    await page.waitForTimeout(500);
 
     await createYellowAnnotation();
-    // Extra wait to ensure annotation is fully saved server-side before tagging
-    await page.waitForTimeout(800);
     await addTagViaUI('comp-tag-one');
     await refreshSentence(sentenceId);
 
@@ -122,15 +113,13 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     for (let i = 0; i < 3; i++) {
       try {
         await page.locator('.sticky-note:not(.uncreated-note) .sticky-note-color-circle').first().hover({ force: true });
-        await page.waitForTimeout(400);
         await page.waitForSelector('.sticky-note:not(.uncreated-note) .sticky-note-palette.visible', { timeout: 2000 });
         await page.locator('.sticky-note:not(.uncreated-note) .color-circle[data-color="green"]').first().click({ force: true });
         await page.waitForSelector(`.rainbow-bar[data-sentence-id="${sentenceId}"][data-color="green"]`, { timeout: 3000 });
-        await page.waitForTimeout(800);
+        await settled(); // the colour's PUT has answered
         break;
       } catch (e) {
         if (i === 2) throw e;
-        await page.waitForTimeout(400);
       }
     }
 
@@ -148,7 +137,8 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     // ========================================
     console.log('TEST 3: Remove last tag — annotation still present');
     await page.locator('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="comp-tag-one"] .tag-chip-remove').first().click();
-    await page.waitForTimeout(800);
+    await page.waitForSelector('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="comp-tag-one"]', { state: 'detached', timeout: 5000 });
+    await settled();
 
     const greenBarStill = await page.locator(`.rainbow-bar[data-sentence-id="${sentenceId}"][data-color="green"]`).count();
     const tagGone = await page.locator('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="comp-tag-one"]').count();
@@ -168,7 +158,6 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const sentenceId3 = await thirdSentence.getAttribute('data-sentence-id');
     await thirdSentence.click();
     await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
-    await page.waitForTimeout(500);
 
     await createYellowAnnotation();
     await addTagViaUI('persist-tag');
@@ -181,11 +170,13 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     }
 
     // Navigate to another sentence, then back
-    await page.locator('.sentence').nth(10).click();
-    await page.waitForTimeout(500);
+    const tenth = page.locator('.sentence').nth(10);
+    const tenthId = await tenth.getAttribute('data-sentence-id');
+    await tenth.click();
+    await selected(tenthId);
     await page.locator(`.sentence[data-sentence-id="${sentenceId3}"]`).first().click();
+    await selected(sentenceId3);
     await page.waitForSelector('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="persist-tag"]', { timeout: 5000 });
-    await page.waitForTimeout(500);
 
     const onReturn = await page.locator('.sticky-note:not(.uncreated-note) .tag-chip[data-tag-name="persist-tag"]').count();
     if (onReturn === 1) {
@@ -204,7 +195,6 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     const sentenceId5 = await fifthSentence.getAttribute('data-sentence-id');
     await fifthSentence.click();
     await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
-    await page.waitForTimeout(500);
 
     await createYellowAnnotation();
 
@@ -212,11 +202,8 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     // because the tag-add response was empty and the JSON parse popped
     // an alert; the API now returns {tags: [...]} so chaining is reliable.
     await addTagViaUI('tag-one');
-    await page.waitForTimeout(500);
     await addTagViaUI('tag-two');
-    await page.waitForTimeout(500);
     await addTagViaUI('tag-three');
-    await page.waitForTimeout(500);
     await refreshSentence(sentenceId5);
 
     const multiTagCount = await page.locator('.sticky-note:not(.uncreated-note) .tag-chip:not(.new-tag):not(.dim-chip)').count();
@@ -226,6 +213,8 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
       console.log(`✗ Should have 3 tags, got ${multiTagCount}\n`);
       failed++;
     }
+
+    if (dialogs) { console.log(`✗ ${dialogs} unexpected dialog(s)`); failed++; }
 
     console.log('[CLEANUP] Deleting test annotations...');
     await cleanupTestAnnotations();
