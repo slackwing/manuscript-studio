@@ -345,3 +345,49 @@ func TestAuthz_LoginFailuresAreThrottled(t *testing.T) {
 		t.Errorf("after throttling → %d, want 429", got)
 	}
 }
+
+// "Not yours" never reveals that a thing exists (M6): a note the caller
+// cannot see answers 404, like a manuscript without a role — ids are
+// sequential, so a 403 told a stranger which ids were taken. 403 is for a
+// note the caller can see (see-others-notes on its manuscript) but may not
+// change. A free note is seen by its owner alone.
+func TestAuthz_NotYoursIsNotFound(t *testing.T) {
+	f := newAuthzFixture(t)
+	owner := f.users["owner"].name
+	body := "placed"
+	placed := &models.Note{SentenceID: f.sids[0], UserID: owner, Color: "yellow", Body: &body, Priority: "none", Impact: "n/a"}
+	if err := f.db.CreateNote(f.ctx, placed, &models.NoteVersion{}); err != nil {
+		t.Fatalf("CreateNote: %v", err)
+	}
+	freeBody := "free"
+	free := &models.Note{UserID: owner, Color: "yellow", Body: &freeBody, Priority: "none", Impact: "n/a"}
+	if err := f.db.CreateFreeNote(f.ctx, free); err != nil {
+		t.Fatalf("CreateFreeNote: %v", err)
+	}
+	cases := []struct {
+		user, method, path, body string
+		want                     int
+	}{
+		// an action route (manage-others-notes): beta sees the note, may not change it
+		{"beta", "PUT", fmt.Sprintf("/api/notes/%d", placed.NoteID), `{"color":"green"}`, http.StatusForbidden},
+		{"reader", "PUT", fmt.Sprintf("/api/notes/%d", placed.NoteID), `{"color":"green"}`, http.StatusNotFound},
+		{"stranger", "PUT", fmt.Sprintf("/api/notes/%d", placed.NoteID), `{"color":"green"}`, http.StatusNotFound},
+		{"beta", "PUT", fmt.Sprintf("/api/notes/%d", free.NoteID), `{"color":"green"}`, http.StatusNotFound},
+		{"stranger", "POST", fmt.Sprintf("/api/notes/%d/complete", free.NoteID), ``, http.StatusNotFound},
+		// an owner-only route
+		{"beta", "DELETE", fmt.Sprintf("/api/notes/%d", placed.NoteID), ``, http.StatusForbidden},
+		{"reader", "DELETE", fmt.Sprintf("/api/notes/%d", placed.NoteID), ``, http.StatusNotFound},
+		{"stranger", "DELETE", fmt.Sprintf("/api/notes/%d", free.NoteID), ``, http.StatusNotFound},
+		// a board over a manuscript the caller holds no role on
+		{"owner", "POST", "/api/boards", fmt.Sprintf(`{"name":"B","manuscript_ids":[%d]}`, f.otherMs), http.StatusNotFound},
+	}
+	for _, c := range cases {
+		code, out := f.do(c.user, c.method, c.path, c.body, true)
+		if code != c.want {
+			t.Errorf("%s %s %s → %d %s, want %d", c.user, c.method, c.path, code, strings.TrimSpace(out), c.want)
+		}
+	}
+	if code, _ := f.do("owner", "PUT", fmt.Sprintf("/api/notes/%d", free.NoteID), `{"color":"green"}`, true); code != http.StatusOK {
+		t.Errorf("the owner's own change → %d, want 200", code)
+	}
+}

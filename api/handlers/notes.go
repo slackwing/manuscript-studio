@@ -89,7 +89,7 @@ func (h *NoteHandlers) requireOwnedNote(w http.ResponseWriter, r *http.Request,
 		return nil
 	}
 	if existing.UserID != username {
-		httperr.Write(w, http.StatusForbidden, "Forbidden")
+		h.notYours(w, r, existing, username)
 		return nil
 	}
 	// A note placed in a manuscript additionally requires access to that
@@ -160,17 +160,36 @@ func (h *NoteHandlers) requireNoteWithAction(w http.ResponseWriter, r *http.Requ
 	if len(mids) == 0 && existing.ManuscriptID != nil {
 		mids = []int{*existing.ManuscriptID}
 	}
-	if len(mids) == 0 {
-		httperr.Write(w, http.StatusForbidden, "Forbidden")
-		return nil
-	}
 	for _, mid := range mids {
 		if ok, err := userHasAction(r.Context(), h.DB, username, mid, action); err == nil && ok {
 			return existing
 		}
 	}
-	httperr.Write(w, http.StatusForbidden, "Forbidden")
+	h.notYours(w, r, existing, username)
 	return nil
+}
+
+// notYours answers a request for someone else's note the caller may not
+// act on: 403 when they can see it (see-others-notes on a manuscript it is
+// placed in, or — unplaced — the one it is about), else 404, exactly as for
+// a note that does not exist (M6: ids are sequential; a 403 would tell a
+// stranger which are taken). A free note is seen by its owner alone.
+func (h *NoteHandlers) notYours(w http.ResponseWriter, r *http.Request, note *models.Note, username string) {
+	mids, err := h.DB.ManuscriptIDsForNote(r.Context(), note.NoteID)
+	if err != nil {
+		serverError(w, r, "Failed to load note", err)
+		return
+	}
+	if len(mids) == 0 && note.ManuscriptID != nil {
+		mids = []int{*note.ManuscriptID}
+	}
+	for _, mid := range mids {
+		if ok, err := userHasAction(r.Context(), h.DB, username, mid, perm.SeeOthersNotes); err == nil && ok {
+			httperr.Write(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+	}
+	httperr.Write(w, http.StatusNotFound, "Note not found")
 }
 
 func (h *NoteHandlers) fillManuscriptNames(ctx context.Context, notes []models.Note) {

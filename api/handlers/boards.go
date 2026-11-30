@@ -162,7 +162,7 @@ func (h *BoardHandlers) HandleCreate(w http.ResponseWriter, r *http.Request) {
 		name = *req.Name
 	}
 	if !h.manuscriptsAllowed(r, username, req.ManuscriptIDs) {
-		httperr.Write(w, http.StatusForbidden, "Forbidden")
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found") // M6: no hint it exists
 		return
 	}
 	b, err := h.DB.CreateBoard(r.Context(), username, name, req.ManuscriptIDs)
@@ -251,7 +251,7 @@ func (h *BoardHandlers) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.manuscriptsAllowed(r, username, req.ManuscriptIDs) {
-		httperr.Write(w, http.StatusForbidden, "Forbidden")
+		httperr.Write(w, http.StatusNotFound, "Manuscript not found") // M6: no hint it exists
 		return
 	}
 	if req.Sort != nil && !database.BoardSorts[*req.Sort] {

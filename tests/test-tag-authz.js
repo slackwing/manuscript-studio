@@ -83,7 +83,7 @@ async function login(username, password) {
   resp = await fetch(`${API}/notes/${annotationId}/tags`, {
     headers: { Cookie: other.cookie },
   });
-  check('non-owner GET tags rejected', resp.status === 403, `got ${resp.status}`);
+  check('a reader (no see-others-notes) cannot read its tags — 404, no hint the note exists', resp.status === 404, `got ${resp.status}`);
 
   // 3. Another user cannot add tags (even with their own valid CSRF token).
   resp = await fetch(`${API}/notes/${annotationId}/tags`, {
@@ -91,7 +91,7 @@ async function login(username, password) {
     headers: { 'Content-Type': 'application/json', Cookie: other.cookie, 'X-CSRF-Token': other.csrf },
     body: JSON.stringify({ tag_name: 'intruder', migration_id: 1 }),
   });
-  check('non-owner POST tag rejected', resp.status === 403, `got ${resp.status}`);
+  check('…nor add one — 404', resp.status === 404, `got ${resp.status}`);
 
   // 4. Owner without a CSRF token is rejected.
   resp = await fetch(`${API}/notes/${annotationId}/tags`, {
@@ -120,7 +120,7 @@ async function login(username, password) {
       method: 'DELETE',
       headers: { Cookie: other.cookie, 'X-CSRF-Token': other.csrf },
     });
-    check('non-owner DELETE tag rejected', resp.status === 403, `got ${resp.status}`);
+    check('…nor delete one — 404', resp.status === 404, `got ${resp.status}`);
 
     resp = await fetch(`${API}/notes/${annotationId}/tags/${tag.tag_id}`, {
       method: 'DELETE',
