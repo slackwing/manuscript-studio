@@ -26,6 +26,7 @@ FAST_TESTS=(
   test-page-scripts
   test-tabs-units
   test-suggestion-store-units
+  test-stats-model-units
   test-http-units
   test-api-tokens
   test-chrome-rows

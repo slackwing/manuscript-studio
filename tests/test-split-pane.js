@@ -269,16 +269,20 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
   check('opening a tab reveals it (scrolled into view)', g.visible && g.scrollLeft > 0, JSON.stringify(g));
   const barBox = await page.locator('#ms-tabs .ms-tabbar-left').boundingBox();
   await page.mouse.move(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2);
-  await page.mouse.wheel(0, -1200);
-  await page.waitForTimeout(250);
+  // Further than the bar overflows, however many tabs it holds (a fixed
+  // 1200px stopped short once the strip outgrew it).
+  const back = -(await page.evaluate(() => document.querySelector('#ms-tabs .ms-tabbar-left').scrollWidth)) - 100;
+  await page.mouse.wheel(0, back);
+  // Wait for the scroll to land, not a fixed 250 ms (under load it hadn't).
+  await page.waitForFunction(() => document.querySelector('#ms-tabs .ms-tabbar-left').scrollLeft === 0, null, { polling: 100, timeout: 5000 }).catch(() => {});
   g = await barGeom();
   check('wheel over the strip scrolls it (back to the start; the open tab leaves view)', g.scrollLeft === 0 && !g.visible, JSON.stringify(g));
   await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => document.querySelector('#ms-tabs .ms-tabbar-left').scrollLeft > 0, null, { polling: 100, timeout: 5000 }).catch(() => {});
   g = await barGeom();
   check('wheel the other way scrolls it right again', g.scrollLeft > 0, JSON.stringify(g));
-  await page.mouse.wheel(0, -1200);
-  await page.waitForTimeout(250);
+  await page.mouse.wheel(0, back);
+  await page.waitForFunction(() => document.querySelector('#ms-tabs .ms-tabbar-left').scrollLeft === 0, null, { polling: 100, timeout: 5000 }).catch(() => {});
   // Clicking the pane's content (already the focused pane) scrolls the strip back to its tab.
   // (The pad page lays out with fixed boxes — its <html> has no height for
   // Playwright to click — so fire the pointerdown the shell listens for.)
