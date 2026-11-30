@@ -99,7 +99,7 @@ const SETTLE = '*,*::before,*::after{transition:none!important;animation:none!im
     snaps[name] = await page.evaluate(capture);
     process.stdout.write(`${name}: ${snaps[name].elements.length} elements\n`);
   };
-  let padId = 0, noteId = 0;
+  let padId = 0, noteId = 0, sentenceNoteId = 0;
   try {
     for (const [w, h, tag] of [[1280, 900, 'desktop'], [390, 844, 'phone']]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h } });
@@ -123,7 +123,22 @@ const SETTLE = '*,*::before,*::after{transition:none!important;animation:none!im
         return s && s.dataset.sentenceId;
       });
       await shoot(page, `book-selected@${tag}`);
+      // A sentence note with everything a note can wear — a task type,
+      // priority, a tag — in the margin, beside the uncreated card.
       if (sid) {
+        if (!sentenceNoteId) {
+          sentenceNoteId = await page.evaluate(async (id) => {
+            const n = await window.WriteSysHttp.post('api/notes', { sentence_id: id, color: 'green', body: 'css-snapshot note' });
+            await window.WriteSysNoteAPI.update(n.note_id, { task_type: 'write', priority: 'must', impact: 'chapter' });
+            await window.WriteSysNoteAPI.addTag(n.note_id, 'csssnap');
+            return n.note_id;
+          }, sid);
+        }
+        await page.goto(TEST_URL);
+        await waitForPagination(page);
+        await page.evaluate((id) => document.querySelector(`.pagedjs_pages .sentence[data-sentence-id="${CSS.escape(id)}"]`).click(), sid);
+        await page.waitForSelector(`.sticky-note[data-note-id="${sentenceNoteId}"]`, { timeout: 10000 }).catch(() => {});
+        await shoot(page, `book-notes@${tag}`);
         await page.evaluate((id) => window.WriteSysSuggestions.openModal(id), sid);
         await page.waitForSelector('#suggestion-modal', { timeout: 10000 });
         await shoot(page, `suggest-modal@${tag}`);
@@ -149,6 +164,7 @@ const SETTLE = '*,*::before,*::after{transition:none!important;animation:none!im
     // Gone without a trace (a soft delete would add a row to settings'
     // note-actions table and change the next run's page): dev DB only.
     psql("DELETE FROM note WHERE body = 'css-snapshot note'");
+    psql("DELETE FROM tag WHERE tag_name = 'csssnap'");
     psql("DELETE FROM scratchpad WHERE title = 'css-snapshot pad'");
     await browser.close();
   }
