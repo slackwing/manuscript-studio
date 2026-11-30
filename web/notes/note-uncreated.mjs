@@ -1,6 +1,6 @@
 // The UNCREATED note (2026-11-29): the grey new-note card, one component for
 // every place a note can be born — the manuscript margin and its phone stack
-// (notes.js), the landing and a board (home.js). It LOOKS like the note it
+// (notes.js), the landing and a board (home.mjs). It LOOKS like the note it
 // will become: `defaults` (what the host asks of a new note — a board's
 // prescription, Criteria.Prescribe on the server) paint it ahead of time:
 // the colour tints the card, the tags sit as chips, a fixed type / priority

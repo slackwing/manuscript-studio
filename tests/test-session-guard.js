@@ -120,7 +120,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   await page.waitForSelector('.spm-overlay', { state: 'detached', timeout: 8000 });
 
   // 4. The LANDING PAGE recovers after an in-place re-login: its data
-  //    fetches had 401'd, and home.js must reload them on
+  //    fetches had 401'd, and home.mjs must reload them on
   //    ms:session-restored (this exact case once required a manual
   //    refresh).
   await context.clearCookies();

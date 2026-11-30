@@ -215,7 +215,7 @@ ref views + doc-driven delete). `notes/note-api.js` is the client for
 `/api/notes`; `note-modal.js`, `note-picker.js`, `rules-editor.js` (boards and
 the daily rules) complete the set.
 
-### The landing (`js/home.js`)
+### The landing (`js/home.mjs` + `js/home/`: cards, points, notes, board, views)
 
 Manuscripts, pads, boards, the points grid, All notes, the daily board — and a
 board page (`home.html?view=board&board_id=N`, opened as a `board` tab):

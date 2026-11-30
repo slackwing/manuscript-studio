@@ -330,7 +330,7 @@ if (typeof window !== 'undefined') {
       const id = new URLSearchParams(window.location.search).get('manuscript_id');
       if (id) WriteSysManuscriptModal.openSettings(parseInt(id, 10));
     });
-    // Daily tasks lives on the landing page (home.js view=daily) — leave
+    // Daily tasks lives on the landing page (home.mjs view=daily) — leave
     // the book at the TOP window so a framed panel doesn't nest the shell.
     const daily = document.getElementById('mc-daily');
     if (daily) {

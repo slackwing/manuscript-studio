@@ -76,7 +76,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
         .some(t => t.textContent === 'SearchMe42'), null, { timeout: 10000 });
     check('new pad card appears after close (title saved)', true);
     // The pad card's preview must wear its clamped small-serif style — the
-    // class emitted by home.js and the rule in home.css drifted apart once
+    // class emitted by home.mjs and the rule in home.css drifted apart once
     // (rename fallout) and previews blew up to full-size body text.
     const previewStyle = await page.evaluate(() => {
       const el = document.querySelector('.card-scratchpad .card-sketch');

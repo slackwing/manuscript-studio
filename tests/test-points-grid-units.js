@@ -1,4 +1,4 @@
-// Points grid SETTINGS (home.js POINTS_GRID) against the vendored
+// Points grid SETTINGS (home/points.mjs POINTS_GRID) against the vendored
 // grid-of-squares (web/vendor/tuft/) — pure, no browser. The settings must
 // reproduce the hand-rolled grid they replaced (2026-11-12):
 //   - greens (daily-board points) stack first, golds above, a carried-in
@@ -8,7 +8,7 @@
 //   - height 14, and 21 from 2026-11-12 on (bottom-aligned growth);
 //   - `today` is whatever the caller (the API) says.
 const GOS = require('../web/vendor/tuft/grid-of-squares.js');
-const { WriteSysHome } = require('../web/js/home.js');
+const { points: WriteSysHome } = require('../web/js/home/points.mjs'); // the grid's settings, as home.mjs mounts them
 
 let failed = false;
 const check = (n, ok, extra) => { console.log(`${ok ? '✅' : '❌'} ${n}${extra ? ' — ' + extra : ''}`); if (!ok) failed = true; };
@@ -72,7 +72,7 @@ check('21 tall from 2026-11-12 on', GOS.heightOn(base, '2026-11-12') === 21 && G
   const today = '2026-11-10';
   const vm = GOS.layout(S(today), [
     { date: '2026-11-09', type: 'daily', count: 15 },   // 1 green rolls into today
-    { date: '2026-11-10', type: 'daily', count: 3 },    // added first, as home.js does
+    { date: '2026-11-10', type: 'daily', count: 3 },    // added first, as home.mjs does
     { date: '2026-11-10', type: 'other', count: 2 },
   ], 40);
   const d0 = col(vm, today);

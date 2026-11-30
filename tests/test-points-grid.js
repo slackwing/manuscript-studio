@@ -1,5 +1,5 @@
 // Points grid (landing page, above Manuscripts) — tuft's grid-of-squares
-// (vendored, web/vendor/tuft/) mounted with home.js's POINTS_GRID settings:
+// (vendored, web/vendor/tuft/) mounted with home/points.mjs's POINTS_GRID settings:
 // columns = days, one square = 1 point, green (scored on a daily-tasks-board
 // task, 049) stacks first, gold (any other) above; today ~80% across with
 // future columns to its right. THE QUIRK: a day shows at most its column
@@ -13,7 +13,7 @@
 const { chromium } = require('playwright');
 const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, seedNote } = require('./test-utils');
 const GOS = require('../web/vendor/tuft/grid-of-squares.js');
-const { WriteSysHome } = require('../web/js/home.js');
+const { points: WriteSysHome } = require('../web/js/home/points.mjs'); // the grid's settings, as home.mjs mounts them
 const HOME_URL = new URL('home.html', TEST_URL).href;
 const psql = require('./test-utils').sql; // the tests' one SQL helper
 const DAY = 86400000;

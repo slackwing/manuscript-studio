@@ -1,7 +1,7 @@
 // The house icon set — ONE definition per icon, sized at the call site.
 // Plain script (loads before everything else); scratchpad modules reach it
 // via window.WriteSysIcons since they run in the same document.
-// DRY: home.js card-del, editor-core sn-trash, note-ref trash and the
+// DRY: home.mjs card-del, editor-core sn-trash, note-ref trash and the
 // range-delete gutter button all draw THIS trash — never paste a new copy
 // (and never an emoji: platform emoji fonts render clipped/off-center).
 (function () {

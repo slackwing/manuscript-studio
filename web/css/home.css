@@ -313,7 +313,7 @@ body.home-page {
    page's look — 10px cells, 2px gaps, the daily check's gold, the daily
    green (#74b355), the same empty grey and TODAY marker — so nothing is
    overridden here; theme via the --gos-* custom properties if that changes.
-   Settings (types, heights, bulldozing) live in home.js POINTS_GRID. */
+   Settings (types, heights, bulldozing) live in home/points.mjs POINTS_GRID. */
 #settings-link { display: inline-flex; align-items: center; color: #8a8378; margin-right: 4px; }
 #settings-link:hover { color: #57503f; }
 
