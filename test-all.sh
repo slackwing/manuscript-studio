@@ -31,6 +31,7 @@ FAST_TESTS=(
   test-no-new-sleeps
   test-release-notes
   test-one-escaper
+  test-one-selection
   test-outline-units
   test-history-colours-units
   test-suggestion-store-units

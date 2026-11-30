@@ -284,10 +284,9 @@
     url.searchParams.set('scroll_to', sentenceId);
     window.history.replaceState(null, '', url.toString());
 
-    if (R && R.patchSentenceInPlace && R.patchSentenceInPlace(sentenceId)) {
-      document.querySelectorAll(`.sentence[data-sentence-id="${CSS.escape(sentenceId)}"]`)
-        .forEach((el) => el.classList.add('selected'));
-    }
+    // The edited sentence shows selected — the id with it (it used to get
+    // the grey only, leaving the id on whatever was selected before).
+    if (R && R.patchSentenceInPlace && R.patchSentenceInPlace(sentenceId)) R.select(sentenceId);
     if (deferredRefresh) {
       await R.refreshAfterRelogin();
       holdPinned();

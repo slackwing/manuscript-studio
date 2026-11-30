@@ -96,9 +96,7 @@ const WriteSysNotes = {
     const renderer = window.WriteSysRenderer;
     const fragments = document.querySelectorAll(`.sentence[data-sentence-id="${id}"]`);
     if (fragments.length === 0) return;
-    document.querySelectorAll('.sentence.selected').forEach(s => s.classList.remove('selected'));
-    fragments.forEach(f => f.classList.add('selected'));
-    if (renderer) { renderer.currentSelectedSentenceId = id; if (renderer.rememberPosition) renderer.rememberPosition(id); }
+    if (renderer) renderer.select(id, { remember: true });
     // sentenceMap has the full text; fragments[0] may only be a fragment.
     const fullText = (renderer && renderer.sentenceMap && renderer.sentenceMap[id])
       || fragments[0].textContent;
@@ -733,11 +731,7 @@ const WriteSysNotes = {
       container.classList.remove('visible');
     }
 
-    document.querySelectorAll('.sentence.selected').forEach(s => s.classList.remove('selected'));
-
-    if (window.WriteSysRenderer) {
-      window.WriteSysRenderer.currentSelectedSentenceId = null;
-    }
+    if (window.WriteSysRenderer) window.WriteSysRenderer.clearSelection();
 
     this.currentSentenceId = null;
     this.currentSentenceText = '';

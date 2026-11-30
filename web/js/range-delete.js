@@ -124,15 +124,14 @@ const WriteSysRangeDelete = {
     // The range REPLACES the single click-select: drop it from the
     // renderer too, or a later click on the anchor reads as a re-click
     // and opens suggest-edit on a sentence that no longer looks selected.
+    // (The app's own click-select may have grayed a sentence under the
+    // pointer — wrapped spans have big hitboxes — and the range is the only
+    // selection visual while the mode is on.)
     const R = window.WriteSysRenderer;
-    if (R) R.currentSelectedSentenceId = null;
+    if (R) R.clearSelection();
     const set = new Set(this.range);
     document.querySelectorAll('.sentence[data-sentence-id]').forEach((el) => {
       if (set.has(el.dataset.sentenceId)) el.classList.add('range-selected');
-      // The app's own click-select may have grayed a sentence under the
-      // pointer (wrapped spans have big hitboxes) — the range is the only
-      // selection visual while the mode is on.
-      el.classList.remove('selected');
     });
     document.body.classList.add('range-delete-mode');
     this.showTrash();
@@ -290,7 +289,7 @@ const WriteSysRangeDelete = {
     }
     this.exit();
     const r = window.WriteSysRenderer;
-    if (r) r.currentSelectedSentenceId = null; // the re-render drops the gray
+    if (r) r.clearSelection(); // the re-render drops the gray
     const S = window.WriteSysSuggestions;
     if (S && r) await S.loadForMigration(r.currentMigrationID);
     // A reviewer's deletions are accepted right away — the viewer's own

@@ -58,8 +58,7 @@ function restoreScrollFromURL(explicit) {
       el.scrollIntoView({ behavior: 'auto', block: 'center' });
       if (want.select) {
         // Also mark it selected so the user instantly sees what changed.
-        document.querySelectorAll(`.sentence[data-sentence-id="${escaped}"]`).forEach(s => s.classList.add('selected'));
-        if (window.WriteSysRenderer) window.WriteSysRenderer.currentSelectedSentenceId = target;
+        if (window.WriteSysRenderer) window.WriteSysRenderer.select(target);
       } else {
         // Where you were: a flash says "here", the click semantics stay.
         el.classList.add('flash-highlight');

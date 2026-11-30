@@ -514,10 +514,7 @@ const WriteSysRenderer = {
     if (selectSentenceId) {
       // Mark the just-edited sentence as selected so the user sees what
       // changed even before the diff catches their eye.
-      document.querySelectorAll(`.sentence[data-sentence-id="${CSS.escape(selectSentenceId)}"]`).forEach(el => {
-        el.classList.add('selected');
-      });
-      this.currentSelectedSentenceId = selectSentenceId;
+      this.select(selectSentenceId);
     }
 
     // Pagination is now COMPLETE (paged.preview resolved above), so page
@@ -696,6 +693,20 @@ const WriteSysRenderer = {
   // its own URL, so the hash alone would not survive a refresh there), and
   // into the shell's hash (#tab=m1&at=<id> — a copyable link to the spot).
   // restoreScrollFromURL (position-restore.js) reads them back on load.
+  // THE click-selected sentence: its id here and the grey .selected on
+  // every fragment of it, set and cleared together — only here (reader
+  // review F9: nine writers in six files, and the two halves drifted).
+  // remember: also the reading position (#at / ms_at).
+  select(sentenceId, { remember = false } = {}) {
+    document.querySelectorAll('.sentence.selected').forEach((s) => s.classList.remove('selected'));
+    if (sentenceId) {
+      document.querySelectorAll(`.sentence[data-sentence-id="${CSS.escape(sentenceId)}"]`).forEach((s) => s.classList.add('selected'));
+    }
+    this.currentSelectedSentenceId = sentenceId || null;
+    if (sentenceId && remember) this.rememberPosition(sentenceId);
+  },
+  clearSelection() { this.select(null); },
+
   rememberPosition(sentenceId) {
     if (!sentenceId) return;
     try {
@@ -861,18 +872,7 @@ const WriteSysRenderer = {
           return;
         }
 
-        if (this.currentSelectedSentenceId) {
-          document.querySelectorAll(`.sentence[data-sentence-id="${this.currentSelectedSentenceId}"]`).forEach(fragment => {
-            fragment.classList.remove('selected');
-          });
-        }
-
-        document.querySelectorAll(`.sentence[data-sentence-id="${sentenceId}"]`).forEach(fragment => {
-          fragment.classList.add('selected');
-        });
-
-        this.currentSelectedSentenceId = sentenceId;
-        this.rememberPosition(sentenceId);
+        this.select(sentenceId, { remember: true });
 
         if (window.WriteSysNotes) {
           // sentenceMap has the full text; the clicked span may be a fragment.
@@ -1078,18 +1078,7 @@ const WriteSysRenderer = {
   handleRainbowBarClick(sentenceId, noteId, color) {
     console.log(`Rainbow bar clicked: sentence=${sentenceId}, note=${noteId}, color=${color}`);
 
-    if (this.currentSelectedSentenceId) {
-      document.querySelectorAll(`.sentence[data-sentence-id="${this.currentSelectedSentenceId}"]`).forEach(fragment => {
-        fragment.classList.remove('selected');
-      });
-    }
-
-    document.querySelectorAll(`.sentence[data-sentence-id="${sentenceId}"]`).forEach(fragment => {
-      fragment.classList.add('selected');
-    });
-
-    this.currentSelectedSentenceId = sentenceId;
-    this.rememberPosition(sentenceId);
+    this.select(sentenceId, { remember: true });
 
     // MOBILE (≤1239px): the margin is hidden — the sentence's notes live in
     // the suggest-edit view's stack. A bar tap opens that view for the
