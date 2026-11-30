@@ -11,7 +11,7 @@
    the sketch-sel-modal look, shared by home page and book page. New unique
    selectors only; no interaction with the responsive blocks above. */
 #msm-overlay {
-  position: fixed; inset: 0; z-index: 4000;
+  position: fixed; inset: 0; z-index: var(--z-settings-dialog);
   background: rgba(30, 26, 18, 0.45);
   display: flex; align-items: center; justify-content: center;
 }
@@ -126,7 +126,7 @@
   position: absolute;
   top: calc(100% + 3px);
   right: 0;
-  z-index: 1300;
+  z-index: var(--z-menu-over);
   background: #fff;
   border: 1px solid #c9c2b2;
   border-radius: 6px;
@@ -154,7 +154,7 @@
    with the two insert actions. */
 #insert-menu {
   position: absolute;
-  z-index: 1200;
+  z-index: var(--z-menu);
   background: #fff;
   border: 1px solid #c9c2b2;
   box-shadow: 0 8px 24px -10px rgba(20, 16, 8, 0.5);
@@ -208,7 +208,7 @@
 #import-docx-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-dialog);
   background: rgba(30, 26, 18, 0.45);
   display: flex;
   align-items: center;

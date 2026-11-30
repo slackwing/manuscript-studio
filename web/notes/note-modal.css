@@ -10,7 +10,7 @@
 .nm-overlay {
   position: fixed;
   inset: 0;
-  z-index: 25000;
+  z-index: var(--z-note-modal);
   background: rgba(20, 16, 8, 0.45);
   display: flex;
   align-items: flex-start;
@@ -24,7 +24,7 @@
 .nm-card-sub { margin-top: auto; font-size: 11px; color: #8a8378; }
 .nm-hint {
   position: fixed;
-  z-index: 25001;
+  z-index: calc(var(--z-note-modal) + 1);
   pointer-events: none;
 }
 .nm-hint-page {

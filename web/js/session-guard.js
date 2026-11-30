@@ -24,7 +24,9 @@
 (function () {
   'use strict';
 
-  const Z = 30000; // above the scratchpad modal (20000) and note float (21000+)
+  // The --z-session layer (book/01-tokens.css: above the scratchpad modal and
+  // the note float); the number is for a page without the tokens sheet.
+  const Z = 'var(--z-session, 30000)';
 
   let overlay = null;
   let resolvers = [];

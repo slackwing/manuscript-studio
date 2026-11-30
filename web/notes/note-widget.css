@@ -273,7 +273,7 @@
   /* Above the scratchpad overlay (20000), the note float (21000) and the
      note modal (25000, note-modal.css) — these menus open from a note in
      any of them. */
-  z-index: 26000;
+  z-index: var(--z-popover);
   width: 220px;
   background: #fff;
   border: 1px solid #ccc;
@@ -909,7 +909,7 @@
    tags matching the typed prefix, most-used first, with live counts. */
 .tag-suggest {
   position: absolute;
-  z-index: 30000;
+  z-index: var(--z-suggest);
   min-width: 120px;
   background: #fff;
   border: 1px solid #c9c2b2;

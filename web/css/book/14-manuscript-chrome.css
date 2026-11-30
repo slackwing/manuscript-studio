@@ -9,7 +9,7 @@
   /* left: set by JS (positionGutters) so this info header sits directly above
      the outline in the same left band. */
   width: var(--gutter-band-width);
-  z-index: 100;
+  z-index: var(--z-raised);
   /* Bottom rule lives on .pane-tabs (content width — flush with the text,
      not the box padding), so the box needs almost no bottom padding. */
   padding: 16px 12px 2px 18px;

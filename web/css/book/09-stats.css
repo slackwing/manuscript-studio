@@ -11,7 +11,7 @@
   width: var(--gutter-band-width);
   max-height: calc(100vh - 162px);
   overflow-y: auto;
-  z-index: 100;
+  z-index: var(--z-raised);
   /* Top padding mirrors the outline's: air below the tab row + rule. */
   padding: 8px 12px 12px 18px;
   display: none;
@@ -142,7 +142,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10002;
+  z-index: var(--z-sketch-select);
 }
 #sketch-sel-modal .ssm-box {
   background: #fff;

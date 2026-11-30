@@ -67,6 +67,31 @@
      2026-11-30). */
   --accent: #2a6fb0;
 
+  /* Stacking (2026-11-30): every layer above the page, bottom to top — the
+     one list an overlay picks its place from, by name. The values are what
+     each rule had before it had a name. A box over its own backdrop is
+     calc(var(--z-…) + 1). */
+  --z-raised: 100;            /* margins, the manuscript chrome, the history popup */
+  --z-book-dialog: 200;       /* the suggestion modal (its backdrop; the box is +1) */
+  --z-tab-panels: 800;        /* shell: the panels under the tab strip */
+  --z-split-divider: 900;     /* shell: the split's divider */
+  --z-dialog: 1000;           /* import overlays (scratchpad import, .docx) */
+  --z-menu: 1200;             /* the insert menu, the chapter prompt */
+  --z-menu-over: 1300;        /* the chrome's menus (.mc-menu) */
+  --z-settings-dialog: 4000;  /* the manuscript settings modal */
+  --z-pane-overlay: 5000;     /* shell: a pane's overlay layer (#ms-pane-overlay) */
+  --z-tab-strip: 9999;        /* shell: the tab strip */
+  --z-controls: 10000;        /* the book's floating controls */
+  --z-controls-over: 10001;   /* the stale-migration banner; the global-search dropdown */
+  --z-sketch-select: 10002;   /* the sketch-from-selection modal */
+  --z-modal: 20000;           /* the scratchpad modal, the landing's note overlay */
+  --z-modal-float: 21000;     /* a note floating over the scratchpad modal; the phone's suggestion modal */
+  --z-note-modal: 25000;      /* the note modal (its hint is +1) */
+  --z-popover: 26000;         /* the note's link popover */
+  --z-suggest: 30000;         /* tag autocomplete */
+  --z-session: 30000;         /* the session-expired overlay (session-guard.js) */
+  --z-veil: 40000;            /* the mantras veil, over everything */
+
   /* Neutral colors */
   --sticky-default: #e8e8e8;     /* Default grey (no note) */
 

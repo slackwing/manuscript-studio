@@ -419,7 +419,7 @@ body.home-page {
 .na-note-overlay {
   position: fixed;
   inset: 0;
-  z-index: 20000;
+  z-index: var(--z-modal);
   background: rgba(30, 26, 18, 0.5);
   display: flex;
   align-items: center;

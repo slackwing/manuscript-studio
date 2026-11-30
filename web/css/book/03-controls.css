@@ -11,7 +11,7 @@
   height: 52px;
   box-sizing: border-box;
   padding: 0 20px;
-  z-index: 10000;
+  z-index: var(--z-controls);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -43,7 +43,7 @@
   top: 48px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 10001;
+  z-index: var(--z-controls-over);
   display: flex;
   align-items: center;
   gap: 12px;
