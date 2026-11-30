@@ -299,6 +299,16 @@ window.WriteSysTabs = (function () {
     render();
   };
 
+  // A pad panel lets go only once its work is saved: a failed save keeps
+  // the tab (its status shows the retry), so × never discards writing.
+  const panelLetsGo = async (key) => {
+    const frame = panels.get(key);
+    let ed = null;
+    try { ed = frame && frame.contentWindow && frame.contentWindow.WriteSysScratchpad; } catch (e) { return true; }
+    if (!ed || typeof ed.isDirty !== 'function' || !ed.isDirty()) return true;
+    try { return !!(await ed.saveNow()); } catch (e) { return false; }
+  };
+
   // Destroy a panel; a live pad flushes its save first (same-origin reach-in).
   const destroyPanel = async (key) => {
     const frame = panels.get(key);
@@ -643,8 +653,9 @@ window.WriteSysTabs = (function () {
   // flush first); the pane falls back to its next most recent tab — the
   // right pane collapsing the split when its last tab goes. On a
   // standalone book page, closing your own tab goes home.
-  const closeTab = (p) => {
+  const closeTab = async (p) => {
     const k = keyOf(p);
+    if (SHELL && !(await panelLetsGo(k))) return;
     const i = mru.indexOf(k);
     if (i >= 0) mru.splice(i, 1);
     unpin(p.type, p.id); // write() prunes the right set + re-seats actives

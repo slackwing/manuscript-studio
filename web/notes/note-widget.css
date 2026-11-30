@@ -75,3 +75,9 @@
   color: #999;
   font-style: italic;
 }
+
+/* A change that did not reach the server (buildNoteElement saveText /
+   apiHandlers): a red ring until the retry succeeds. */
+.sticky-note.save-failed {
+  box-shadow: 0 0 0 2px #c0392b, 2px 2px 4px rgba(0, 0, 0, 0.1);
+}

@@ -1315,9 +1315,10 @@ p.section-break {
 
 /* Manuscript picker popover (shared by every note's link chip). */
 .note-linkpop {
-  /* Above the scratchpad overlay (20000) and the note float (21000) so the
-     picker is clickable when opened from a float. */
-  z-index: 22000;
+  /* Above the scratchpad overlay (20000), the note float (21000) and the
+     note modal (25000, note-modal.css) — these menus open from a note in
+     any of them. */
+  z-index: 26000;
   width: 220px;
   background: #fff;
   border: 1px solid #ccc;

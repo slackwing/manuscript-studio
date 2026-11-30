@@ -308,6 +308,35 @@ const deferred = () => { let res, rej; const p = new Promise((a, b) => { res = a
     s.destroy();
   }
 
+  // ---- autosaver-draft-on-failure-only (the pad doc's draft net) ----------
+  {
+    const el = makeStatusEl();
+    const KEY = 'test-draft-failure-only';
+    let value = 'd1';
+    let failing = false;
+    let reads = 0;
+    const s = EP.createAutosaver({
+      getValue: () => { reads += 1; return value; }, initialValue: 'd0', statusEl: el,
+      draftKey: KEY, draftOnFailureOnly: true,
+      save: async () => { if (failing) { const e = new Error('down'); e.status = 500; throw e; } },
+    });
+    s.poke();
+    check('draftOnFailureOnly: a keystroke writes no draft', localStorage.getItem(KEY) === null);
+    check('draftOnFailureOnly: …and does not serialize the value', reads === 0, String(reads));
+    s.writeDraft();
+    check('writeDraft: mirrors the unsaved value on demand', (JSON.parse(localStorage.getItem(KEY)) || {}).t === 'd1');
+    await clock.tick(1300); // save succeeds
+    check('draftOnFailureOnly: a successful save clears the draft', localStorage.getItem(KEY) === null);
+    s.writeDraft();
+    check('writeDraft: nothing unsaved → no draft', localStorage.getItem(KEY) === null);
+    failing = true; value = 'd2';
+    s.poke();
+    await clock.tick(1300); // fails
+    check('draftOnFailureOnly: a failed save writes the draft', (JSON.parse(localStorage.getItem(KEY)) || {}).t === 'd2');
+    s.destroy();
+    localStorage.removeItem(KEY);
+  }
+
   // ---- readdraft-expiry (:206–217) ----------------------------------------
   {
     localStorage.setItem('rd-fresh', JSON.stringify({ t: 'words', at: Date.now() - 1000 }));

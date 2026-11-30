@@ -591,11 +591,16 @@ const WriteSysNotes = {
   // phase 3): REMOVE it from this sentence — it stays everywhere else. On
   // its last placement the trash deletes, as always.
   async removeOrDeleteNote(note) {
-    let total = 0;
+    // Unknown placements never mean "last one": a failed lookup stops here.
+    let total;
     try {
       const p = await window.WriteSysNoteAPI.placements(note.note_id);
       total = (p.sentences || []).length + (p.scratchpads || []).filter((s) => s.live).length;
-    } catch (e) { total = 0; }
+    } catch (e) {
+      console.error('Failed to read note placements:', e);
+      alert('Could not remove the note — try again');
+      return;
+    }
     if (total <= 1 || !note.sentence_id) return this.deleteNote(note.note_id);
     try {
       await window.WriteSysNoteAPI.detachSentence(note.note_id, note.sentence_id);
@@ -689,7 +694,9 @@ const WriteSysNotes = {
         note_id: apiResponse.note_id,
         sentence_id: sentenceId,
         color: color,
-        body: liveText,
+        // What the server has; text typed during the round trip is saved by
+        // the note itself (below), so a failure there is shown and retried.
+        body: initialNote,
         priority: (dims && dims.priority) || 'none',
         task_type: (dims && dims.task_type) || '',
         impact: (dims && dims.impact) || 'n/a',
@@ -722,7 +729,7 @@ const WriteSysNotes = {
           const end = newTextarea.value.length;
           newTextarea.setSelectionRange(end, end);
           if (sourceTextarea && (liveText || '') !== (initialNote || '')) {
-            this.saveNoteText(apiResponse.note_id, liveText);
+            newTextarea.dispatchEvent(new Event('ms:save-now'));
           }
         }
       }
@@ -835,59 +842,24 @@ const WriteSysNotes = {
     }
   },
 
+  // A colour change sends only the colour: re-sending the body would make
+  // a manager's recolour of someone else's note an attempt to edit its text
+  // (refused by the server).
   async updateNoteColor(noteId, color) {
     const note = this.notes.find(a => a.note_id === noteId);
     if (!note) return;
-
-    const response = await authenticatedFetch(`${this.apiBaseUrl}/notes/${noteId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sentence_id: this.currentSentenceId,
-        color: color,
-        body: note.body || null,
-        priority: note.priority || 'none',
-        flagged: note.flagged || false
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    return await response.json();
+    return window.WriteSysNoteAPI.update(noteId, { color });
   },
 
+  // Sends only the text (the PUT is a field patch: re-sending colour or
+  // priority would overwrite a change made meanwhile elsewhere). Rejects on
+  // failure — the note shows it is not saved and retries (buildNoteElement).
   async saveNoteText(noteId, noteText) {
     const note = this.notes.find(a => a.note_id === noteId);
     if (!note) return;
-
-    try {
-      const response = await authenticatedFetch(`${this.apiBaseUrl}/notes/${noteId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sentence_id: this.currentSentenceId,
-          color: note.color,
-          // '' — not null: the server reads a null body as "unchanged", so
-          // clearing a note's text never saved (and the default never came
-          // back, 2026-10-24).
-          body: noteText.trim(),
-          priority: note.priority || 'none',
-          flagged: note.flagged || false
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      note.body = noteText.trim() || null;
-
-    } catch (error) {
-      console.error('Failed to save note:', error);
-      alert('Failed to save note');
-    }
+    // '' — not null: the server reads a null body as "unchanged".
+    await window.WriteSysNoteAPI.update(noteId, { body: noteText.trim() });
+    note.body = noteText.trim() || null;
   },
 
   // Clicking the active priority toggles it off.

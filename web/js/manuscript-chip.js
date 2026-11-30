@@ -123,7 +123,8 @@
 
   // THE manuscript picker: a search-and-pick popover anchored to `anchorEl`.
   // Calls onPick(manuscript_id). (Keeps the .note-linkpop classes — their
-  // styles/z-index live in book.css and already layer above every modal.)
+  // styles and z-index live in book.css; tests/test-note-save-failures.js
+  // checks the menu is clickable over the note modal.)
   function openPicker(anchorEl, onPick, opts) {
     opts = opts || {};
     document.querySelectorAll('.note-linkpop').forEach((el) => el.remove());

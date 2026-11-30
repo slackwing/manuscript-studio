@@ -121,6 +121,8 @@ FAST_TESTS=(
 
 SLOW_TESTS=(
   test-multiuser-roles
+  test-note-save-failures
+  test-pad-close-guard
   test-manuscript-lifecycle
   test-anchor-gutter
   test-canonize-compose

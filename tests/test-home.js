@@ -102,8 +102,9 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
     await page.click('.gs-item');
     // The link router (tabs.js, 2026-09-11) opens the pick as a TAB in the
     // shell — a live panel, never a navigation away from home.html.
-    await page.waitForSelector('#ms-tab-panels iframe[src*="manuscript_id"].active', { timeout: 30000 });
-    const picked = page.frames().find((f) => f.url().includes('manuscript_id'));
+    const pickedEl = await page.waitForSelector('#ms-tab-panels iframe[src*="manuscript_id"].active', { timeout: 30000 });
+    // From the element: a frame's url() can still read about:blank here.
+    const picked = await pickedEl.contentFrame();
     await picked.waitForSelector('.sentence', { timeout: 30000 });
     check('picking a manuscript opens it as a tab (shell URL, live panel)',
       /home\.html/.test(page.url()) && /#tab=m\d+/.test(page.url()), page.url());

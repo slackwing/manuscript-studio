@@ -1,24 +1,22 @@
 /**
- * note-widget.js — the placement-agnostic note widget (NOTES_PLAN.md Phase 1c).
+ * note-widget.js — THE note component. Every place a note shows (book margin,
+ * pad float and block, modal, landing / board / daily tiles, mantras veil)
+ * mounts buildNoteElement; a context supplies data and handlers, never looks.
  *
- * buildNoteElement(note, handlers, opts) renders the EXACT sticky-note DOM the
- * manuscript margin uses (same classes → same book.css styling), but wired to
- * INJECTED handlers instead of the manuscript margin's cache/rainbow flow. This
- * is what the scratchpad float (Phase 2) and the landing card (Phase 3) mount,
- * so all three read as one component.
+ *   note      — { note_id, color, body, default_body, priority, task_type,
+ *                 impact, blocked, tags:[{tag_id,tag_name}], manuscript_id,
+ *                 manuscript_name, pinned_at }
+ *   handlers  — { onSaveText(text) → Promise (rejects when the text was not
+ *                 saved: the note shows it and retries), onColor(color),
+ *                 onDims(patch: {task_type}|{priority}|{impact}|{blocked}),
+ *                 onDelete(), onComplete(), onScorePoints(points),
+ *                 onAddTag(name), onRemoveTag(tagId), onLinkManuscript(id),
+ *                 onUnlinkManuscript(), onFocus(), onBlur(), onInput(value),
+ *                 onCommit() }  (all optional)
+ *   opts      — { showDelete, showComplete, lockBody }
  *
- * Every context — manuscript margin, scratchpad float, landing card — mounts
- * THIS component, so a feature added here lands identically everywhere.
- * Location differences are expressed as handlers/flags, never forks.
- *
- *   note      — { note_id, color, body, priority, flagged, tags:[{tag_id,tag_name}],
- *                 manuscript_id, manuscript_name }
- *   handlers  — { onSaveText(text), onColor(color), onDims(patch) — patch is any of
- *                 {task_type}/{priority}/{impact}/{blocked},
- *                 onDelete(), onComplete(), onScorePoints(points), onAddTag(name), onRemoveTag(tagId),
- *                 onLinkManuscript(id), onUnlinkManuscript(),
- *                 onFocus(), onBlur() }  (all optional)
- *   opts      — { collapsed:false, colors:[...], showComplete:true }
+ * apiHandlers / mountLiveNote bind the component to WriteSysNoteAPI for every
+ * host outside the book margin and the pads.
  *
  * Text always goes in via `.value` / `.textContent` — never innerHTML — as the
  * manuscript widget does (stored-XSS defense; see test-xss-annotation.js).
@@ -539,7 +537,11 @@
         count = 1;
         timer = setTimeout(() => { el.classList.remove('confirming'); count = 0; }, 2000);
       } else {
+        // Back to unarmed: if the action fails and the element stays, the
+        // next try asks for confirmation again.
         clearTimeout(timer);
+        el.classList.remove('confirming');
+        count = 0;
         action();
       }
     });
@@ -557,6 +559,15 @@
     if ((touchedAt.get(id) || 0) > now - 20000) return;
     touchedAt.set(id, now);
     api.touch(id);
+  }
+
+  // A note whose last change did not reach the server says so: a red ring and
+  // a tooltip. Cleared by the next successful save.
+  function markSaveFailed(noteEl, failed) {
+    if (!noteEl) return;
+    noteEl.classList.toggle('save-failed', !!failed);
+    if (failed) noteEl.setAttribute('title', 'Not saved — will retry');
+    else if (noteEl.getAttribute('title') === 'Not saved — will retry') noteEl.removeAttribute('title');
   }
 
   function buildNoteElement(note, handlers, opts) {
@@ -657,8 +668,11 @@
     }
     const ta = noteEl.querySelector('.note-input');
     if (ta) {
-      ta.value = note.body || '';
-      ta.textContent = note.body || ''; // the default value too: the note's text is readable as text (hasText, innerText), not only as a value
+      // unsavedBody: text whose save failed — it survives a re-render (the
+      // host rebuilds from the same note object) until a save succeeds.
+      const shownBody = note.unsavedBody != null ? note.unsavedBody : (note.body || '');
+      ta.value = shownBody;
+      ta.textContent = shownBody; // the default value too: the note's text is readable as text (hasText, innerText), not only as a value
       // 052: a blank note shows its DEFAULT (fill-ins / first words) as the
       // placeholder — typing replaces it, clearing brings it back.
       ta.placeholder = note.default_body || 'Write a note...';
@@ -674,6 +688,34 @@
     const commit = () => handlers.onCommit && handlers.onCommit();
     let saveTimer;
     if (ta) {
+      // The note owns whether its text is saved. savedBody is what the
+      // server last CONFIRMED; a host's onSaveText returns a promise that
+      // rejects on failure. A failed save leaves savedBody alone — the note
+      // shows it is not saved, and the next debounce, blur or re-login sends
+      // the text again. Only the latest save's outcome counts.
+      let savedBody = note.body || null;
+      let saveSeq = 0;
+      const saveText = () => {
+        const normalized = ta.value.trim() || null;
+        if (normalized === savedBody || !handlers.onSaveText) return;
+        const seq = ++saveSeq;
+        const result = handlers.onSaveText(ta.value);
+        if (!result || typeof result.then !== 'function') { savedBody = normalized; return; }
+        const sent = ta.value;
+        result.then(() => {
+          if (seq !== saveSeq) return;
+          savedBody = normalized;
+          delete note.unsavedBody;
+          markSaveFailed(noteEl, false);
+        }, (err) => {
+          if (seq !== saveSeq) return;
+          console.warn('note text not saved:', err && err.message ? err.message : err);
+          note.unsavedBody = sent;
+          markSaveFailed(noteEl, true);
+          document.addEventListener('ms:session-restored', saveText, { once: true });
+        });
+      };
+      if (note.unsavedBody != null) markSaveFailed(noteEl, true);
       ta.addEventListener('focus', () => { touchRecent(note); handlers.onFocus && handlers.onFocus(); });
       ta.addEventListener('blur', () => handlers.onBlur && handlers.onBlur());
       ta.addEventListener('input', () => {
@@ -682,14 +724,16 @@
         // returns true it handled this input and we skip the debounced save.
         if (handlers.onInput && handlers.onInput(ta.value) === true) { clearTimeout(saveTimer); return; }
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => handlers.onSaveText && handlers.onSaveText(ta.value), 1000);
+        saveTimer = setTimeout(saveText, 1000);
       });
       ta.addEventListener('blur', () => {
         commit();
         clearTimeout(saveTimer);
-        const normalized = ta.value.trim() || null;
-        if (normalized !== (note.body || null)) handlers.onSaveText && handlers.onSaveText(ta.value);
+        saveText();
       });
+      // A host that put text into the note itself (the margin moving what
+      // was typed during a create round trip) asks for it to be saved now.
+      ta.addEventListener('ms:save-now', () => { clearTimeout(saveTimer); saveText(); });
     }
 
     // Pin (048): its own endpoint (not a note edit) — optimistic, reverted
@@ -1094,12 +1138,18 @@
     if (opts.placeholder) textarea.placeholder = opts.placeholder;
     const list = noteEl.querySelector('.tags-list');
 
+    // onCreate resolves with the created note; a rejection or no note means
+    // it was not created — the card says so and the next keystroke, colour
+    // or type tries again.
     let created = false;
     const create = async (dims) => {
       if (created || !opts.onCreate) return;
       created = true;
-      try { await opts.onCreate(textarea.value, dims || {}, textarea); }
-      catch (e) { created = false; }
+      let made = null;
+      try { made = await opts.onCreate(textarea.value, dims || {}, textarea); }
+      catch (e) { console.warn('note not created:', e && e.message ? e.message : e); }
+      created = !!made;
+      markSaveFailed(noteEl, !made);
     };
 
     // The dimension chips: a fixed default is a static chip (the host
@@ -1187,17 +1237,51 @@
   function apiHandlers(note, opts) {
     const A = window.WriteSysNoteAPI;
     const gone = () => { if (opts.onGone) opts.onGone(note); };
+    const el = () => opts.host && opts.host.querySelector(':scope > .sticky-note');
+    const failed = (what) => (err) => {
+      console.warn(`note ${note.note_id}: ${what} failed:`, err && err.message ? err.message : err);
+      markSaveFailed(el(), true);
+    };
     return {
-      onSaveText: (text) => { note.body = text.trim() || null; A.update(note.note_id, { body: text.trim() }).catch(() => {}); },
-      onColor: (color) => { note.color = color; A.update(note.note_id, { color }).catch(() => {}); mountLiveNote(opts.host, note, opts); },
-      onDims: (patch) => { Object.assign(note, patch); A.update(note.note_id, patch).catch(() => {}); const el = opts.host && opts.host.querySelector(':scope > .sticky-note'); if (el) updateDims(el, note); },
-      onDelete: () => { A.remove(note.note_id).catch(() => {}); gone(); },
-      onComplete: () => { A.complete(note.note_id).catch(() => {}); gone(); },
-      onScorePoints: (points) => { A.scorePoints(note.note_id, points).catch(() => {}); },
-      onAddTag: async (name) => { try { const r = await A.addTag(note.note_id, name); note.tags = (r && r.tags) || note.tags; } catch (e) { /* chips re-render from note */ } },
-      onRemoveTag: async (tagId) => { try { await A.removeTag(note.note_id, tagId); note.tags = (note.tags || []).filter((x) => x.tag_id !== tagId); } catch (e) { /* ditto */ } },
-      onLinkManuscript: async (mid) => { try { const r = await A.linkManuscript(note.note_id, mid); note.manuscript_id = r.manuscript_id || null; note.manuscript_name = r.manuscript_name || ''; } catch (e) { /* unchanged */ } },
-      onUnlinkManuscript: async () => { try { await A.linkManuscript(note.note_id, 0); note.manuscript_id = null; note.manuscript_name = ''; } catch (e) { /* unchanged */ } },
+      // Resolves once the server has the text; rejects otherwise (the note
+      // shows it and retries — see buildNoteElement's saveText).
+      onSaveText: async (text) => {
+        await A.update(note.note_id, { body: text.trim() });
+        note.body = text.trim() || null;
+      },
+      // Optimistic recolour, reverted if the server refuses.
+      onColor: (color) => {
+        const was = note.color;
+        note.color = color;
+        mountLiveNote(opts.host, note, opts);
+        A.update(note.note_id, { color }).catch((err) => {
+          note.color = was;
+          mountLiveNote(opts.host, note, opts);
+          failed('recolour')(err);
+        });
+      },
+      // Optimistic dims, reverted if the server refuses.
+      onDims: (patch) => {
+        const was = {};
+        Object.keys(patch).forEach((k) => { was[k] = note[k]; });
+        Object.assign(note, patch);
+        if (el()) updateDims(el(), note);
+        A.update(note.note_id, patch).catch((err) => {
+          Object.assign(note, was);
+          if (el()) updateDims(el(), note);
+          failed('change')(err);
+        });
+      },
+      // The note leaves its host only once the server agrees.
+      onDelete: () => { A.remove(note.note_id).then(gone, failed('delete')); },
+      onComplete: () => { A.complete(note.note_id).then(gone, failed('complete')); },
+      onScorePoints: (points) => { A.scorePoints(note.note_id, points).catch(failed('points')); },
+      // Tags and the manuscript link change note.* only once saved; the
+      // chips re-render from note.
+      onAddTag: async (name) => { try { const r = await A.addTag(note.note_id, name); note.tags = (r && r.tags) || note.tags; } catch (e) { failed('add tag')(e); } },
+      onRemoveTag: async (tagId) => { try { await A.removeTag(note.note_id, tagId); note.tags = (note.tags || []).filter((x) => x.tag_id !== tagId); } catch (e) { failed('remove tag')(e); } },
+      onLinkManuscript: async (mid) => { try { const r = await A.linkManuscript(note.note_id, mid); note.manuscript_id = r.manuscript_id || null; note.manuscript_name = r.manuscript_name || ''; } catch (e) { failed('link manuscript')(e); } },
+      onUnlinkManuscript: async () => { try { await A.linkManuscript(note.note_id, 0); note.manuscript_id = null; note.manuscript_name = ''; } catch (e) { failed('unlink manuscript')(e); } },
       onPinned: () => { if (opts.onPinned) opts.onPinned(note); },
     };
   }

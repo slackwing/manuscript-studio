@@ -239,11 +239,9 @@ const WriteSysHome = {
       W.criteriaMatches(f, n)
       && (!needle || (n.body || '').toLowerCase().includes(needle)));
     grid.innerHTML = '';
-    if (!matches.length) {
-      grid.innerHTML = '<div class="home-empty">No matching notes.</div>';
-      return;
-    }
+    if (!matches.length) grid.innerHTML = '<div class="home-empty">No matching notes.</div>';
     matches.forEach(n => grid.appendChild(this.noteCardEl(n)));
+    if (grid.dataset.noteGhost) this.mountNoteGhost(grid, 'notes');
   },
 
   // A note in a grid (2026-11-29): the tile is THE live note — the shared
@@ -270,7 +268,7 @@ const WriteSysHome = {
       const me = (window.currentSession && window.currentSession.username) || '';
       W.mountLiveNote(slot, n, {
         lockBody: !!(n.owner && me && n.owner !== me),
-        onGone: () => { tile.remove(); this.afterTileGone(); },
+        onGone: () => { tile.remove(); this.forgetNote(n.note_id); this.afterTileGone(); },
         onPinned: () => {},
       });
     } else {
@@ -288,9 +286,22 @@ const WriteSysHome = {
     ctxBtn.title = 'Open';
     ctxBtn.setAttribute('role', 'button');
     ctxBtn.tabIndex = 0;
+    // The caption opens the note modal (placements); the note itself is
+    // live — clicks in it edit.
+    const open = () => { if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(n.note_id); };
+    ctxBtn.addEventListener('click', open);
+    ctxBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     foot.appendChild(ctxBtn);
     tile.appendChild(foot);
     return tile;
+  },
+
+  // A note deleted / completed from its tile leaves the lists the views
+  // re-render from, so a filter change cannot bring it back as a live tile.
+  forgetNote(noteId) {
+    const drop = (list) => (list || []).filter((x) => x.note_id !== noteId);
+    if (this.data && this.data.notes) this.data.notes = drop(this.data.notes);
+    if (this.board && this.board.notes) this.board.notes = drop(this.board.notes);
   },
 
   // A tile left the grid (deleted / completed): the section counts and the
@@ -475,7 +486,6 @@ const WriteSysHome = {
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(e); });
     });
 
-    this.wireNoteCards(root);
 
     // "See all" / "← Home" links are plain hrefs: the tabs link router
     // (tabs.js) turns them into in-place view changes with history entries.
@@ -524,20 +534,6 @@ const WriteSysHome = {
         });
         this.reload();
       });
-    });
-  },
-
-  // Note card → the NOTE MODAL (notes/note-modal.js, 2026-11-25): the full
-  // note, editable, with a card per placement under it. (It used to "open
-  // in context" — with placements a note has no single source.)
-  wireNoteCards(root) {
-    // The caption under a tile opens the note modal (placements); the note
-    // itself is live — clicks in it edit.
-    root.querySelectorAll('.note-tile .note-tile-ctx[role="button"]').forEach(btn => {
-      const noteId = parseInt(btn.closest('.note-tile').dataset.noteId, 10);
-      const open = () => { if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(noteId); };
-      btn.addEventListener('click', open);
-      btn.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     });
   },
 
@@ -622,7 +618,6 @@ const WriteSysHome = {
     grid.innerHTML = '';
     (this.board.notes || []).forEach((n) => grid.appendChild(this.noteCardEl(n)));
     if (count) count.textContent = String((this.board.notes || []).length);
-    this.wireNoteCards(grid);
     this.mountNoteGhost(grid, 'board');
   },
 
@@ -657,7 +652,8 @@ const WriteSysHome = {
   async settleTyped(noteId, text, textarea) {
     const live = textarea && typeof textarea.value === 'string' ? textarea.value : null;
     if (live === null || live === (text || '') || !live.trim()) return;
-    try { await window.WriteSysNoteAPI.update(noteId, { body: live }); } catch (e) { /* the modal shows what the server has */ }
+    try { await window.WriteSysNoteAPI.update(noteId, { body: live }); }
+    catch (e) { console.warn(`note ${noteId}: text typed while it was created not saved:`, e && e.message ? e.message : e); }
   },
 
   // A note born on the board: POST api/boards/{id}/notes — the server makes
@@ -672,8 +668,7 @@ const WriteSysHome = {
       dims.color ? { color: dims.color } : {},
       text && text.trim() ? { body: text } : {},
       dims.task_type ? { task_type: dims.task_type, priority: dims.priority, impact: dims.impact } : {});
-    let made;
-    try { made = await this.api(`api/boards/${id}/notes`, { method: 'POST', body: JSON.stringify(payload) }); } catch (e) { return null; }
+    const made = await this.api(`api/boards/${id}/notes`, { method: 'POST', body: JSON.stringify(payload) });
     await this.settleTyped(made.note_id, text, textarea);
     await this.refreshBoardNotes();
     if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(made.note_id, { focus: true });
@@ -688,8 +683,7 @@ const WriteSysHome = {
     const api = window.WriteSysNoteAPI;
     if (!api) return null;
     const ctx = dims.task_type ? { task_type: dims.task_type, impact: dims.impact || 'n/a' } : {};
-    let made;
-    try { made = await api.create({ color: dims.color || 'yellow', body: text && text.trim() ? text : null, priority: dims.priority || 'none', ctx }); } catch (e) { return null; }
+    const made = await api.create({ color: dims.color || 'yellow', body: text && text.trim() ? text : null, priority: dims.priority || 'none', ctx });
     await this.settleTyped(made.note_id, text, textarea);
     await this.reload();
     if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(made.note_id, { focus: true });

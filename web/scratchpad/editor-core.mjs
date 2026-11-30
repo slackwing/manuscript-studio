@@ -32,27 +32,27 @@ import {
 } from './vendor/prosemirror.mjs';
 import { schema, modernizeDoc } from './schema.mjs?v=3';
 import { csrf, bookData, variationApi, uploadImage } from './api.mjs?v=2';
-import { scrollDiag } from './scroll.mjs?v=9';
+import { scrollDiag } from './scroll.mjs?v=10';
 import {
   SketchView, variationFlushers, dirtyVariations, refreshSketchSiblings,
-} from './sketch-view.mjs?v=12';
+} from './sketch-view.mjs?v=13';
 import {
   NoteRefView, NoteBlockView, buildNoteColorBar, noteColorGroups, noteCache, closeNoteFloat,
   setActiveView, getActiveView, setEditorTearingDown,
-} from './pad-notes.mjs?v=9';
+} from './pad-notes.mjs?v=10';
 import {
   insertBlockSafely, markActive, headingActive, inTable, inBlockquote,
   toggleBlockquote, buildTablePicker, buildSketchMenu,
-} from './menus.mjs?v=10';
+} from './menus.mjs?v=11';
 
 // Re-exports: the one public surface (modal.mjs and the unit tests import
 // ONLY from this module; the sibling modules are an internal layout).
 export { schema, modernizeDoc } from './schema.mjs?v=3';
 export { apiCall, bookData, variationApi, setCurrentScratchpadId } from './api.mjs?v=2';
-export { suspendScrollHolds } from './scroll.mjs?v=9';
-export { letterOf, parseVariationRef } from './sketch-view.mjs?v=12';
-export { findNormalized } from './pad-notes.mjs?v=9';
-export { fmtDeleted, insertBlockSafely } from './menus.mjs?v=10';
+export { suspendScrollHolds } from './scroll.mjs?v=10';
+export { letterOf, parseVariationRef } from './sketch-view.mjs?v=13';
+export { findNormalized } from './pad-notes.mjs?v=10';
+export { fmtDeleted, insertBlockSafely } from './menus.mjs?v=11';
 
 // ---------------------------------------------------------------- helpers
 
@@ -101,7 +101,21 @@ const listCommand = (listType) => (state, dispatch, view) => {
 export async function createScratchpadEditor(els, scratchpadId) {
   const data = await fetchJSON(`api/scratchpads/${scratchpadId}`, {}, false);
   const pad = data.scratchpad;
-  els.titleInput.value = pad.title;
+  // The doc's draft net: written when a save fails and when the page goes
+  // away unsaved (pagehide); restored here when it is newer than what the
+  // server has, then saved like any edit.
+  const draftKey = `ms-draft-pad-${scratchpadId}`;
+  const restored = (() => {
+    const d = window.WriteSysEditPane.readDraft(draftKey);
+    if (!d) return null;
+    try {
+      const v = JSON.parse(d.t);
+      if (v && v.doc && d.at > (Date.parse(pad.updated_at || '') || 0)) return v;
+    } catch (_) { /* unreadable draft: dropped below */ }
+    try { localStorage.removeItem(draftKey); } catch (_) {}
+    return null;
+  })();
+  els.titleInput.value = restored ? restored.title : pad.title;
   // Fresh per editor instance (the modal can open/close repeatedly).
   noteColorGroups.length = 0;
   // The note cache too: a note recolored BETWEEN pad opens (landing grid,
@@ -268,7 +282,7 @@ export async function createScratchpadEditor(els, scratchpadId) {
   };
   const li = schema.nodes.list_item;
   const state = EditorState.create({
-    doc: PMNode.fromJSON(schema, modernizeDoc(pad.doc)),
+    doc: PMNode.fromJSON(schema, modernizeDoc(restored ? restored.doc : pad.doc)),
     plugins: [
       history(),
       keymap({
@@ -354,8 +368,11 @@ export async function createScratchpadEditor(els, scratchpadId) {
   // The saver is created AFTER the normalization pass so its baseline is the
   // as-opened (normalized) doc: opening a pad never counts as an edit.
   docSaver = window.WriteSysEditPane.createAutosaver({
-    initialValue: docValue(),
+    // A restored draft is not what the server has: start dirty.
+    initialValue: restored ? null : docValue(),
     debounceMs: 1200,
+    draftKey,
+    draftOnFailureOnly: true,
     getValue: docValue,
     save: async (body) => {
       const r = await fetch(`api/scratchpads/${scratchpadId}`, {
@@ -374,6 +391,9 @@ export async function createScratchpadEditor(els, scratchpadId) {
     onDirty: (d) => { if (d) els.statusEl.textContent = 'Unsaved'; },
   });
   els.statusEl.textContent = 'Saved';
+  if (restored) docSaver.poke();
+  const onPageHide = () => { if (docSaver) docSaver.writeDraft(); };
+  window.addEventListener('pagehide', onPageHide);
 
   const onTitleInput = () => docSaver.poke();
   els.titleInput.addEventListener('input', onTitleInput);
@@ -431,6 +451,7 @@ export async function createScratchpadEditor(els, scratchpadId) {
       els.titleInput.removeEventListener('input', onTitleInput);
       els.imageInput.removeEventListener('change', onImage);
       document.removeEventListener('ms:session-restored', onSessionRestored);
+      window.removeEventListener('pagehide', onPageHide);
       // Conditional final save, then tear the saver down: a failure here
       // schedules a retry, and destroy() cancels it — at most ONE final
       // attempt, never a post-teardown retry.

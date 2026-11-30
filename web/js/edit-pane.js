@@ -33,7 +33,9 @@
   //                       doc's Saved/Saving…/Unsaved) map the pane's texts
   //                       ('', 'saving…', failure lines) onto theirs. statusEl
   //                       is still used for the 401 re-login link.
-  // returns { poke, flush, isDirty, destroy }
+  //   draftOnFailureOnly → with draftKey: no per-keystroke mirror; the draft
+  //                       is written when a save fails and on writeDraft().
+  // returns { poke, flush, isDirty, writeDraft, setSavedValue, destroy }
   function createAutosaver(opts) {
     const statusEl = opts.statusEl;
     const debounceMs = opts.debounceMs || 600;
@@ -125,8 +127,9 @@
       if (opts.onDirty) opts.onDirty(true);
       // Only serialize the value when a draft net actually exists — getValue
       // can be expensive per keystroke (the scratchpad doc saver serializes
-      // the whole ProseMirror doc).
-      if (opts.draftKey) draftWrite(opts.getValue());
+      // the whole ProseMirror doc, so it sets draftOnFailureOnly and writes
+      // its draft on failure and on pagehide via writeDraft()).
+      if (opts.draftKey && !opts.draftOnFailureOnly) draftWrite(opts.getValue());
       clearTimeout(t); clearRetry();
       t = setTimeout(save, debounceMs);
     };
@@ -152,6 +155,8 @@
       poke,
       flush: save,          // returns true when everything is saved
       isDirty: dirty,
+      // Mirror the unsaved value into the draft now (no-op when saved).
+      writeDraft() { if (dirty()) draftWrite(opts.getValue()); },
       setSavedValue(v) { lastSaved = v; },
       destroy() {
         destroyed = true; clearTimeout(t); clearRetry();

@@ -8,12 +8,12 @@
  */
 import { TextSelection } from './vendor/prosemirror.mjs';
 import { csrf, variationApi, bookData } from './api.mjs?v=2';
-import { holdScroll } from './scroll.mjs?v=9';
+import { holdScroll } from './scroll.mjs?v=10';
 import {
   lockScratchpadScroll, openNoteFloatFor,
   registerNoteRefView, unregisterNoteRefView,
   findNormalized, overlayYAtOffset,
-} from './pad-notes.mjs?v=9';
+} from './pad-notes.mjs?v=10';
 
 // letterOf(1) = 'A' — the SHARED formatter (edit-pane.js), re-exported for
 // this module's importers. import-scratchpad.js (classic script) uses the
@@ -423,6 +423,9 @@ export class SketchView {
     return this.preserveScroll(() => {
       this.selfHost = this.w.leftContent;
       this.selfHost.innerHTML = '';
+      // A frozen / superseded variation never opens for editing (its saves
+      // would be refused).
+      if (this.mode === 'edit' && this.readonly()) this.mode = 'preview';
       if (this.mode === 'edit') this.renderEdit(); else this.renderSelfPreview();
       if (this.compare != null) {
         const right = this.w.rightContent;
@@ -722,7 +725,23 @@ export class SketchView {
 
   // New variation BASED ON an existing one (the branch icon): next letter,
   // text copied, widget inserted right after this one.
+  // Actions that read the variation's SERVER text (place, branch) or change
+  // what may be saved (state, delete) first send the widget's unsaved text.
+  // Their buttons do not blur the textarea, so the blur flush never runs. A
+  // failed flush stops the action: the save status already says why.
+  async withFlushed(fn) {
+    if (!(await this.flush())) {
+      alert('The latest text is not saved yet — try again in a moment.');
+      return undefined;
+    }
+    return fn();
+  }
+
   async branchVariation(sourceId) {
+    return this.withFlushed(() => this.branchVariationNow(sourceId));
+  }
+
+  async branchVariationNow(sourceId) {
     try {
       const ctx = await variationApi.createFrom(sourceId);
       const pos = this.getPos();
@@ -744,6 +763,11 @@ export class SketchView {
   async placeVariation(variationId) {
     const sn = this.ctx.sketch;
     if (!sn.canon_variation_id || !sn.linked_manuscript_id) return;
+    return this.withFlushed(() => this.placeVariationNow(variationId));
+  }
+
+  async placeVariationNow(variationId) {
+    const sn = this.ctx.sketch;
     try {
       // Always a FRESH context: the widget's cached text can lag behind
       // API-side edits, and placing stale text would be silent data loss.
@@ -878,6 +902,10 @@ export class SketchView {
   // refresh this widget (clears peerCache; keeps an open compare), then the
   // siblings — their rails color-code every variation's state live.
   async applyState(variationId, state) {
+    return this.withFlushed(() => this.applyStateNow(variationId, state));
+  }
+
+  async applyStateNow(variationId, state) {
     try {
       await variationApi.setState(variationId, state);
       await this.refresh();
@@ -907,6 +935,11 @@ export class SketchView {
       ? 'Remove this widget?'
       : `Delete variation ${this.letter()}? It's soft-deleted — bring it back any time via the ⧉ Sketch ▾ menu → Restore…`;
     if (!window.confirm(label)) return;
+    // A restored variation must come back with everything typed in it.
+    if (!broken && !(await this.flush())) {
+      alert('The latest text is not saved yet — try again in a moment.');
+      return;
+    }
     // Soft-delete the variation first (a broken widget has no live variation to
     // delete). If the delete fails, keep the widget so nothing is lost.
     if (!broken && this.variationId) {

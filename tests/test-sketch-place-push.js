@@ -250,6 +250,26 @@ function setupBareRemote() {
   check('no empty-delete artifacts from the re-place',
     psql(`SELECT count(*) FROM suggested_change sc JOIN sentence s ON s.sentence_id=sc.sentence_id WHERE sc.user_id='${TEST_USERNAME}' AND trim(sc.text)='' AND s.text LIKE '%PLACEDMARK%'`) === '0');
 
+  // --- PLACE RIGHT AFTER TYPING: the button does not blur the textarea and
+  // the autosave is still debouncing; Place must send the latest text first,
+  // or it places the previous version (sketch-view withFlushed).
+  await page.waitForFunction(() => {
+    const ws = document.querySelectorAll('.sn-widget');
+    return ws.length && ws[ws.length - 1].querySelector('.sn-render.sn-clickable');
+  }, null, { timeout: 15000 });
+  await page.locator('.sn-widget .sn-render.sn-clickable').last().click();
+  await page.waitForSelector('.sn-widget textarea.sn-text', { timeout: 15000 });
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('PLACEDMARK alpha paragraph replacing the original region text IMMEDIATELY.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('PLACEDMARK beta second paragraph keeping its indent marker.');
+  const canonized3 = page.waitForResponse((r) => r.url().includes('/canonize') && r.ok(), { timeout: 30000 });
+  await page.locator('.sn-widget .sn-place').last().click();
+  await canonized3;
+  check('Place right after typing places the text just typed',
+    psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}' AND text LIKE '%IMMEDIATELY%'`) === '1');
+
   // Cleanup.
   psql(`DELETE FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);
   try { git('remote remove origin'); } catch (_) {}

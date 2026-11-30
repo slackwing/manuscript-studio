@@ -21,7 +21,7 @@
  */
 import { TextSelection } from './vendor/prosemirror.mjs';
 import { getCurrentScratchpadId } from './api.mjs?v=2';
-import { holdScroll } from './scroll.mjs?v=9';
+import { holdScroll } from './scroll.mjs?v=10';
 
 // ---- Scratchpad notes (NOTES_PLAN.md Phase 2, atomic) --------------------
 // Creating a note from a selection replaces the selected text with ONE atomic
@@ -553,7 +553,11 @@ function noteWidgetHandlers(noteId, note, cached, { hostEl, rerender, anchorEl }
   return {
     // '' — not null: the server reads a null body as "unchanged" (clearing
     // the text never saved).
-    onSaveText: (text) => { note.body = text.trim() || null; cached.body = note.body; trackWrite(noteId, api.update(noteId, { body: text.trim() })).catch(() => {}); },
+    // Resolves once the server has the text; a rejection reaches the note,
+    // which shows it is not saved and retries.
+    onSaveText: (text) => trackWrite(noteId, api.update(noteId, { body: text.trim() })).then(() => {
+      note.body = text.trim() || null; cached.body = note.body;
+    }),
     onColor: (color) => {
       note.color = color;
       recolorNote(noteId, color); // updates row + cache + all ref views (no doc edit)
