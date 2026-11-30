@@ -1224,3 +1224,38 @@ func TestMigration_FailureLeavesNotesOnTheLastGoodMigration(t *testing.T) {
 		t.Errorf("after the retry the note sits on %s, want %s", got, newTarget)
 	}
 }
+
+// Go review F4: a wholesale rewrite (nothing matches) parks every note on
+// the new first sentence, stale — never left behind on the old migration.
+func TestMigration_WholesaleRewriteParksNotesOnTheFirstSentence(t *testing.T) {
+	f := newFixture(t)
+	v1 := "Alpha beta gamma delta. Epsilon zeta eta theta."
+	v2 := "Completely different words here. Nothing at all in common now."
+	mID1 := runProcessor(t, f.ctx, f.processor, f.db, f.manuscriptID, "rw-v1", v1)
+	target := findSentenceIDByPrefix(t, f.ctx, f.pool, mID1, "Epsilon")
+	noteID := insertNote(t, f.ctx, f.db, target, f.username, "on the second sentence")
+	mID2 := runProcessor(t, f.ctx, f.processor, f.db, f.manuscriptID, "rw-v2", v2)
+	first := findSentenceIDByPrefix(t, f.ctx, f.pool, mID2, "Completely")
+	if got, conf := getPlacement(t, f.ctx, f.pool, noteID); got != first || conf == nil || *conf != 0 {
+		t.Errorf("note sits on %s (confidence %v), want the new first sentence %s at 0", got, conf, first)
+	}
+}
+
+// Go review F4: an emptied file is refused — the migration errors and the
+// notes stay on the last good migration.
+func TestMigration_EmptyCommitIsRefused(t *testing.T) {
+	f := newFixture(t)
+	mID1 := runProcessor(t, f.ctx, f.processor, f.db, f.manuscriptID, "empty-v1", "One sentence here. Another one there.")
+	target := findSentenceIDByPrefix(t, f.ctx, f.pool, mID1, "Another")
+	noteID := insertNote(t, f.ctx, f.db, target, f.username, "keep me")
+	id2, err := f.db.CreatePendingMigration(f.ctx, f.manuscriptID, "empty-v2", f.processor.SegmenterVersion())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.processor.Run(f.ctx, slog.Default(), id2, f.manuscriptID, "empty-v2", "main", "", nil); err == nil {
+		t.Fatal("an empty commit was migrated")
+	}
+	if got := getNoteSentenceID(t, f.ctx, f.pool, noteID); got != target {
+		t.Errorf("note moved to %q, want it to stay on %s", got, target)
+	}
+}

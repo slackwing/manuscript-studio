@@ -30,7 +30,7 @@ func TestPlanMigration_ForwardThenBackwardFallback(t *testing.T) {
 		{OldSentenceID: "o3", NewSentenceID: "n3", Similarity: 0.85},
 	}
 
-	plan := planMigration(old, matches)
+	plan := planMigration(old, matches, "")
 
 	want := map[string]plannedMove{
 		"o1": {NewSentenceID: "n1", Confidence: 1.0},
@@ -48,7 +48,7 @@ func TestPlanMigration_LeadingGapFallsForward(t *testing.T) {
 	matches := []sentence.SentenceMatch{
 		{OldSentenceID: "o3", NewSentenceID: "n3", Similarity: 1.0},
 	}
-	plan := planMigration(old, matches)
+	plan := planMigration(old, matches, "")
 	for _, id := range []string{"o1", "o2"} {
 		got, ok := plan[id]
 		if !ok || got.NewSentenceID != "n3" || got.Confidence != 0 {
@@ -65,7 +65,7 @@ func TestPlanMigration_EmptyTargetMatchTreatedAsGap(t *testing.T) {
 		{OldSentenceID: "o1", NewSentenceID: "n1", Similarity: 1.0},
 		{OldSentenceID: "o2", NewSentenceID: "", Similarity: 0.10},
 	}
-	plan := planMigration(old, matches)
+	plan := planMigration(old, matches, "")
 	if got := plan["o2"]; got.NewSentenceID != "n1" || got.Confidence != 0 {
 		t.Errorf("o2 = %+v, want backward-fallback to n1 conf 0", got)
 	}
@@ -74,14 +74,23 @@ func TestPlanMigration_EmptyTargetMatchTreatedAsGap(t *testing.T) {
 // With zero mapped targets there is nowhere to fall back to: the plan is
 // empty (this is exactly the case where changes_count and len(diff.Deleted)
 // diverge — see TestMigration_ChangesCountIsSubUnityPairingCount).
-func TestPlanMigration_NoMatchesMeansEmptyPlan(t *testing.T) {
+// Go review F4: nothing matched (a wholesale rewrite) — every old sentence
+// parks on the first new one at confidence 0 (stale), instead of being left
+// on a migration nothing reads again. With no new sentence there is
+// nowhere to go: the plan is empty (the processor refuses that commit).
+func TestPlanMigration_NoMatchesParksOnTheFirstNewSentence(t *testing.T) {
 	old := mkSentences("o1", "o2")
-	if plan := planMigration(old, nil); len(plan) != 0 {
-		t.Errorf("plan = %+v, want empty", plan)
-	}
 	onlyEmpty := []sentence.SentenceMatch{{OldSentenceID: "o1", NewSentenceID: "", Similarity: 0.10}}
-	if plan := planMigration(old, onlyEmpty); len(plan) != 0 {
-		t.Errorf("plan with only empty-target matches = %+v, want empty", plan)
+	for _, matches := range [][]sentence.SentenceMatch{nil, onlyEmpty} {
+		plan := planMigration(old, matches, "n1")
+		for _, id := range []string{"o1", "o2"} {
+			if mv := plan[id]; mv.NewSentenceID != "n1" || mv.Confidence != 0 {
+				t.Errorf("%s → %+v, want n1 at confidence 0", id, mv)
+			}
+		}
+	}
+	if plan := planMigration(old, nil, ""); len(plan) != 0 {
+		t.Errorf("no new sentences: plan = %+v, want empty", plan)
 	}
 }
 

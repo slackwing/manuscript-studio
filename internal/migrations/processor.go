@@ -186,8 +186,18 @@ func (p *Processor) migrate(ctx context.Context, db *database.DB, log *slog.Logg
 		oldSentenceIDs[i] = s.SentenceID
 	}
 
+	// An emptied file over a book with sentences is refused: migrating it
+	// would detach every note and suggestion (Go review F4). A truncated or
+	// wrong-file commit is far likelier than an intended empty book.
+	if len(newSentences) == 0 && len(oldSentences) > 0 {
+		return nil, fmt.Errorf("commit %s has no sentences; refusing to migrate a %d-sentence manuscript onto it", commitHash, len(oldSentences))
+	}
 	diff := sentence.ComputeSentenceDiff(oldSentenceMap, newSentenceMap, oldSentenceIDs, newSentenceIDs)
-	plan := planMigration(oldSentences, sentence.ComputeMigrationMap(diff))
+	firstNew := ""
+	if len(newSentenceIDs) > 0 {
+		firstNew = newSentenceIDs[0]
+	}
+	plan := planMigration(oldSentences, sentence.ComputeMigrationMap(diff), firstNew)
 
 	// APPLIED-REWRITE pairing: an old sentence rewritten beyond the text-
 	// similarity floor looks DELETED to the matcher — but if the rewrite IS
@@ -309,7 +319,7 @@ func (p *Processor) migrate(ctx context.Context, db *database.DB, log *slog.Logg
 	// deletions are already counted separately.
 	changesCount := 0
 	for _, move := range plan {
-		if move.Confidence < 1.0 {
+		if move.Confidence < 1.0 && !move.Parked {
 			changesCount++
 		}
 	}
@@ -435,6 +445,9 @@ func (p *Processor) migrateNotes(ctx context.Context, db *database.DB, log *slog
 type plannedMove struct {
 	NewSentenceID string
 	Confidence    float64
+	// Parked: nothing in the commit matched, so the sentence's notes wait
+	// on the new first sentence (planMigration) — not a tracked change.
+	Parked bool
 }
 
 // migrateSuggestions carries suggested_change rows forward on EVERY pairing
@@ -483,7 +496,9 @@ func RecomputePreviousByNew(oldSentences, newSentences []models.Sentence) map[st
 		newIDs[i] = s.SentenceID
 	}
 	diff := sentence.ComputeSentenceDiff(oldMap, newMap, oldIDs, newIDs)
-	plan := planMigration(oldSentences, sentence.ComputeMigrationMap(diff))
+	// No zero-match parking here: a sentence's predecessor is history, and a
+	// wholesale rewrite has none.
+	plan := planMigration(oldSentences, sentence.ComputeMigrationMap(diff), "")
 	return bestPreviousByNew(plan)
 }
 
@@ -521,7 +536,13 @@ func bestPreviousByNew(plan map[string]plannedMove) map[string]string {
 // planMigration fills matcher gaps by forward-fallback, then backward-fallback
 // for orphans after the last mapped sentence. Confidence = matcher similarity
 // for real matches, 0 for fallbacks.
-func planMigration(oldSentences []models.Sentence, matches []sentence.SentenceMatch) map[string]plannedMove {
+// planMigration turns the matcher's pairings into a move per old sentence.
+// Unmatched sentences fall forward to the next matched one's target (or
+// back to the last one at the end), at confidence 0 — the "stale" path.
+// When nothing matched at all (Go review F4: a wholesale rewrite), every
+// old sentence parks on firstNew at confidence 0 rather than being left
+// behind on a migration nothing reads again.
+func planMigration(oldSentences []models.Sentence, matches []sentence.SentenceMatch, firstNew string) map[string]plannedMove {
 	plan := make(map[string]plannedMove, len(oldSentences))
 	for _, m := range matches {
 		if m.NewSentenceID != "" {
@@ -542,9 +563,13 @@ func planMigration(oldSentences []models.Sentence, matches []sentence.SentenceMa
 		}
 		awaitingForwardFallback = append(awaitingForwardFallback, s.SentenceID)
 	}
+	parked := false
+	if lastMappedTarget == "" {
+		lastMappedTarget, parked = firstNew, firstNew != ""
+	}
 	if lastMappedTarget != "" {
 		for _, p := range awaitingForwardFallback {
-			plan[p] = plannedMove{NewSentenceID: lastMappedTarget, Confidence: 0}
+			plan[p] = plannedMove{NewSentenceID: lastMappedTarget, Confidence: 0, Parked: parked}
 		}
 	}
 	return plan
