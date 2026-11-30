@@ -149,14 +149,16 @@ const WriteSysSuggestions = {
     return pending;
   },
 
-  // PUSHABLE accepted rows ('all' | 'own') — fresh, accepted, and on a
-  // fully-reviewed sentence (SUGGESTION_REVIEW_RULES.md). The push
-  // button's live count; mirrors the server's push gate exactly.
+  // PUSHABLE sentences ('all' | 'own') — an accepted, fresh edit on a
+  // fully-reviewed sentence (SUGGESTION_REVIEW_RULES.md), one per sentence.
+  // The push button's live count: the server's push gate (Go
+  // suggestion.PushSet), held to it by a shared corpus
+  // (tests/fixtures/push-set-cases.json).
   acceptedCount(scope) {
     const pending = this._pendingSentences();
-    return this.rows.filter(s => !s.stale && s.review_status === 'accepted'
+    return new Set(this.rows.filter(s => !s.stale && s.review_status === 'accepted'
       && !pending.has(s.sentence_id)
-      && (scope !== 'own' || s.user_id === this.viewer)).length;
+      && (scope !== 'own' || s.user_id === this.viewer)).map(s => s.sentence_id)).size;
   },
 
   // reviewedSentences: {reviewed, total} over sentences carrying ANY

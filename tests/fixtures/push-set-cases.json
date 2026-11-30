@@ -1,0 +1,82 @@
+{
+  "_about": "The push gate, as a shared corpus (CLAUDE.md principle 1): Go's suggestion.PushSet (internal/suggestion/push_test.go) and the browser's WriteSysSuggestions.acceptedCount (tests/test-suggestion-store-units.js) both run every case. A push applies an ACCEPTED, non-stale edit on a FULLY REVIEWED sentence (every row there, stale included, has a verdict), one per sentence; scope 'own' = the viewer's only. want = how many sentences push.",
+  "cases": [
+    {
+      "name": "an accepted edit on a fully reviewed sentence pushes",
+      "viewer": "ann", "scope": "all",
+      "rows": [
+        { "sentence_id": "a", "user_id": "ann", "review_status": "accepted", "stale": false },
+        { "sentence_id": "a", "user_id": "bob", "review_status": "rejected", "stale": false }
+      ],
+      "want": 1
+    },
+    {
+      "name": "an unreviewed sibling holds the sentence back",
+      "viewer": "ann", "scope": "all",
+      "rows": [
+        { "sentence_id": "b", "user_id": "ann", "review_status": "accepted", "stale": false },
+        { "sentence_id": "b", "user_id": "bob", "review_status": null, "stale": false }
+      ],
+      "want": 0
+    },
+    {
+      "name": "an unreviewed STALE sibling holds it back too",
+      "viewer": "ann", "scope": "all",
+      "rows": [
+        { "sentence_id": "c", "user_id": "ann", "review_status": "accepted", "stale": false },
+        { "sentence_id": "c", "user_id": "bob", "review_status": null, "stale": true }
+      ],
+      "want": 0
+    },
+    {
+      "name": "a stale accepted edit never pushes",
+      "viewer": "ann", "scope": "all",
+      "rows": [
+        { "sentence_id": "d", "user_id": "bob", "review_status": "accepted", "stale": true }
+      ],
+      "want": 0
+    },
+    {
+      "name": "rejected and unreviewed edits never push",
+      "viewer": "ann", "scope": "all",
+      "rows": [
+        { "sentence_id": "e", "user_id": "ann", "review_status": "rejected", "stale": false },
+        { "sentence_id": "f", "user_id": "ann", "review_status": null, "stale": false }
+      ],
+      "want": 0
+    },
+    {
+      "name": "scope own: only the viewer's",
+      "viewer": "ann", "scope": "own",
+      "rows": [
+        { "sentence_id": "g", "user_id": "ann", "review_status": "accepted", "stale": false },
+        { "sentence_id": "h", "user_id": "bob", "review_status": "accepted", "stale": false }
+      ],
+      "want": 1
+    },
+    {
+      "name": "scope all: everyone's",
+      "viewer": "ann", "scope": "all",
+      "rows": [
+        { "sentence_id": "g", "user_id": "ann", "review_status": "accepted", "stale": false },
+        { "sentence_id": "h", "user_id": "bob", "review_status": "accepted", "stale": false }
+      ],
+      "want": 2
+    },
+    {
+      "name": "two accepted on one sentence (pre-v3.2 data) push once",
+      "viewer": "ann", "scope": "all",
+      "rows": [
+        { "sentence_id": "i", "user_id": "ann", "review_status": "accepted", "stale": false },
+        { "sentence_id": "i", "user_id": "bob", "review_status": "accepted", "stale": false }
+      ],
+      "want": 1
+    },
+    {
+      "name": "nothing at all",
+      "viewer": "ann", "scope": "all",
+      "rows": [],
+      "want": 0
+    }
+  ]
+}
