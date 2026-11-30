@@ -4,7 +4,7 @@
  * both places. Plus the section head: "See all →" follows the count.
  */
 const { chromium } = require('playwright');
-const { TEST_URL, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination } = require('./test-utils');
+const { TEST_URL, TEST_MANUSCRIPT_ID, loginAsTestUser, waitForPagination, cleanupTestNotes, seedNote } = require('./test-utils');
 const HOME = new URL('home.html', TEST_URL).href;
 
 (async () => {
@@ -20,6 +20,10 @@ const HOME = new URL('home.html', TEST_URL).href;
     return { svg: e.innerHTML.trim(), cls: e.className, color: cs.color, h: e.getBoundingClientRect().height, border: cs.borderTopWidth };
   }, sel);
   try {
+    // Own data, not leftovers: nine free notes guarantee a section with a
+    // "See all" link (the landing shows 8) whatever ran before this test.
+    await cleanupTestNotes();
+    for (let i = 0; i < 9; i++) seedNote({ body: `Icons fixture note ${i}` });
     await loginAsTestUser(page);
     await page.goto(HOME);
     await page.waitForSelector(`.ms-daily-link[data-daily="${TEST_MANUSCRIPT_ID}"]`);
