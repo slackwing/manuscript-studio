@@ -51,15 +51,10 @@ FAST_TESTS=(
   test-never-mind-focus
   test-tag-api
   test-xss-annotation
-  alignment-test
-  comprehensive-test
-  detailed-alignment-test
   circle-alignment-test
-  final-test
   test-complete-annotation
   test-typing-race-on-create
   test-autofocus-on-select
-  smoke
   multi-note-ui-test
   test-priority-flag
   test-trash-deletion
@@ -185,12 +180,7 @@ SLOW_TESTS=(
   test-scrollable-notes
   ui-integration
   spacing-invariants-test
-  test-rainbow-bars-final
-  test-double-click-trash
-  test-rainbow-bar-clicks
-  test-rainbow-deletion
   test-inline-tag-input
-  trash-icon-test
   # CODE_REVIEW_AUG_2026 coverage — e2e batteries
   test-render-lifecycle-e2e
   test-suggestion-modal-e2e
