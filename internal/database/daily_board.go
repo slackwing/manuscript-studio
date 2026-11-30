@@ -107,4 +107,3 @@ func (db *DB) BackfillPointDailyFlags(ctx context.Context, username string, loc 
 	}
 	return daily, other, nil
 }
-

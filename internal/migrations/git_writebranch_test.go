@@ -192,7 +192,7 @@ func TestWriteCommitPushBranch_MultipleFiles(t *testing.T) {
 
 	commitSHA, err := g.WriteCommitPushBranch(ctx, baseSHA, "suggestions-multi",
 		map[string][]byte{
-			"manuscript.md": []byte("Edited manuscript.\n"),
+			"manuscript.md":     []byte("Edited manuscript.\n"),
 			"manuscript.segman": []byte("Edited manuscript.\n"),
 		},
 		"two files", false, "Test", "test@example.com")

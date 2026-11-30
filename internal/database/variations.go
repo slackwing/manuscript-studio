@@ -27,11 +27,11 @@ var (
 	ErrVariationFrozen     = errors.New("variation is frozen")
 	ErrVariationSuperseded = errors.New("variation is superseded")
 	ErrVariationCanon      = errors.New("the canon variation is permanently frozen")
-	ErrOrdinalCap       = errors.New("variation limit reached (26 per sketch)")
-	ErrNotOwner         = errors.New("not found")
-	ErrLinkedElsewhere  = errors.New("sketch is linked to a different manuscript")
-	ErrAlreadyCanonized = errors.New("sketch already has a canon variation")
-	ErrSketchCanonized = errors.New("a canonized sketch's link is permanent")
+	ErrOrdinalCap          = errors.New("variation limit reached (26 per sketch)")
+	ErrNotOwner            = errors.New("not found")
+	ErrLinkedElsewhere     = errors.New("sketch is linked to a different manuscript")
+	ErrAlreadyCanonized    = errors.New("sketch already has a canon variation")
+	ErrSketchCanonized     = errors.New("a canonized sketch's link is permanent")
 	ErrVariationNoLetter   = errors.New("cannot base a variation on the canon variation")
 )
 
@@ -40,11 +40,11 @@ var (
 const MaxVariationOrdinal = 26
 
 type Variation struct {
-	VariationID     int       `json:"variation_id"`
-	SketchID    string    `json:"sketch_id"`
+	VariationID  int       `json:"variation_id"`
+	SketchID     string    `json:"sketch_id"`
 	Ordinal      *int      `json:"ordinal"` // nil = the hidden canon variation
 	Text         string    `json:"text"`
-	State        string    `json:"state"` // draft | frozen | superseded
+	State        string    `json:"state"`                   // draft | frozen | superseded
 	ScratchpadID *int      `json:"scratchpad_id,omitempty"` // the variation's one home
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
@@ -53,15 +53,15 @@ type Variation struct {
 // VariationRef is the light form used for the sibling tab list.
 type VariationRef struct {
 	VariationID int    `json:"variation_id"`
-	Ordinal  *int   `json:"ordinal"`
-	State    string `json:"state"`
+	Ordinal     *int   `json:"ordinal"`
+	State       string `json:"state"`
 }
 
 type SketchInfo struct {
-	SketchID            string `json:"sketch_id"`
+	SketchID             string `json:"sketch_id"`
 	LinkedManuscriptID   int    `json:"linked_manuscript_id"`
 	LinkedManuscriptName string `json:"linked_manuscript_name"`
-	CanonVariationID        int    `json:"canon_variation_id"` // 0 = none (legacy name; the "as placed" snapshot)
+	CanonVariationID     int    `json:"canon_variation_id"` // 0 = none (legacy name; the "as placed" snapshot)
 	// The lettered variation most recently PLACED into the manuscript —
 	// a minor rail affordance ("last placed"). 0 = unknown/never.
 	PlacedFromVariationID int `json:"placed_from_variation_id"`
@@ -71,10 +71,10 @@ type SketchInfo struct {
 // its group facts, its SIBLINGS (all lettered variations in the group, for the
 // tab list), and the canon variation snapshot when one exists.
 type VariationContext struct {
-	Variation   Variation      `json:"variation"`
-	Sketch  SketchInfo `json:"sketch"`
-	Siblings []VariationRef `json:"siblings"`
-	Canon    *Variation     `json:"canon,omitempty"` // text = as-canonized snapshot
+	Variation Variation      `json:"variation"`
+	Sketch    SketchInfo     `json:"sketch"`
+	Siblings  []VariationRef `json:"siblings"`
+	Canon     *Variation     `json:"canon,omitempty"` // text = as-canonized snapshot
 	// The sketch's note (026) — just what the widget's square needs; the
 	// float fetches the full note (with tags) through the notes API.
 	Note *SketchNoteInfo `json:"note,omitempty"`
@@ -90,8 +90,8 @@ type SketchNoteInfo struct {
 // PickerVariation is one row of the Based-on / canonize pickers. Link and canon
 // facts ride along so the canonize modal can grey out ineligible rows.
 type PickerVariation struct {
-	VariationID             int       `json:"variation_id"`
-	SketchID            string    `json:"sketch_id"`
+	VariationID          int       `json:"variation_id"`
+	SketchID             string    `json:"sketch_id"`
 	Ordinal              int       `json:"ordinal"`
 	Preview              string    `json:"preview"`
 	State                string    `json:"state"`
@@ -478,8 +478,8 @@ func (db *DB) ListVariationsForPicker(ctx context.Context, userID, q string) ([]
 
 // DeletedVariation is a soft-deleted variation shown in the Restore… picker.
 type DeletedVariation struct {
-	VariationID             int       `json:"variation_id"`
-	SketchID            string    `json:"sketch_id"`
+	VariationID          int       `json:"variation_id"`
+	SketchID             string    `json:"sketch_id"`
 	Ordinal              int       `json:"ordinal"`
 	Preview              string    `json:"preview"`
 	State                string    `json:"state"`
@@ -737,13 +737,14 @@ func (db *DB) SketchHome(ctx context.Context, userID, sketchID string) (scratchp
 
 // CreatePlacedSketchFromSelection mints the "rework existing manuscript
 // text" group in one stroke (the placement rethink, phase 3):
-//   A = the selected text, FROZEN — the as-placed baseline (further
-//   variations are the author's own act, via the widget);
-//   the group is linked to the manuscript and PLACED from birth (canon
-//   snapshot = A's text, last-placed = A) so wordcount counts it via the
-//   manuscript only. Widget nodes for A and B are appended to the given
-//   scratchpad's doc (the caller adds the &sketch anchors around the
-//   selection as suggested edits — the manuscript side of the placement).
+//
+//	A = the selected text, FROZEN — the as-placed baseline (further
+//	variations are the author's own act, via the widget);
+//	the group is linked to the manuscript and PLACED from birth (canon
+//	snapshot = A's text, last-placed = A) so wordcount counts it via the
+//	manuscript only. Widget nodes for A and B are appended to the given
+//	scratchpad's doc (the caller adds the &sketch anchors around the
+//	selection as suggested edits — the manuscript side of the placement).
 func (db *DB) CreatePlacedSketchFromSelection(ctx context.Context, userID string, manuscriptID int, manuscriptName, text string, scratchpadID int) (*VariationContext, error) {
 	var aID int
 	_, err := db.createSketchTx(ctx, userID, newSketchID, func(tx pgx.Tx, sketchID string) error {

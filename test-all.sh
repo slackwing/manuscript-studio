@@ -244,6 +244,9 @@ fi
 if [ "$run_go" -eq 1 ]; then
   echo "1. Running Go unit tests..."
   echo "----------------------------"
+  # gofmt is the format (vendored segman excepted): an unformatted file fails.
+  unformatted=$(gofmt -l $(git ls-files '*.go' | grep -v '^internal/segman/'))
+  if [ -n "$unformatted" ]; then echo "❌ not gofmt'd:"; echo "$unformatted"; exit 1; fi
   go test ./... || { echo "❌ Unit tests failed"; exit 1; }
   echo "✓ Unit tests passed"
   echo ""

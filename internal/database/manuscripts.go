@@ -84,7 +84,6 @@ func (db *DB) CreateLocalManuscript(ctx context.Context, name, fileName, display
 	return m, nil
 }
 
-
 // GrantManuscriptAccess is the idempotent manuscript_access upsert.
 func (db *DB) GrantManuscriptAccess(ctx context.Context, username, manuscriptName string) error {
 	_, err := db.Pool.Exec(ctx, `

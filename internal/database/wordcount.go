@@ -37,11 +37,13 @@ func (r WordcountRow) Total() int { return r.WordsEffective + r.WordsSketches }
 
 // ComputeRates derives each day's rate columns from the totals history —
 // the same math the stats pane uses live, frozen per day:
-//   rate_average  = total ÷ days since birthday (floor 1)
-//   rate_past_30d = slope across the recorded rows in the trailing 30 days
-//                   (the average stands in when the window has no slope)
-//   projected_end = day + (goal − total) ÷ rate_average, only while the
-//                   goal is ahead and the pace is positive
+//
+//	rate_average  = total ÷ days since birthday (floor 1)
+//	rate_past_30d = slope across the recorded rows in the trailing 30 days
+//	                (the average stands in when the window has no slope)
+//	projected_end = day + (goal − total) ÷ rate_average, only while the
+//	                goal is ahead and the pace is positive
+//
 // Pure: rows must be day-ascending; a nil birthday yields no rates.
 func ComputeRates(rows []WordcountRow, birthday *time.Time, goal int) []WordcountRow {
 	out := make([]WordcountRow, len(rows))

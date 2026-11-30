@@ -135,9 +135,9 @@ func TestReconstructEmDashGlue(t *testing.T) {
 	}{
 		{[]string{"He said", "—he sounded composed all of a sudden—", "Then he left."},
 			"He said—he sounded composed all of a sudden—Then he left.\n"},
-		{[]string{"A.", "B."}, "A. B.\n"},                                  // ordinary continuation keeps its space
+		{[]string{"A.", "B."}, "A. B.\n"}, // ordinary continuation keeps its space
 		{[]string{"Before.", "\n\t—A paragraph opens on a dash."}, "Before.\n\t—A paragraph opens on a dash.\n"}, // breaks untouched
-		{[]string{"It ended—", "And yet."}, "It ended—And yet.\n"},         // trailing dash glues forward
+		{[]string{"It ended—", "And yet."}, "It ended—And yet.\n"},                                               // trailing dash glues forward
 	}
 	for _, c := range cases {
 		if got := Reconstruct(c.in); got != c.want {

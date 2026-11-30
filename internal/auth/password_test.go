@@ -10,7 +10,7 @@ func TestValidatePassword(t *testing.T) {
 		{"", false},
 		{"a", false},
 		{"abc", false},
-		{"test", true},   // dev/test users must keep working
+		{"test", true}, // dev/test users must keep working
 		{"abcd", true},
 		{"verylongpassword", true},
 	}

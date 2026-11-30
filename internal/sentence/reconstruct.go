@@ -21,15 +21,15 @@ func IsStructuralText(text string) bool {
 //     is ensured both before (if there's prior content) and after (the next
 //     content sentence starts on a fresh line, separated by a blank).
 //   - A content sentence:
-//       * If it carries a leading "\n\n" or "\n\t" marker, that marker is
-//         emitted verbatim (provides the paragraph/section break).
-//       * Otherwise it's appended directly. If the previous output ended
-//         with a content character (not whitespace), a single space goes
-//         between (continuation within a paragraph) — except at an EM-DASH
-//         GLUE: the previous sentence ends on "—" or this one opens on "—"
-//         ("said" + "—he sounded…—" + "Then" → "said—he sounded…—Then").
-//         segman never cuts a boundary beside a dash mid-paragraph, so this
-//         only ever joins suggested sentences; round trips are unchanged.
+//   - If it carries a leading "\n\n" or "\n\t" marker, that marker is
+//     emitted verbatim (provides the paragraph/section break).
+//   - Otherwise it's appended directly. If the previous output ended
+//     with a content character (not whitespace), a single space goes
+//     between (continuation within a paragraph) — except at an EM-DASH
+//     GLUE: the previous sentence ends on "—" or this one opens on "—"
+//     ("said" + "—he sounded…—" + "Then" → "said—he sounded…—Then").
+//     segman never cuts a boundary beside a dash mid-paragraph, so this
+//     only ever joins suggested sentences; round trips are unchanged.
 //   - The output ends with a trailing newline (matches typical source files).
 func Reconstruct(sentences []string) string {
 	var b strings.Builder

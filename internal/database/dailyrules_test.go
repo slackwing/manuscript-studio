@@ -134,7 +134,7 @@ func TestApplyDailyRules_QuotaBackfill(t *testing.T) {
 	t.Run("multiple matching rules all decrement", func(t *testing.T) {
 		rules := []DailyRule{
 			{TaskType: strPtr("revise"), MaxPerDay: 2}, // matches 1, 2
-			{MaxPerDay: 2},                             // wildcard: matches everything
+			{MaxPerDay: 2}, // wildcard: matches everything
 		}
 		candidates := []HomeNote{revise(1), revise(2), research(3), research(4)}
 		got := ApplyDailyRules(rules, nil, candidates, 10)
@@ -144,7 +144,7 @@ func TestApplyDailyRules_QuotaBackfill(t *testing.T) {
 
 	t.Run("unlimited rule never decrements away", func(t *testing.T) {
 		rules := []DailyRule{
-			{MaxPerDay: -1},                            // unlimited wildcard
+			{MaxPerDay: -1}, // unlimited wildcard
 			{TaskType: strPtr("revise"), MaxPerDay: 1}, // caps revise
 		}
 		candidates := []HomeNote{revise(1), revise(2), research(3)}

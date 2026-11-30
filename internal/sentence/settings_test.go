@@ -7,9 +7,9 @@ func TestExtractSettings(t *testing.T) {
 	textByID := map[string]string{
 		"m0": "&meta{chapter-align}{center}",
 		"m1": "&meta{part-align}{left}",
-		"m2": "&meta{chapter-align}{left}",       // last-wins -> left
-		"m3": "&meta{bogus-prop}{x}",             // unknown -> dropped
-		"m4": "&meta{title-align}{diagonal}",     // out-of-range -> dropped
+		"m2": "&meta{chapter-align}{left}",   // last-wins -> left
+		"m3": "&meta{bogus-prop}{x}",         // unknown -> dropped
+		"m4": "&meta{title-align}{diagonal}", // out-of-range -> dropped
 		"s":  "A plain sentence.",
 	}
 	s := ExtractSettings(ids, textByID)

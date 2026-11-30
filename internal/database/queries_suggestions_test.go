@@ -793,10 +793,10 @@ func TestSettle_PunctuationOnlyEditIsNotApplied(t *testing.T) {
 		}
 	}
 	accept(0, "I'd leave the car a block or two from home, earlier in the day.") // a comma
-	accept(1, "\n\t...at Theron's, those nights in his basement.")          // a leading ellipsis
-	accept(2, "*So it went—the season of being in our 20s.*")              // the italics moved
-	accept(3, "He said it Quietly.")                                         // case only
-	accept(4, "Applied   already.")                                          // whitespace only → applied
+	accept(1, "\n\t...at Theron's, those nights in his basement.")               // a leading ellipsis
+	accept(2, "*So it went—the season of being in our 20s.*")                    // the italics moved
+	accept(3, "He said it Quietly.")                                             // case only
+	accept(4, "Applied   already.")                                              // whitespace only → applied
 
 	retired, _, err := f.db.SettleSuggestionsForMigration(f.ctx, migID, sids, nil)
 	if err != nil {
