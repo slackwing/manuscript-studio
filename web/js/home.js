@@ -201,7 +201,7 @@ const WriteSysHome = {
   // card-specific. Returns an HTMLElement (not a string) since it composes DOM.
   // ---- All-notes search filters -----------------------------------------
   // The SAME criteria chip-row the settings Daily-task-rules builder uses
-  // (note-widget.js buildCriteriaRow) plus a literal text search. Filtering
+  // (note-criteria.mjs buildCriteriaRow) plus a literal text search. Filtering
   // is client-side over the already-loaded notes; only the GRID re-renders,
   // so the text input keeps focus while typing.
   mountNoteFilters(root) {
@@ -250,7 +250,7 @@ const WriteSysHome = {
   },
 
   // A note in a grid (2026-11-29): the tile is THE live note — the shared
-  // component, every chip and control, bound to the API (note-widget.js
+  // component, every chip and control, bound to the API (note-controller.mjs
   // mountLiveNote: the same mount the modal and the veil use) — followed by
   // a caption with where it lives, which opens the note modal (placements).
   // No frame of its own: the rounded card is for manuscripts / scratchpads /
@@ -612,7 +612,7 @@ const WriteSysHome = {
 
   // The note creator after a grid's last tile (2026-11-29): the grey
   // UNCREATED note — the same component the manuscript margin uses
-  // (note-widget.js buildUncreatedNote), here born FREE on the landing or
+  // (note-uncreated.mjs buildUncreatedNote), here born FREE on the landing or
   // ON THE BOARD, where its defaults are the board's prescription (what the
   // board asks of a note: colour, tags, dims — previewed on the card before
   // the note exists). Typing / a colour / a type creates it; the note then

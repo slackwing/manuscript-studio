@@ -583,7 +583,7 @@ function markSketchSquaresCompleted(noteId) {
 // The widget's handlers for a note shown in this pad — ONE set for the float
 // and the block (NOTE_UI_PLAN.md). `hostEl()` is the mounted widget element
 // (for updateDims); `rerender()` redraws the host after a recolor.
-// The pad's part of the one note controller (note-widget.js
+// The pad's part of the one note controller (note-controller.mjs
 // createNoteController): writes count as in flight (trackWrite — a refresh
 // mid-save must not paint the old values back); a saved change mirrors
 // into the cache row; a recolour repaints every ref view; the trash edits

@@ -52,7 +52,7 @@
     if (e.key === 'Escape' && !document.querySelector('.note-linkpop')) { e.preventDefault(); close(); }
   }
 
-  // The note in the modal is THE live note (note-widget.js mountLiveNote —
+  // The note in the modal is THE live note (note-controller.mjs mountLiveNote —
   // the same component + API handlers the tiles and the veil use); delete /
   // complete close the modal (the page behind re-renders on
   // 'note-modal-closed').

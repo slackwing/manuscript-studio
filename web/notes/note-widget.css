@@ -2,7 +2,7 @@
  *
  * Rule (2026-09-09, the settings-modal font loss): everything the note
  * component needs to look like ITSELF travels in this file, included by
- * every page that loads notes/note-widget.js. Hosts must never need to
+ * every page that loads notes/note-widget.mjs. Hosts must never need to
  * re-declare component typography — the copy-paste era left the same
  * .note-readonly-body rule in book.css AND home.css with drifted values
  * (line-height 1.2 vs 1.25), and settings.html simply forgot the Caveat

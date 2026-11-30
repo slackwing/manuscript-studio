@@ -1,4 +1,4 @@
-// The shared uncreated note (note-widget.js buildUncreatedNote, 2026-11-29):
+// The shared uncreated note (note-uncreated.mjs buildUncreatedNote, 2026-11-29):
 // the grey create card every host uses, which can be handed DEFAULTS — a
 // board's prescription — and then looks like the note it will become: the
 // colour tints it, the tags sit as chips, fixed dims are static chips; and

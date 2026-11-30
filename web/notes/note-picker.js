@@ -10,7 +10,7 @@
  * Text goes in via textContent — never innerHTML (stored-XSS defense).
  */
 (function () {
-  const COLORS = ['yellow', 'green', 'blue', 'purple', 'red', 'orange'];
+  const COLORS = window.WriteSysNoteWidget.COLORS; // the note's own list (note-model.mjs)
 
   function open(anchorEl, opts) {
     opts = opts || {};

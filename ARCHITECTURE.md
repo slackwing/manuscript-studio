@@ -200,7 +200,11 @@ standalone fallback.
 
 ### Notes
 
-One component, `notes/note-widget.js` (N15): `buildNoteElement` is the
+One component, `notes/note-widget.mjs` (N15) — the first ES module among the
+page scripts, its parts modules beside it (`note-model` → `note-controls` /
+`note-chips` → `note-tags` → `note-element` → `note-controller`, plus
+`note-uncreated` and `note-criteria`); classic scripts reach it as
+`window.WriteSysNoteWidget`. `buildNoteElement` is the
 element; `createNoteController(note, hooks)` is its one behaviour on every
 surface (optimistic colour/dims put back on refusal, a "not saved" mark that
 survives re-renders, a note leaves a surface only once the server agrees);

@@ -1411,7 +1411,7 @@ p.section-break {
 
 /* Collapsed "card" mode (NOTES_PLAN.md): the landing grid shows notes as
    compact cards — a color swatch + a clipped preview of the body — that expand
-   to the full sticky note on click (note-widget.js buildNoteElement collapsed).
+   to the full sticky note on click (note-element.mjs buildNoteElement collapsed).
    The controls (tags, priority/flag) hide; the textarea clips to a few lines and
    is read-only-looking. */
 .sticky-note-collapsed { cursor: pointer; }

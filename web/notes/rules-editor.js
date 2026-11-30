@@ -1,7 +1,7 @@
 /**
  * Rules editor — ONE component for "which notes": the settings page's Daily
  * task rules and a board's rules (BOARDS_PLAN.md, 2026-11-25). A rule is the
- * shared criteria chip-row (note-widget.js buildCriteriaRow: type / priority /
+ * shared criteria chip-row (note-criteria.mjs buildCriteriaRow: type / priority /
  * impact / blocked / colour / tags, each wildcardable) plus a cap; the list
  * shows each saved rule as chips with its cap and a ×.
  *

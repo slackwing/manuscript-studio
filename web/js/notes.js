@@ -4,7 +4,7 @@ const WriteSysNotes = {
   currentSentenceText: '',
   notes: [],
 
-  COLORS: ['yellow', 'green', 'blue', 'purple', 'red', 'orange'],
+  COLORS: window.WriteSysNoteWidget.COLORS, // the note's own list (note-model.mjs)
 
   DEFAULT_COLOR: 'yellow',
 
@@ -361,7 +361,7 @@ const WriteSysNotes = {
   },
 
   // The manuscript margin now renders notes through the SHARED note-widget
-  // (web/notes/note-widget.js) — the SAME component the scratchpad float and
+  // (web/notes/note-element.mjs) — the SAME component the scratchpad float and
   // landing cards use — so every note feature is delivered identically
   // everywhere. Margin-specific behavior (never-mind, focus tint, the cache +
   // rainbow-bar coupling) is wired via handlers/flags, not a forked component.
@@ -436,7 +436,7 @@ const WriteSysNotes = {
     if (r && r.refreshRainbowBars) r.refreshRainbowBars();
   },
 
-  // The margin's part of the one note controller (note-widget.js
+  // The margin's part of the one note controller (note-controller.mjs
   // createNoteController): the colour bars follow a saved recolour, which
   // also commits a just-made note out of its never-mind window; a re-render
   // keeps the writer's focus; the trash takes the note off THIS sentence
@@ -509,7 +509,7 @@ const WriteSysNotes = {
     return noteEl;
   },
 
-  // The grey create card is the SHARED uncreated note (note-widget.js
+  // The grey create card is the SHARED uncreated note (note-uncreated.mjs
   // buildUncreatedNote, 2026-11-29) — the same component a board uses, with
   // the margin's own hooks: typing / a colour / a type creates the note on
   // the current sentence (handleAddNewNote), the ↗ chip places an existing
