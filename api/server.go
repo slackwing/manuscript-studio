@@ -257,7 +257,7 @@ func (s *Server) setupRouter() {
 	// Order matters: RequestID generates the id used by everything after;
 	// logctx attaches a per-request slog.Logger available via logctx.LoggerFrom.
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	r.Use(realIP) // forwarded headers only from our own proxy (clientip.go)
 	r.Use(logctx.Middleware)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
