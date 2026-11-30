@@ -79,7 +79,9 @@ migration — accept, push, unaccept, forever.
 
 ## Where
 
-- Settle pass: `SettleSuggestionsForMigration` (internal/database/
-  suggestions.go), runs after the carry in every migration.
+- Settle rules: `suggestion.Settle` (internal/suggestion/settle.go, pure,
+  table-tested); `SettleSuggestionsForMigration` (internal/database/
+  suggestions.go) loads its input and writes the decision, after the carry
+  in every migration, inside the migration's transaction.
 - Push gate: `HandlePushSuggestions` (api/handlers/suggestions.go).
 - Counters: `reviewedSentences` / `acceptedCount` (web/js/suggestions.js).

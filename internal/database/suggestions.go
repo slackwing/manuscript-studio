@@ -8,9 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/slackwing/manuscript-studio/internal/models"
+	"github.com/slackwing/manuscript-studio/internal/suggestion"
 )
 
 // suggestionCols is the canonical SELECT list for suggested_change (v3);
@@ -258,59 +258,18 @@ func (db *DB) GetSuggestionsForMigration(ctx context.Context, migrationID int, u
 	return out, rows.Err()
 }
 
-// SettleSuggestionsForMigration applies the post-carry GROUP rules to the
-// migration's suggestion groups (SUGGESTION_REVIEW_RULES.md). "Applied"
-// below means the suggestion's text is already present in the committed
-// document, compared under settleKey — either matching its own
-// sentence, or matching its sentence JOINED WITH adjacent committed
-// sentences (a multi-sentence suggestion re-segments on apply; the window
-// is capped at 3 neighbors each side).
+// SettleSuggestionsForMigration applies the review rules (suggestion.Settle,
+// SUGGESTION_REVIEW_RULES.md) to the migration's suggestion groups: it loads
+// the input, lets the pure rule decide, and writes the decision — retired
+// groups deleted, broken acceptances reset and logged. Run inside the
+// migration's transaction (Processor.Run), so it applies whole or not at all.
 //
-// Per sentence, over ALL of its suggestion rows (stale included):
-//
-//  A. CONSUMMATION — every row carries a verdict AND an accepted row is
-//     applied: the whole group is retired (deleted). The verdicts live on
-//     in suggestion_review_event.
-//  B. BROKEN ACCEPTANCE — an accepted row arrived STALE (its sentence's
-//     text changed underneath it) and it is NOT applied: the acceptance no
-//     longer describes reality, so it resets to unreviewed and the reset
-//     is logged to history (status 'unaccepted', reviewer 'migration').
-//  C. Anything else carries untouched. In particular a group with ANY
-//     unreviewed row survives WHOLE — applied rows included, which render
-//     diff-less under the suggestion underline until reviewed.
-//
-// This replaces the old no-op pruner: unreviewed applied rows are no
-// longer deleted. The re-minting loop that pruner broke is now prevented
-// by the push gate instead (only fully-reviewed sentences push).
-//
-// Scoped to the current migration so old migrations remain untouched audit
-// data. Returns (groups retired as rows deleted, acceptances reset).
-//
-// orderedIDs is the migration's sentence order. The processor passes it
-// directly because settling runs BEFORE MarkMigrationDone stores
-// sentence_id_array; pass nil to fall back to the stored array.
-//
-// appliedCommits: pushed_in_commit SHAs verified to be ancestors of the
-// migrated commit — rows stamped with one are applied BY CONSTRUCTION
-// (push provenance), bypassing the fuzzy text match entirely. This is the
-// only path that can recognize an applied DELETION (empty text) or a
-// rewrite that resegmented past the join window. Pass nil when no
-// provenance is available (external commits, squash merges).
-// settleKey is what "already applied" compares: the author's characters
-// EXACTLY — punctuation, case, *emphasis* — with only whitespace (and so
-// the \n\t / \n\n structural markers) normalized. It used to be
-// NormalizeText, which drops punctuation and case: an accepted edit that
-// only added a comma, an ellipsis or italics then looked identical to the
-// unchanged sentence, and its group was retired (deleted) at the next
-// migration (owner's report, 2026-10-18 — three edits lost at one
-// re-segmentation). Missing an applied edit is harmless (a diff-less row
-// until reviewed); deleting an unapplied one loses the author's work.
-func settleKey(text string) string {
-	return strings.Join(strings.Fields(text), " ")
-}
-
+// Scoped to this migration, so old migrations stay untouched audit data.
+// orderedIDs is the migration's sentence order (settling runs before
+// MarkMigrationDone stores it; nil falls back to the stored array);
+// appliedCommits are push commits verified to be in the migrated history.
+// Returns (rows retired, acceptances reset).
 func (db *DB) SettleSuggestionsForMigration(ctx context.Context, migrationID int, orderedIDs []string, appliedCommits map[string]bool) (int, int, error) {
-	// Document order + texts, for the neighbor-window rule.
 	if len(orderedIDs) == 0 {
 		mig, err := db.GetMigrationByID(ctx, migrationID)
 		if err != nil {
@@ -320,71 +279,28 @@ func (db *DB) SettleSuggestionsForMigration(ctx context.Context, migrationID int
 			orderedIDs = mig.SentenceIDArray
 		}
 	}
-	orderByID := map[string]int{}
-	var orderedTexts []string
-	if len(orderedIDs) > 0 {
-		textRows, err := db.Pool.Query(ctx,
-			`SELECT sentence_id, text FROM sentence WHERE migration_id = $1`, migrationID)
-		if err != nil {
-			return 0, 0, fmt.Errorf("scan sentences for settle: %w", err)
+	in := suggestion.SettleInput{Order: orderedIDs, Texts: map[string]string{}, AppliedCommits: appliedCommits}
+
+	textRows, err := db.Pool.Query(ctx, `SELECT sentence_id, text FROM sentence WHERE migration_id = $1`, migrationID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("scan sentences for settle: %w", err)
+	}
+	for textRows.Next() {
+		var id, text string
+		if err := textRows.Scan(&id, &text); err != nil {
+			textRows.Close()
+			return 0, 0, fmt.Errorf("scan sentence row: %w", err)
 		}
-		textByID := map[string]string{}
-		for textRows.Next() {
-			var id, text string
-			if err := textRows.Scan(&id, &text); err != nil {
-				textRows.Close()
-				return 0, 0, fmt.Errorf("scan sentence row: %w", err)
-			}
-			textByID[id] = text
-		}
-		textRows.Close()
-		if err := textRows.Err(); err != nil {
-			return 0, 0, fmt.Errorf("iter sentence rows: %w", err)
-		}
-		orderedTexts = make([]string, 0, len(orderedIDs))
-		for _, id := range orderedIDs {
-			orderByID[id] = len(orderedTexts)
-			orderedTexts = append(orderedTexts, textByID[id])
-		}
+		in.Texts[id] = text
+	}
+	textRows.Close()
+	if err := textRows.Err(); err != nil {
+		return 0, 0, fmt.Errorf("iter sentence rows: %w", err)
 	}
 
-	// windowApplied: does the suggestion equal some contiguous run of
-	// committed sentences that includes its own (index j)? See doc comment.
-	windowApplied := func(normSugg string, j int) bool {
-		// 12: a large multi-sentence rewrite resegments into many committed
-		// sentences (a real 500-char rewrite split into 9 — the 2026-09-09
-		// zombie-suggestion incident); 3 missed it and the un-consummated
-		// row would have re-applied and duplicated the passage on the next
-		// push. Provenance (appliedCommits) is the primary detector now;
-		// this window serves externally-applied edits.
-		const w = 12
-		for start := max(0, j-w); start <= j; start++ {
-			for end := j; end <= min(len(orderedTexts)-1, j+w); end++ {
-				if start == j && end == j {
-					continue // own-sentence match is checked separately
-				}
-				joined := strings.Join(orderedTexts[start:end+1], "\n")
-				if settleKey(joined) == normSugg {
-					return true
-				}
-			}
-		}
-		return false
-	}
-
-	type row struct {
-		id      int
-		userID  string
-		text    string
-		status  *string
-		stale   bool
-		applied bool
-	}
-	groups := map[string][]row{}     // sentence_id → its suggestion rows
-	sentTextByID := map[string]string{}
 	rows, err := db.Pool.Query(ctx, `
-		SELECT sc.suggestion_id, sc.user_id, sc.text, sc.review_status, sc.stale,
-		       sc.pushed_in_commit, s.sentence_id, s.text
+		SELECT sc.suggestion_id, sc.sentence_id, sc.user_id, sc.text, sc.review_status, sc.stale,
+		       COALESCE(sc.pushed_in_commit, '')
 		FROM suggested_change sc
 		JOIN sentence s ON s.sentence_id = sc.sentence_id
 		WHERE s.migration_id = $1
@@ -392,105 +308,63 @@ func (db *DB) SettleSuggestionsForMigration(ctx context.Context, migrationID int
 	if err != nil {
 		return 0, 0, fmt.Errorf("scan suggestions for settle: %w", err)
 	}
-	defer rows.Close()
 	for rows.Next() {
-		var r row
-		var pushedIn *string
-		var sentenceID, sentText string
-		if err := rows.Scan(&r.id, &r.userID, &r.text, &r.status, &r.stale, &pushedIn, &sentenceID, &sentText); err != nil {
+		var r suggestion.Row
+		if err := rows.Scan(&r.ID, &r.SentenceID, &r.UserID, &r.Text, &r.Status, &r.Stale, &r.PushedIn); err != nil {
+			rows.Close()
 			return 0, 0, fmt.Errorf("scan suggestion row: %w", err)
 		}
-		// Push provenance: this row's text rode a push commit that is now
-		// in the migrated history — applied by construction, no text match
-		// needed (the ONLY way an applied deletion is recognizable).
-		if pushedIn != nil && appliedCommits[*pushedIn] {
-			r.applied = true
-		}
-		normSugg := settleKey(r.text)
-		if !r.applied {
-			if normSugg == settleKey(sentText) {
-				r.applied = true
-			} else if normSugg != "" { // empty carries no comparable content
-				if j, ok := orderByID[sentenceID]; ok && windowApplied(normSugg, j) {
-					r.applied = true
-				}
-			}
-		}
-		groups[sentenceID] = append(groups[sentenceID], r)
-		sentTextByID[sentenceID] = sentText
+		in.Rows = append(in.Rows, r)
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return 0, 0, fmt.Errorf("iter suggestion rows: %w", err)
 	}
 
-	var retireIDs, unacceptIDs []int
-	type evt struct{ sentenceID, owner, committed, suggested string }
-	var evts []evt
-	for sentenceID, g := range groups {
-		fullyReviewed := true
-		acceptedApplied := false
-		for _, r := range g {
-			if r.status == nil {
-				fullyReviewed = false
-			}
-			if r.status != nil && *r.status == models.ReviewAccepted && r.applied {
-				acceptedApplied = true
-			}
-		}
-		hasAccepted := false
-		for _, r := range g {
-			if r.status != nil && *r.status == models.ReviewAccepted {
-				hasAccepted = true
-			}
-		}
-		// Rule A: a fully-reviewed group retires when its accepted edit is
-		// applied — OR when it has no accepted edit at all (all rejected):
-		// the verdicts live in history, and carrying dead rejections forever
-		// kept them haunting the tour ("rejected it, pushed, migrated, still
-		// there").
-		if fullyReviewed && (acceptedApplied || !hasAccepted) {
-			for _, r := range g {
-				retireIDs = append(retireIDs, r.id)
-			}
-			continue
-		}
-		for _, r := range g { // rule B: stale, unapplied acceptances reset
-			if r.status != nil && *r.status == models.ReviewAccepted && r.stale && !r.applied {
-				unacceptIDs = append(unacceptIDs, r.id)
-				evts = append(evts, evt{sentenceID, r.userID, sentTextByID[sentenceID], r.text})
-			}
-		}
+	d := suggestion.Settle(in)
+	if err := db.applySettle(ctx, migrationID, d); err != nil {
+		return 0, 0, err
 	}
+	return len(d.Retire), len(d.Unaccepts), nil
+}
 
-	if len(retireIDs) > 0 {
+// applySettle writes a settle decision. Every statement shares the caller's
+// transaction (Processor.Run); outside one, call it under InTx.
+func (db *DB) applySettle(ctx context.Context, migrationID int, d suggestion.SettleDecision) error {
+	if len(d.Retire) > 0 {
 		if _, err := db.Pool.Exec(ctx,
-			`DELETE FROM suggested_change WHERE suggestion_id = ANY($1)`, retireIDs); err != nil {
-			return 0, 0, fmt.Errorf("retire consummated groups: %w", err)
+			`DELETE FROM suggested_change WHERE suggestion_id = ANY($1)`, d.Retire); err != nil {
+			return fmt.Errorf("retire consummated groups: %w", err)
 		}
 	}
-	if len(unacceptIDs) > 0 {
+	if len(d.Unaccepts) == 0 {
+		return nil
+	}
+	ids := make([]int, len(d.Unaccepts))
+	for i, u := range d.Unaccepts {
+		ids[i] = u.Row.ID
+	}
+	if _, err := db.Pool.Exec(ctx, `
+		UPDATE suggested_change
+		SET review_status = NULL, reviewed_by = NULL, reviewed_at = NULL
+		WHERE suggestion_id = ANY($1)`, ids); err != nil {
+		return fmt.Errorf("reset broken acceptances: %w", err)
+	}
+	var manuscriptID int
+	if err := db.Pool.QueryRow(ctx,
+		`SELECT manuscript_id FROM migration WHERE migration_id = $1`, migrationID).Scan(&manuscriptID); err != nil {
+		return fmt.Errorf("manuscript for settle events: %w", err)
+	}
+	for _, u := range d.Unaccepts {
 		if _, err := db.Pool.Exec(ctx, `
-			UPDATE suggested_change
-			SET review_status = NULL, reviewed_by = NULL, reviewed_at = NULL
-			WHERE suggestion_id = ANY($1)`, unacceptIDs); err != nil {
-			return 0, 0, fmt.Errorf("reset broken acceptances: %w", err)
-		}
-		var manuscriptID int
-		if err := db.Pool.QueryRow(ctx,
-			`SELECT manuscript_id FROM migration WHERE migration_id = $1`, migrationID).Scan(&manuscriptID); err != nil {
-			return 0, 0, fmt.Errorf("manuscript for settle events: %w", err)
-		}
-		for _, e := range evts {
-			if _, err := db.Pool.Exec(ctx, `
-				INSERT INTO suggestion_review_event
-					(manuscript_id, sentence_id, owner_id, reviewer_id, status, committed_text, suggested_text)
-				VALUES ($1, $2, $3, 'migration', 'unaccepted', $4, $5)`,
-				manuscriptID, e.sentenceID, e.owner, e.committed, e.suggested); err != nil {
-				return 0, 0, fmt.Errorf("log unaccepted event: %w", err)
-			}
+			INSERT INTO suggestion_review_event
+				(manuscript_id, sentence_id, owner_id, reviewer_id, status, committed_text, suggested_text)
+			VALUES ($1, $2, $3, 'migration', 'unaccepted', $4, $5)`,
+			manuscriptID, u.Row.SentenceID, u.Row.UserID, u.Committed, u.Row.Text); err != nil {
+			return fmt.Errorf("log unaccepted event: %w", err)
 		}
 	}
-	return len(retireIDs), len(unacceptIDs), nil
+	return nil
 }
 
 // CopySuggestionsForward duplicates rows from one sentence to another (used
