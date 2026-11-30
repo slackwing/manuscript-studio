@@ -3,7 +3,7 @@
 // the note persists in the DB as a scratchpad note (no sentence).
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, selectPadText } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 function psql(sql) {
   return execSync(
@@ -29,9 +29,7 @@ const OUT = '/tmp/claude-1000/-home-slackwing--config-my/8ba4eaee-57a9-43f6-8b98
   const pm = page.locator('.spm-editor .ProseMirror');
   await pm.click();
   await page.keyboard.type('Highlight this sentence for a note.');
-  await page.keyboard.press('Home');
-  await page.keyboard.down('Shift'); await page.keyboard.press('End'); await page.keyboard.up('Shift');
-  await page.waitForTimeout(200);
+  await selectPadText(page, 'Highlight this sentence for a note.');
 
   // The 6 color squares exist and are enabled (selection non-empty).
   const btnCount = await page.locator('.sn-note-colorbar .sn-note-colorbtn').count();

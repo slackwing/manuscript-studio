@@ -362,6 +362,28 @@ async function waitForPadSelection(page, timeout = 10000, text = null) {
   }, text, { timeout, polling: 100 }); // rAF polling can stall in an idle headless page
 }
 
+// Selects `text` (its first occurrence) in the pad editor through
+// ProseMirror, once the typed text is in the doc. Tests whose subject is not
+// keyboard selection use this: Shift+Arrow / Shift+End selections race the
+// editor under suite load (the keys can land before it has focus).
+async function selectPadText(page, text, timeout = 10000) {
+  await page.waitForFunction((want) => {
+    const v = window.WriteSysScratchpad && window.WriteSysScratchpad.view;
+    return !!v && v.state.doc.textContent.includes(want);
+  }, text, { timeout, polling: 100 });
+  await page.evaluate((want) => {
+    const view = window.WriteSysScratchpad.view;
+    let from = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (from < 0 && node.isText && node.text.includes(want)) from = pos + node.text.indexOf(want);
+    });
+    const Sel = view.state.selection.constructor;
+    view.dispatch(view.state.tr.setSelection(Sel.create(view.state.doc, from, from + want.length)));
+    view.focus();
+  }, text);
+  await waitForPadSelection(page, timeout, text);
+}
+
 // The dev config directory the SERVER runs from — repos live under it
 // (<dir>/repos/...). Tests that look into the git repos must use THIS, not
 // a hardcoded ~/.config/manuscript-studio-dev: a stack started with
@@ -374,6 +396,7 @@ const DEV_CONFIG_DIR = process.env.MANUSCRIPT_STUDIO_DEV_CONFIG_DIR
 module.exports = {
   DEV_CONFIG_DIR,
   waitForPadSelection,
+  selectPadText,
   suggestEditor,
   ensureWorkerUniquified,
   get TEST_MANUSCRIPT_ID() { return TEST_MANUSCRIPT_ID; },

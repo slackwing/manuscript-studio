@@ -4,7 +4,7 @@
 // now user-wide, so a scratchpad note can be tagged and the tag round-trips.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, waitForPadSelection } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, waitForPadSelection, selectPadText } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 function psql(sql) {
   return execSync(
@@ -31,8 +31,7 @@ function psql(sql) {
   const pm = page.locator('.spm-editor .ProseMirror');
   await pm.click();
   await page.keyboard.type('Tag me, I am a scratchpad note.');
-  await page.keyboard.press('Home');
-  await page.keyboard.down('Shift'); await page.keyboard.press('End'); await page.keyboard.up('Shift');
+  await selectPadText(page, 'Tag me, I am a scratchpad note.');
   // Wait for the selection itself, not a fixed pause: under suite load the
   // color click once landed before it registered, and no note was made.
   await waitForPadSelection(page);

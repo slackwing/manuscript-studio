@@ -6,7 +6,7 @@
 //     no overlay, no #scratchpad= hash, no window.WriteSysScratchpad
 //     (Pad F7 — the late editor used to adopt the closed modal's place).
 const { chromium } = require('playwright');
-const { TEST_URL, cleanupTestNotes, loginAsTestUser, waitForPadSelection } = require('./test-utils');
+const { TEST_URL, cleanupTestNotes, loginAsTestUser, waitForPadSelection, selectPadText } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 
 (async () => {
@@ -27,10 +27,7 @@ const HOME_URL = new URL('home.html', TEST_URL).href;
     // ---- note from a selection, with typing during the round trip ----
     await page.locator('.spm-editor .ProseMirror').click();
     await page.keyboard.type('alpha beta gamma');
-    await page.keyboard.press('Home');
-    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
-    await page.keyboard.down('Shift'); for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight'); await page.keyboard.up('Shift');
-    await waitForPadSelection(page, 10000, 'beta');
+    await selectPadText(page, 'beta');
     check('“beta” is selected', await page.evaluate(() => {
       const s = window.WriteSysScratchpad.view.state;
       return s.doc.textBetween(s.selection.from, s.selection.to) === 'beta';
