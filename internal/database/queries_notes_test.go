@@ -138,8 +138,8 @@ func TestCreateNote_FirstVersionAndOrigin(t *testing.T) {
 	}
 }
 
-// #35: the append-after-max handles ReorderNote's extended-precision
-// positions ("a00015") instead of misparsing them as fixed-width.
+// #35: the append-after-max handles extended-precision positions ("a00015",
+// as the removed reorder API wrote) instead of misparsing them as fixed-width.
 func TestCreateNote_PositionAfterReorderedMax(t *testing.T) {
 	f := newITFixture(t)
 	_, sids := f.makeDoneMigration(t, "c35", "A sentence.")

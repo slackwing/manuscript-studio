@@ -1,8 +1,7 @@
 package database
 
-// AREA 2 §2.4 "Tags, reorder, users/access" — rows #47–#56. (The former
-// PENDING-FIX skip on #52's cross-user leg is enabled — ReorderNote is now
-// user-scoped and derives the sentence from the note row.)
+// AREA 2 §2.4 "Tags, users/access" — rows #47–#56 (the reorder rows went
+// with the note-reorder API, removed 2026-11-30).
 
 import (
 	"testing"
@@ -158,84 +157,6 @@ func TestGetTagsForNote_NameOrder(t *testing.T) {
 	}
 }
 
-// #52 (behavior leg): reorder computes a fractional position for the target
-// slot within the sentence's active notes.
-func TestReorderNote_FractionalTargetSlot(t *testing.T) {
-	f := newITFixture(t)
-	_, sids := f.makeDoneMigration(t, "c52", "A sentence.")
-
-	a := f.createNote(t, sids[0], "a")
-	b := f.createNote(t, sids[0], "b")
-	c := f.createNote(t, sids[0], "c")
-
-	// Move c to the front.
-	if err := f.db.ReorderNote(f.ctx, c.NoteID, "", 0); err != nil {
-		t.Fatalf("reorder: %v", err)
-	}
-	notes, err := f.db.GetNotesBySentence(f.ctx, sids[0], f.username)
-	if err != nil {
-		t.Fatalf("get: %v", err)
-	}
-	gotOrder := []int{}
-	for _, n := range notes {
-		gotOrder = append(gotOrder, n.NoteID)
-	}
-	want := []int{c.NoteID, a.NoteID, b.NoteID}
-	for i := range want {
-		if gotOrder[i] != want[i] {
-			t.Fatalf("order = %v, want %v", gotOrder, want)
-		}
-	}
-
-	// Move c between a and b (index 1 of [c a b] target list semantics: the
-	// slot positions come from the CURRENT list) — must land between them.
-	if err := f.db.ReorderNote(f.ctx, c.NoteID, "", 2); err != nil {
-		t.Fatalf("reorder 2: %v", err)
-	}
-	notes, err = f.db.GetNotesBySentence(f.ctx, sids[0], f.username)
-	if err != nil {
-		t.Fatalf("get 2: %v", err)
-	}
-	if notes[0].NoteID != a.NoteID || notes[1].NoteID != c.NoteID || notes[2].NoteID != b.NoteID {
-		t.Errorf("order after mid-move = [%d %d %d], want [a c b] = [%d %d %d]",
-			notes[0].NoteID, notes[1].NoteID, notes[2].NoteID, a.NoteID, c.NoteID, b.NoteID)
-	}
-}
-
-// #52 (scope leg, fixed): ReorderNote's position list used to span ALL
-// users' notes on the sentence while every visible list is user-scoped — in
-// a multi-user manuscript the target index was computed against the wrong
-// array. It now scopes to the note owner's active notes (and derives the
-// sentence from the note row, not the request body).
-func TestReorderNote_UserScopedPositions(t *testing.T) {
-	f := newITFixture(t)
-	other := f.newUser(t)
-	_, sids := f.makeDoneMigration(t, "c52b", "A shared sentence.")
-
-	// The other user's note holds the lexicographically smallest position.
-	theirs := f.createNoteAs(t, other, sids[0], "theirs")
-	mineA := f.createNote(t, sids[0], "mine a")
-	mineB := f.createNote(t, sids[0], "mine b")
-	_ = theirs
-
-	// Index 1 over MY list [mineA, mineB] = between them → the new position
-	// must sort AFTER mineA's. (Unscoped, index 1 of [theirs, mineA, mineB]
-	// lands BEFORE mineA.)
-	if err := f.db.ReorderNote(f.ctx, mineB.NoteID, "", 1); err != nil {
-		t.Fatalf("reorder: %v", err)
-	}
-	var posA, posB string
-	if err := f.pool.QueryRow(f.ctx, `SELECT position FROM note_sentence WHERE note_id = $1`, mineA.NoteID).Scan(&posA); err != nil {
-		t.Fatalf("read a: %v", err)
-	}
-	if err := f.pool.QueryRow(f.ctx, `SELECT position FROM note_sentence WHERE note_id = $1`, mineB.NoteID).Scan(&posB); err != nil {
-		t.Fatalf("read b: %v", err)
-	}
-	if !(posB > posA) {
-		t.Errorf("index 1 in MY list must sort after my first note: got %q vs %q (computed against the unscoped list)", posB, posA)
-	}
-}
-
 // #53: (nil, nil) on a missing user.
 func TestGetUserByUsername_NilOnMissing(t *testing.T) {
 	f := newITFixture(t)
@@ -306,63 +227,5 @@ func TestGetMigrationIDForSentence_ZeroOnMissing(t *testing.T) {
 	}
 	if got != 0 {
 		t.Errorf("missing sentence = %d, want 0", got)
-	}
-}
-
-// Go F2 (ms2): a note moved to the top, then another dropped into slot 2 —
-// the old indexer minted "`9999" for the top and then refused the midpoint
-// (a 500 on reorder). And stored keys of equal value ("a0" from the column
-// default beside "a0000") leave no room at all: the list is relabelled in
-// its current order, then the move lands.
-func TestReorderNote_TopThenSecondAndEqualKeys(t *testing.T) {
-	f := newITFixture(t)
-	_, sids := f.makeDoneMigration(t, "cf2", "A sentence.")
-	a := f.createNote(t, sids[0], "a")
-	b := f.createNote(t, sids[0], "b")
-	c := f.createNote(t, sids[0], "c")
-	order := func() []int {
-		notes, err := f.db.GetNotesBySentence(f.ctx, sids[0], f.username)
-		if err != nil {
-			t.Fatalf("get: %v", err)
-		}
-		ids := []int{}
-		for _, n := range notes {
-			ids = append(ids, n.NoteID)
-		}
-		return ids
-	}
-	same := func(got, want []int) bool {
-		if len(got) != len(want) {
-			return false
-		}
-		for i := range want {
-			if got[i] != want[i] {
-				return false
-			}
-		}
-		return true
-	}
-
-	if err := f.db.ReorderNote(f.ctx, c.NoteID, "", 0); err != nil {
-		t.Fatalf("to top: %v", err)
-	}
-	if err := f.db.ReorderNote(f.ctx, b.NoteID, "", 1); err != nil {
-		t.Fatalf("into slot 2 after a move to the top: %v", err)
-	}
-	if got := order(); !same(got, []int{c.NoteID, b.NoteID, a.NoteID}) {
-		t.Fatalf("order = %v, want [c b a] = %v", got, []int{c.NoteID, b.NoteID, a.NoteID})
-	}
-
-	// Equal-valued keys: a0 (the column default) and a0000.
-	for id, pos := range map[int]string{c.NoteID: "a0", b.NoteID: "a0000", a.NoteID: "a0001"} {
-		if _, err := f.pool.Exec(f.ctx, `UPDATE note_sentence SET position = $1 WHERE note_id = $2`, pos, id); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := f.db.ReorderNote(f.ctx, a.NoteID, "", 1); err != nil {
-		t.Fatalf("between equal-valued keys: %v", err)
-	}
-	if got := order(); !same(got, []int{c.NoteID, a.NoteID, b.NoteID}) {
-		t.Fatalf("order after relabel = %v, want [c a b] = %v", got, []int{c.NoteID, a.NoteID, b.NoteID})
 	}
 }

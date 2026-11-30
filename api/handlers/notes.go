@@ -47,14 +47,6 @@ type UpdateNoteRequest struct {
 	Blocked  *bool   `json:"blocked,omitempty"`
 }
 
-type ReorderNoteRequest struct {
-	// SentenceID names WHICH placement's stack to reorder within (a note can
-	// sit on several sentences); "" = the note's primary placement. The
-	// server verifies the note is actually placed there.
-	SentenceID string `json:"sentence_id"`
-	NewIndex   int    `json:"new_index"`
-}
-
 // requireOwnedNote loads an note and enforces the full guard
 // chain for per-note endpoints: the row must exist, belong to the
 // session user, and live in a manuscript the user still has access to.
@@ -576,39 +568,6 @@ func (h *NoteHandlers) HandleUpdateNote(w http.ResponseWriter, r *http.Request) 
 
 	writeJSON(w, r, 0, existing)
 }
-
-func (h *NoteHandlers) HandleReorderNote(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	noteIDStr := chi.URLParam(r, "note_id")
-	noteID, err := strconv.Atoi(noteIDStr)
-	if err != nil {
-		httperr.Write(w, http.StatusBadRequest, "Invalid note_id")
-		return
-	}
-
-	session, err := auth.GetSession(r)
-	if err != nil {
-		httperr.Write(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
-
-	if h.requireOwnedNote(w, r, noteID, session.Username) == nil {
-		return
-	}
-
-	var req ReorderNoteRequest
-	if !decodeJSON(w, r, &req) {
-		return
-	}
-
-	if err := h.DB.ReorderNote(ctx, noteID, req.SentenceID, req.NewIndex); err != nil {
-		serverError(w, r, "Failed to reorder", err)
-		return
-	}
-
-	writeJSON(w, r, 0, map[string]string{"message": "Note reordered successfully"})
-}
-
 func (h *NoteHandlers) HandleDeleteNote(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	noteIDStr := chi.URLParam(r, "note_id")

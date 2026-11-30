@@ -6,7 +6,6 @@ package database
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sync"
 
@@ -326,9 +325,9 @@ func (db *DB) CreateNote(ctx context.Context, note *models.Note, version *models
 	defer tx.Rollback(ctx)
 
 	// Append after the current max via the fractional indexer —
-	// ReorderNote writes extended-precision / carried-prefix positions
-	// (e.g. "a00015", "b0000") that a fixed "a%04d" parse would misread and
-	// collide with.
+	// stored positions may be extended-precision / carried-prefix (e.g.
+	// "a00015", "b0000" — the removed reorder API wrote them) that a fixed
+	// "a%04d" parse would misread and collide with.
 	var maxPosition string
 	queryMaxPos := `SELECT COALESCE(MAX(position), '') FROM note_sentence WHERE sentence_id = $1`
 	if err := tx.QueryRow(ctx, queryMaxPos, note.SentenceID).Scan(&maxPosition); err != nil {
@@ -855,106 +854,6 @@ func (db *DB) GetActiveNotesForSentence(ctx context.Context, sentenceID string) 
 	}
 
 	return notes, nil
-}
-
-// ReorderNote assigns a fractional-index position for the target slot.
-// The sentence and owner are derived from the note row itself (never from
-// the request body), and the slot positions are computed over the OWNER's
-// active notes on that sentence only — the same user-scoped list every
-// visible note list shows.
-//
-// Phase 2: the slot is within ONE placement's stack — `sentenceID` names it;
-// "" means the note's primary placement.
-func (db *DB) ReorderNote(ctx context.Context, noteID int, sentenceID string, newIndex int) error {
-	tx, err := db.Pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	var userID string
-	if err := tx.QueryRow(ctx,
-		`SELECT user_id FROM note WHERE note_id = $1 AND deleted_at IS NULL AND completed_at IS NULL`,
-		noteID,
-	).Scan(&userID); err != nil {
-		return fmt.Errorf("failed to load note for reorder: %w", err)
-	}
-	if sentenceID == "" {
-		var primary *string
-		if err := tx.QueryRow(ctx,
-			`SELECT sentence_id FROM note_sentence WHERE note_id = $1 ORDER BY created_at, sentence_id LIMIT 1`, noteID,
-		).Scan(&primary); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("failed to load placement for reorder: %w", err)
-		}
-		if primary == nil {
-			return fmt.Errorf("note %d has no sentence to reorder within", noteID)
-		}
-		sentenceID = *primary
-	}
-
-	query := `
-		SELECT ns.note_id, ns.position FROM note_sentence ns JOIN note n ON n.note_id = ns.note_id
-		WHERE ns.sentence_id = $1 AND n.user_id = $2 AND n.deleted_at IS NULL AND n.completed_at IS NULL
-		ORDER BY ns.position, ns.note_id`
-	rows, err := tx.Query(ctx, query, sentenceID, userID)
-	if err != nil {
-		return fmt.Errorf("failed to query positions: %w", err)
-	}
-	defer rows.Close()
-
-	var ids []int
-	var positions []string
-	for rows.Next() {
-		var id int
-		var pos string
-		if err := rows.Scan(&id, &pos); err != nil {
-			return fmt.Errorf("failed to scan position: %w", err)
-		}
-		ids = append(ids, id)
-		positions = append(positions, pos)
-	}
-
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("error iterating positions: %w", err)
-	}
-	rows.Close()
-
-	newPosition, err := fractional.AtIndex(positions, newIndex)
-	if err != nil {
-		// The stored keys leave no room here (two of the same value, or
-		// keys from before the indexer's alphabet): relabel this list in
-		// its current order, then place.
-		positions = fractional.Spread(len(positions))
-		for i, id := range ids {
-			if _, err := tx.Exec(ctx,
-				`UPDATE note_sentence SET position = $1 WHERE note_id = $2 AND sentence_id = $3`,
-				positions[i], id, sentenceID); err != nil {
-				return fmt.Errorf("failed to relabel positions: %w", err)
-			}
-		}
-		if newPosition, err = fractional.AtIndex(positions, newIndex); err != nil {
-			return fmt.Errorf("failed to calculate new position: %w", err)
-		}
-	}
-
-	tag, err := tx.Exec(ctx,
-		`UPDATE note_sentence SET position = $1 WHERE note_id = $2 AND sentence_id = $3`,
-		newPosition, noteID, sentenceID)
-	if err != nil {
-		return fmt.Errorf("failed to update placement position: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("note %d is not placed on sentence %s", noteID, sentenceID)
-	}
-	if _, err := tx.Exec(ctx, `UPDATE note SET updated_at = NOW() WHERE note_id = $1`, noteID); err != nil {
-		return fmt.Errorf("failed to touch note: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
-	return nil
 }
 
 func (db *DB) GetNoteByID(ctx context.Context, noteID int) (*models.Note, error) {

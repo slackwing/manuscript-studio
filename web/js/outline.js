@@ -1,8 +1,8 @@
 /**
  * Left-margin document outline (TEX_COMMANDS_PLAN.md §5).
  *
- * Fetches GET /api/migrations/{id}/outline and renders a Part -> Chapter ->
- * Anchor nav in the left margin. Clicking an item scrolls to its sentence.
+ * Builds a Part -> Chapter -> Anchor nav for the left margin from the book
+ * as you see it (suggestions included). Clicking an item scrolls to its sentence.
  * Non-fatal: an empty or failed outline just hides the panel.
  */
 const WriteSysOutline = {
@@ -15,10 +15,8 @@ const WriteSysOutline = {
     this.el = document.getElementById('outline-margin');
   },
 
-  // Load the outline for a migration. Kept for the initial load path, but the
-  // outline is now built CLIENT-SIDE from the effective (suggested-or-
-  // committed) sentence fragments so suggested structure previews in the nav.
-  // The server endpoint remains available for committed-only consumers.
+  // The outline is built here, from the effective (suggested-or-committed)
+  // sentence fragments, so suggested structure previews in the nav.
   async loadForMigration(migrationID) {
     this.refresh();
   },
@@ -38,7 +36,8 @@ const WriteSysOutline = {
     this.render(this.buildOutline(r.currentSentences, sug, cmd));
   },
 
-  // buildOutline mirrors the Go BuildOutline, but over EFFECTIVE fragments:
+  // buildOutline — THE outline (the server's twin was removed 2026-11-30),
+  // built over EFFECTIVE fragments (tests/test-outline-units.js):
   // for each sentence use its suggestion if present, segment into fragments,
   // and place title/part/chapter/anchor blocks into the tree. All fragments of
   // a sentence share its id (used as the scroll target).
@@ -108,7 +107,7 @@ const WriteSysOutline = {
         } else if (c.kind === 'anchor' || c.kind === 'placeholder' || c.kind === 'sketch') {
           // A placeholder lists exactly like an anchor — indistinguishable in
           // the outline — using its {label}; mis-syntaxed placeholders render
-          // as prose and stay out of the outline (mirrors Go BuildOutline).
+          // as prose and stay out of the outline.
           let description = label;
           if (c.kind === 'placeholder') {
             const spec = cmd.placeholderSpec(c.args);
@@ -116,7 +115,7 @@ const WriteSysOutline = {
             description = spec.label;
           }
           // No label = not outline-worthy — one rule for anchors,
-          // placeholders, and sketches alike (mirrors Go BuildOutline).
+          // placeholders, and sketches alike.
           if (!description.trim()) continue;
           // A placeholder stands in for prose: anchors held so far land
           // before it, and it is held like an anchor itself.

@@ -269,44 +269,6 @@ func TestParsePlaceholder(t *testing.T) {
 		}
 	}
 }
-
-func TestBuildOutline_Placeholder(t *testing.T) {
-	ids := []string{"s1", "s2", "s3", "s4"}
-	texts := map[string]string{
-		"s1": "&chapter#c1{1.}{Openings}",
-		"s2": "&placeholder#reunion{sentences}{l}{Reunion beat}",
-		"s3": "&anchor#mark{a still moment}",
-		"s4": "&placeholder{paragraphs}{bogus-size-is-label}",
-	}
-	o := BuildOutline(ids, texts)
-	if len(o.TopChapters) != 1 {
-		t.Fatalf("expected 1 top chapter, got %d", len(o.TopChapters))
-	}
-	anchors := o.TopChapters[0].Anchors
-	if len(anchors) != 3 {
-		t.Fatalf("expected 3 anchor-style entries (placeholder+anchor+placeholder), got %d: %+v", len(anchors), anchors)
-	}
-	// Placeholders are indistinguishable from anchors: label in Description.
-	if anchors[0].Description != "Reunion beat" || anchors[0].Slug != "reunion" || anchors[0].SentenceID != "s2" {
-		t.Errorf("placeholder outline entry wrong: %+v", anchors[0])
-	}
-	if anchors[1].Description != "a still moment" {
-		t.Errorf("anchor outline entry wrong: %+v", anchors[1])
-	}
-	if anchors[2].Description != "bogus-size-is-label" {
-		t.Errorf("sniffed-label placeholder entry wrong: %+v", anchors[2])
-	}
-}
-
-func TestBuildOutline_InvalidPlaceholderExcluded(t *testing.T) {
-	ids := []string{"s1"}
-	texts := map[string]string{"s1": "&placeholder{words}{m}"}
-	o := BuildOutline(ids, texts)
-	if len(o.TopAnchors) != 0 {
-		t.Errorf("invalid placeholder must not reach the outline, got %+v", o.TopAnchors)
-	}
-}
-
 func TestParseCommand_End(t *testing.T) {
 	// Bare #slug token, no brace groups (SCRATCHPAD_PLAN.md §3).
 	cmd, ok := ParseCommand("&end#kegparty")
@@ -328,24 +290,7 @@ func TestParseCommand_End(t *testing.T) {
 	if !IsBlockCommandText(" &end#kegparty ") {
 		t.Fatal("sole-line &end must be a block command sentence")
 	}
-	// &end never reaches the outline.
-	o := BuildOutline([]string{"s1", "s2"}, map[string]string{
-		"s1": "&anchor#kegparty{The keg party}",
-		"s2": "&end#kegparty",
-	})
-	if len(o.TopAnchors) != 1 {
-		t.Fatalf("expected only the anchor in the outline, got %+v", o.TopAnchors)
-	}
-}
-
-func TestBuildOutline_BlankLabelPlaceholderExcluded(t *testing.T) {
-	o := BuildOutline([]string{"s1", "s2"}, map[string]string{
-		"s1": "&placeholder#spacer{paragraphs}{m}",
-		"s2": "&placeholder#spacer2{sentences}{l}{  }{details}",
-	})
-	if len(o.TopAnchors) != 0 {
-		t.Errorf("blank-label placeholders are pure spacing and must stay out of the outline, got %+v", o.TopAnchors)
-	}
+	// (&end never reaching the outline: tests/test-outline-units.js.)
 }
 
 // '&snippet' is the legacy spelling of '&sketch' (snippet→sketch rename):

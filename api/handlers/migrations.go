@@ -238,37 +238,6 @@ func (h *MigrationHandlers) HandleGetSentenceHistory(w http.ResponseWriter, r *h
 	})
 }
 
-// HandleGetOutline returns the document outline (Part -> Chapter -> Anchor
-// tree) derived from the migration's block commands, for the left-margin
-// navigator. See TEX_COMMANDS_PLAN.md §5.
-func (h *MigrationHandlers) HandleGetOutline(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	migrationIDStr := chi.URLParam(r, "migration_id")
-	migrationID, err := strconv.Atoi(migrationIDStr)
-	if err != nil {
-		httperr.Write(w, http.StatusBadRequest, "Invalid migration_id")
-		return
-	}
-
-	sentences, err := h.DB.GetSentencesByMigration(ctx, migrationID)
-	if err != nil {
-		serverError(w, r, "Failed to load sentences", err)
-		return
-	}
-
-	ids := make([]string, len(sentences))
-	textByID := make(map[string]string, len(sentences))
-	for i, s := range sentences {
-		ids[i] = s.SentenceID
-		textByID[s.SentenceID] = s.Text
-	}
-
-	outline := sentence.BuildOutline(ids, textByID)
-
-	writeJSON(w, r, 0, outline)
-}
-
 // HandleGetWordcountHistory returns a manuscript's daily wordcount rows —
 // data for the wordcount-over-time graph. Rows exist only while the
 // wordcount_history feature is enabled and its cron has run; an empty list

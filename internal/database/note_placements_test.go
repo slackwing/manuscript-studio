@@ -197,25 +197,6 @@ func TestPlacements_SoftDeleteScratchpadClosesPlacements(t *testing.T) {
 		t.Fatalf("placement should be closed after the pad is deleted: %v", pp)
 	}
 }
-
-func TestPlacements_ReorderUpdatesPlacementPosition(t *testing.T) {
-	f := newITFixture(t)
-	_, sids := f.makeDoneMigration(t, "pl-reorder", "One sentence to stack notes on.")
-	n1 := f.createNote(t, sids[0], "first")
-	n2 := f.createNote(t, sids[0], "second")
-	if err := f.db.ReorderNote(f.ctx, n2.NoteID, "", 0); err != nil {
-		t.Fatalf("ReorderNote: %v", err)
-	}
-	first := f.sentencePlacements(t, n1.NoteID)
-	got := f.sentencePlacements(t, n2.NoteID)
-	if len(got) != 1 || len(first) != 1 || !(got[0].position < first[0].position) {
-		t.Fatalf("after moving to slot 0 the placement %q should sort before the first note's %q", got[0].position, first[0].position)
-	}
-	if got[0].position >= f.sentencePlacements(t, n1.NoteID)[0].position {
-		t.Fatalf("after moving to slot 0 the placement should sort before the first note")
-	}
-}
-
 func TestPlacements_MigrateNotesRepointsAndMerges(t *testing.T) {
 	f := newITFixture(t)
 	_, sids := f.makeDoneMigration(t, "pl-mig-1", "Sentence one is here.", "Sentence two is here.", "Sentence three is here.")

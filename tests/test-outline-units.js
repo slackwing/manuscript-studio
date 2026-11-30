@@ -54,6 +54,9 @@ check('a placeholder lists by its label; a mis-syntaxed one stays out',
   tree(build(['&chapter{One}', '&placeholder{paragraphs}{l}{The chase}', '&placeholder{paragraphs}{l}{x}{a fourth arg}', 'Prose.'])).chapters,
   [{ One: ['The chase'] }]);
 
+check('&end closes a region; it never reaches the outline',
+  tree(build(['&anchor#kegparty{The keg party}', '&end#kegparty'])).anchors, ['The keg party']);
+
 check('anchors before any heading are top-level',
   tree(build(['&anchor{Opening}', 'Prose.'])).anchors, ['Opening']);
 
