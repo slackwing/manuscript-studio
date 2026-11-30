@@ -20,6 +20,32 @@ confidence score.
 
 ---
 
+## Request path and persistence (2026-11, MS 2.0)
+
+- **Routes** — `api/routes.go` (see *Auth* below): one table, one policy per
+  route, tested against the router.
+- **Handlers** answer through three helpers (`api/handlers/respond.go`):
+  `writeJSON` / `decodeJSON`, and `serverError`, the only way a handler
+  answers 500 — it logs the cause through the request logger
+  (`internal/logctx`: req_id, method, path). A DB error is never reported as
+  a 404.
+- **Transactions** — the store runs on a `database.Querier` (the pool or a
+  transaction); `DB.InTx(ctx, fn)` gives `fn` a DB whose statements all
+  commit or none do (store methods that begin their own transaction nest
+  as savepoints). Multi-step writes use it: a migration's whole write phase
+  (`internal/migrations/processor.go`), manuscript creation (rows + git,
+  with cleanup), board notes with their tags, a feature flag with its system
+  board, multi-role grants, and every sketch placement (re-place, from a
+  selection, first placement — the suggestions and the canonize together).
+- **Pad saves** carry the revision the editor started from (changeset 062);
+  a pad written elsewhere meanwhile answers 409 instead of being overwritten.
+- **Assets** — `internal/webassets` stamps every local script, module and
+  stylesheet reference with a hash of the file and everything it imports;
+  stamped URLs are cached immutably, HTML never. No `?v=` pins in sources.
+- **Rules live in pure functions** where they can: the region placement
+  planner (`sentence.RegionPlacePlan`), the selection anchors
+  (`sentence.SelectionAnchors`), order keys (`internal/fractional`).
+
 ## 2. Request topology
 
 ```
@@ -57,16 +83,14 @@ api/                 HTTP router, request handlers
 cmd/
   server/            Main server entrypoint (cmd/server/main.go)
   admin-upsert/      One-shot binary: seeds admin user from config
-old/                 Archived one-shot tools (see old/README.md)
-  cmd/backfill-prev-sentence/  Populated sentence.previous_sentence_id (one-time)
-  cmd/backfill-raw-text/       Populated sentence.text raw form (one-time)
 internal/            Shared Go code not intended for import outside this repo
   auth/              Sessions, bcrypt, CSRF, admin-token check
   config/            YAML loader
   database/          pgx pool + query methods
   migrations/        Manuscript processing: bootstrap + migrate + git ops
   models/            DB-row structs with JSON tags
-  fractional/        Fractional-index helpers for annotation ordering
+  fractional/        Order keys (base-36 fractions) for notes on a sentence
+  webassets/         Serves web/ with every asset URL stamped by content hash
   sentence/          Sentence tokenization, ID generation, diff/match
   segmenter/         Segmenter (vendored from the segman project — DO NOT EDIT)
 liquibase/changelog/ Database schema as XML changesets
@@ -372,7 +396,7 @@ GitHub repo so they can open a PR. Single-user, single-repo, GitHub-only.
   `GET /api/notes/recent`) from the pad's ↗ button and the margin's ↗ chip;
   the margin's trash detaches a multi-placed note and deletes a last one
   (NOTE_UI_PLAN.md).
-- **Paged.js** (CDN, loaded from `unpkg`) does book-style pagination.
+- **Paged.js** (vendored, `web/js/vendor/paged.polyfill.js`; `scripts/vendor-cdn.sh`) does book-style pagination.
 - **Renderer flow** (`renderer.js`):
   1. Fetch the migration's markdown, sentence list, and annotations via
      `GET /api/migrations/{id}/manuscript`.
@@ -453,22 +477,24 @@ AGENTS.md for the full rule.
   Sessions expire after 24 hours. The session row carries identity only
   (`username`, `csrf_token`); manuscript selection is **runtime state**
   driven by the URL (`?manuscript_id=N`).
-- **Manuscript picker** — login lands the user on
-  `user.last_manuscript_name` (if still accessible), else the first
-  accessible manuscript. The top-bar picker (`web/js/picker.js`) lets users
-  switch without re-logging-in; selecting a manuscript reloads with the new
-  `?manuscript_id=N` and POSTs `/api/session/last-manuscript`.
-- **Per-manuscript access guard** — every per-manuscript endpoint goes
-  through one of `requireManuscriptAccess{,ForMigration,ForSentence,ForAnnotation}`
-  in `api/handlers/access.go`. They resolve the requested entity back to a
-  manuscript name, check `manuscript_access`, and 404 on miss (the same
-  status as "doesn't exist", to avoid existence leaks).
-- **CSRF** — per-session token. State-changing routes require
-  `X-CSRF-Token` header matching the session's token.
-- **Admin (system) token** — for server-to-server operations (GitHub
-  webhook, `/api/admin/sync`, `/api/admin/users`, `/api/admin/grants`).
-  Checked against `auth.system_token` from config via
-  `Authorization: Bearer <token>`.
+- **Landing** — login lands on the home page; manuscripts open from there
+  (as tabs in the shell).
+- **Who may call what: one route table** — `api/routes.go` lists every
+  `/api` route with its policy (public · session · site admin ·
+  `need(action, from)` · system token · webhook · API token) and the router
+  is built from it; `api/routes_test.go` holds every route to its policy.
+  A manuscript guard (`handlers.Need`) resolves the manuscript from
+  `{manuscript_id}`, `?manuscript_id=`, `{migration_id}` or `{sentence_id}`,
+  answers 404 when the caller holds no role on it (no existence leak) and
+  403 when a role lacks the action (`internal/perm/roles.json`), then hands
+  the id to the handler (`handlers.ManuscriptID`). Checks that depend on the
+  body (the role being granted, a manuscript named in the JSON) stay in the
+  handler, and its row says so.
+- **CSRF** — per-session token, required on every non-GET session route by
+  `auth.RequireCSRF` (middleware, not per handler).
+- **Admin (system) token** — for server-to-server operations (`/api/admin/*`):
+  `auth.RequireSystemToken`, `Authorization: Bearer <system_token>`. The
+  GitHub webhook authenticates by signature instead.
 - **Personal API tokens** (`internal/auth/apitoken.go`, table `api_token`,
   changeset 053) — let another service act as ONE user on the token-only
   `/api/v1` routes, limited to the token's scopes (`points:read` for
