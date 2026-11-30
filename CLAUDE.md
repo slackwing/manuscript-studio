@@ -58,7 +58,8 @@ disagree, fix one of them in the same change.
    rounds of the same mistake.
 
 3. **A view never reaches outside its root.** Overlays mount at the pane
-   root (`WriteSysTabs.paneRoot()`); components query inside their own
+   root (`WriteSysShell.paneRoot()` — every dialog; only the re-login guard
+   and the mantras veil are window-wide by design); components query inside their own
    element; panels talk to the shell through one bridge — `WriteSysShell`
    (`web/js/shell.js`; `tests/test-one-shell-bridge.js`) — not `window.top.*`.
    *Why:* a modal covering both panes of a split.

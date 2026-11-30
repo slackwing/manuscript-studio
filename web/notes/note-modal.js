@@ -23,9 +23,9 @@
 
   const api = () => window.WriteSysNoteAPI;
   // Where this document's page-covering overlays live: the pane (an iframe's
-  // body, or the shell's Home overlay layer — tabs.mjs paneRoot). Positions
+  // body, or the shell's Home overlay layer — WriteSysShell.paneRoot). Positions
   // inside it are relative to it, not the window (hostBox).
-  const paneHost = () => (window.WriteSysTabs && window.WriteSysTabs.paneRoot) ? window.WriteSysTabs.paneRoot() : document.body;
+  const paneHost = () => window.WriteSysShell.paneRoot();
   const hostBox = () => {
     const h = overlay && overlay.parentElement;
     if (!h || h === document.body) return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };

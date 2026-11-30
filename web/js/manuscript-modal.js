@@ -78,7 +78,7 @@ const WriteSysManuscriptModal = {
         </div>
       </form>
     </div>`;
-    document.body.appendChild(overlay);
+    window.WriteSysShell.paneRoot().appendChild(overlay); // its pane, never the screen (N16)
 
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) this.close(); });
     overlay.querySelector('#msm-cancel').addEventListener('click', () => this.close());

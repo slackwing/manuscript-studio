@@ -226,6 +226,7 @@
   // modal, a sibling of the overlay. The layout follows the breakpoint while
   // open (2026-10-18). → { stack(), destroy() }
   function mountLayout({ overlay, modal, sentenceId, original, pin }) {
+    const root = window.WriteSysShell.paneRoot(); // its pane, never the screen (N16)
     const mql = window.matchMedia(MOBILE_MEDIA);
     const N = window.WriteSysNotes;
     let stack = null;
@@ -244,7 +245,7 @@
       } else {
         pin.unlock();
         if (stack) { stack.remove(); stack = null; }
-        document.body.appendChild(modal);
+        root.appendChild(modal);
       }
     };
     const onChange = (e) => {
@@ -572,7 +573,7 @@
 
     // ---- mount ----
     showVersion(0);
-    document.body.appendChild(overlay);
+    window.WriteSysShell.paneRoot().appendChild(overlay);
     const pin = createPagePin(sentenceId);
     const layout = mountLayout({ overlay, modal, sentenceId, original, pin });
     refresh();
@@ -725,8 +726,9 @@
       ? escapeHTML(suggested) : renderDiffHTML(committed, suggested, dmp))));
     rightCtl = readOnlyToggle(rightFmt, rightPane, () => paint(rightFmt, renderCommandsHTML(escapeHTML(committed))));
 
-    document.body.appendChild(overlay);
-    document.body.appendChild(modal);
+    const root = window.WriteSysShell.paneRoot(); // its pane, never the screen (N16)
+    root.appendChild(overlay);
+    root.appendChild(modal);
     const close = () => {
       document.removeEventListener('keydown', onKey);
       overlay.remove();

@@ -56,7 +56,7 @@ const WriteSysSketchFromSelection = {
           <button type="button" id="ssm-go">Create</button>
         </div>
       </div>`;
-    document.body.appendChild(wrap);
+    window.WriteSysShell.paneRoot().appendChild(wrap); // its pane (N16)
     wrap.addEventListener('click', (e) => { if (e.target === wrap) this.close(); });
     document.getElementById('ssm-cancel').addEventListener('click', () => this.close());
     document.getElementById('ssm-go').addEventListener('click', () => this.create(rangeIds));

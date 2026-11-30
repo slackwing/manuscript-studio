@@ -286,7 +286,7 @@ const WriteSysImportScratchpad = {
         </div>
       </div>`;
     overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeModal(); });
-    document.body.appendChild(overlay);
+    window.WriteSysShell.paneRoot().appendChild(overlay); // its pane (N16)
     document.getElementById('im-cancel').addEventListener('click', () => this.closeModal());
     document.getElementById('im-go').addEventListener('click', () => this.canonize());
     let t = null;

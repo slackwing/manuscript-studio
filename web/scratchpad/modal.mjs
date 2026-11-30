@@ -65,7 +65,7 @@ export const ScratchpadModal = {
         <div id="spm-editor" class="spm-editor"></div>
         <input type="file" id="spm-image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
       </div>`;
-    document.body.appendChild(overlay);
+    window.WriteSysShell.paneRoot().appendChild(overlay); // its pane (N16)
     this.overlay = overlay;
 
     // pad.html hosts this same machinery AS A PAGE (inside a live tab

@@ -67,7 +67,7 @@ const WriteSysImportDocx = {
         </div>
       </div>`;
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) this.close(); });
-    document.body.appendChild(overlay);
+    window.WriteSysShell.paneRoot().appendChild(overlay); // its pane (N16)
 
     this._pane = window.WriteSysEditPane.createMonoEditor({
       value: '',

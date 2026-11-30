@@ -53,6 +53,13 @@ window.WriteSysShell = (function () {
       const H = get('WriteSysHome');
       if (H && H.reload) H.reload();
     },
+    // Where a page-covering overlay mounts in THIS document — its pane, never
+    // the screen (N16): Home's pane layer in the shell, the body in a panel or
+    // a standalone page. This document's WriteSysTabs, not the shell's.
+    paneRoot() {
+      const T = window.WriteSysTabs;
+      return (T && T.paneRoot) ? T.paneRoot() : document.body;
+    },
     // Leave for another page — the whole window, not just this panel.
     navigate(href) {
       try { (top || window).location.href = href; } catch (e) { window.location.href = href; }

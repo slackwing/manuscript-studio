@@ -356,7 +356,7 @@ WriteSysSettings.openNoteModal = async function (noteId) {
   const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
   document.addEventListener('keydown', onKey);
-  ((window.WriteSysTabs && window.WriteSysTabs.paneRoot) ? window.WriteSysTabs.paneRoot() : document.body).appendChild(overlay);
+  window.WriteSysShell.paneRoot().appendChild(overlay); // its pane (N16)
 };
 
 WriteSysSettings.reloadActions = async function () {
