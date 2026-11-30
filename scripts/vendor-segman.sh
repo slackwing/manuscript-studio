@@ -3,8 +3,8 @@
 # Vendor segman from github.com/slackwing/segman into manuscript-studio.
 #
 # Usage:
-#   scripts/vendor-segman.sh                       # default ref=v2.3.0, source=~/src/segman
-#   scripts/vendor-segman.sh --ref=v1.1.0
+#   scripts/vendor-segman.sh                       # re-vendor the stamped ref (internal/segman/UPSTREAM)
+#   scripts/vendor-segman.sh --ref=v2.11.0         # move to another tag
 #   scripts/vendor-segman.sh --source=/some/clone
 #
 # Layout it produces:
@@ -12,8 +12,10 @@
 #   internal/segman/UPSTREAM         # provenance stamp
 #
 # Notes:
-#   - We pin to a tag (v2.3.0) by default rather than `main`, so vendor
-#     refreshes are deliberate version moves rather than "whatever HEAD is."
+#   - Run bare, it re-vendors what UPSTREAM names — never a different
+#     version: the segmenter version is part of every sentence id, and the
+#     server re-segments every manuscript when it changes. Moving versions is
+#     always an explicit --ref (a tag, not `main`).
 #   - segman.Version is a const baked into segman.go at the upstream's build
 #     time; we don't need a separate VERSION.json in this repo.
 #   - We don't vendor the JS segman: manuscript-studio segments server-side
@@ -22,7 +24,8 @@
 
 set -euo pipefail
 
-REF="v2.7.0"
+STAMP="$(dirname "$0")/../internal/segman/UPSTREAM"
+REF="$(sed -n 's/^ref:[[:space:]]*//p' "$STAMP" 2>/dev/null | head -1)"
 SOURCE="$HOME/src/segman"
 for arg in "$@"; do
     case "$arg" in
@@ -31,6 +34,10 @@ for arg in "$@"; do
         *) echo "unknown arg: $arg"; exit 2 ;;
     esac
 done
+if [ -z "$REF" ]; then
+    echo "no ref: $STAMP has none — pass --ref=vX.Y.Z" >&2
+    exit 2
+fi
 
 if [ ! -d "$SOURCE/.git" ]; then
     echo "vendor-segman: $SOURCE is not a git clone" >&2

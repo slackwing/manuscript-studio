@@ -19,14 +19,8 @@
 # Go workspace file
 go.work
 
-# Dependency directories
-vendor/
-!web/js/vendor/
-!web/js/vendor/**
-!web/scratchpad/vendor/
-!web/scratchpad/vendor/**
-!web/vendor/
-!web/vendor/**
+# (No vendor/ rule: Go modules are not vendored here, and the generic rule
+# swallowed vendored web files twice — they belong in the repo.)
 
 # IDE files
 .idea/
@@ -61,7 +55,7 @@ test-results/
 coverage/
 playwright-report/
 playwright/.cache/
-tests/screenshots/*.png
+tests/**/screenshots/
 
 # Node modules (for frontend testing)
 node_modules/
