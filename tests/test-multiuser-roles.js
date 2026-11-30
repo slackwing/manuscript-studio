@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const {
-  BASE_URL, API_BASE_URL, TEST_USERNAME, SYSTEM_TOKEN, loginAsTestUser, waitForPagination, psql, DEV_CONFIG_DIR } = require('./test-utils');
+  BASE_URL, API_BASE_URL, TEST_USERNAME, TEST_PASSWORD, SYSTEM_TOKEN, loginAsTestUser, waitForPagination, psql, DEV_CONFIG_DIR } = require('./test-utils');
 
 const SLUG = `mu-${TEST_USERNAME}-${Date.now()}`;
 const EDITOR2 = `mu2${TEST_USERNAME}`;
@@ -69,7 +69,7 @@ async function loginAs(browser, username, password) {
     const r = await fetch(`${API_BASE_URL}/admin/users`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${SYSTEM_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: u, password: 'test' }),
+      body: JSON.stringify({ username: u, password: TEST_PASSWORD }),
     });
     if (!r.ok) { console.error(`provision ${u}: ${r.status}`); process.exit(1); }
   }
@@ -77,7 +77,7 @@ async function loginAs(browser, username, password) {
   const browser = await chromium.launch({ headless: true });
   try {
     // ---- owner: create manuscript, self-grant, grant others -------------
-    const ownerPage = await loginAs(browser, TEST_USERNAME, 'test');
+    const ownerPage = await loginAs(browser, TEST_USERNAME, TEST_PASSWORD);
     let r = await api(ownerPage, 'POST', 'api/manuscripts', { display_name: 'MU Book', name: SLUG });
     check('owner creates local manuscript', r.status === 201, `status ${r.status}`);
     const mid = r.json.manuscript.manuscript_id;
@@ -91,7 +91,7 @@ async function loginAs(browser, username, password) {
       check(`grant ${role} to ${user === TEST_USERNAME ? 'self' : user}`, r.status === 201, `status ${r.status}`);
     }
     // Editor cannot hand out roles (no manage-role-*).
-    const e2Page = await loginAs(browser, EDITOR2, 'test');
+    const e2Page = await loginAs(browser, EDITOR2, TEST_PASSWORD);
     r = await api(e2Page, 'POST', `api/manuscripts/${mid}/roles`, { username: EDITOR2, role: 'author' });
     check('editor cannot self-promote to author', r.status === 403, `status ${r.status}`);
 
@@ -166,7 +166,7 @@ async function loginAs(browser, username, password) {
       rejEvt && rejEvt.manuscript_name);
 
     // ---- reader isolation ----------------------------------------------
-    const r3Page = await loginAs(browser, READER3, 'test');
+    const r3Page = await loginAs(browser, READER3, TEST_PASSWORD);
     r = await api(r3Page, 'GET', `api/migrations/${latest.migration_id}/suggestions`);
     check('reader sees NO others\' suggestions', r.json.suggestions.length === 0, `count ${r.json.suggestions.length}`);
     r = await api(r3Page, 'PUT', `api/sentences/${encodeURIComponent(titleSid)}/suggestion`,

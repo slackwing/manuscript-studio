@@ -9,9 +9,9 @@ func TestValidatePassword(t *testing.T) {
 	}{
 		{"", false},
 		{"a", false},
-		{"abc", false},
-		{"test", true}, // dev/test users must keep working
-		{"abcd", true},
+		{"test", false},
+		{"1234567", false}, // one short of MinPasswordLength
+		{"12345678", true},
 		{"verylongpassword", true},
 	}
 	for _, tc := range cases {

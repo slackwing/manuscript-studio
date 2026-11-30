@@ -15,6 +15,16 @@ REPOS="${MANUSCRIPT_STUDIO_DEV_CONFIG_DIR:-$HOME/.config/manuscript-studio-dev}/
 API="http://localhost:${MS_TEST_PORT:-5001}/api"
 TOKEN="dev-system-token-not-for-production"
 
+# Worker 1's user ("test") gets the same password as the others — the one
+# test-utils.js TEST_PASSWORD logs in with (8+ characters since 2026-11-30).
+out=$(curl -s -w '\n%{http_code}' -X POST "$API/admin/users" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"username":"test","password":"test-password"}')
+if [ "${out##*$'\n'}" != "201" ]; then
+  echo "❌ provisioning worker 1: POST /admin/users → ${out##*$'\n'}: ${out%$'\n'*}" >&2
+  exit 1
+fi
+
 for i in $(seq 2 "$K"); do
   name="test-manuscripts-w$i"
   user="test$i"
@@ -47,7 +57,7 @@ for i in $(seq 2 "$K"); do
 
   # Both are upserts (201 every time); anything else — a wrong token, a
   # worker manuscript missing from the config — stops the suite here.
-  for call in "users:{\"username\":\"$user\",\"password\":\"test\"}" \
+  for call in "users:{\"username\":\"$user\",\"password\":\"test-password\"}" \
               "grants:{\"username\":\"$user\",\"manuscript_name\":\"$name\"}"; do
     path=${call%%:*}; body=${call#*:}
     out=$(curl -s -w '\n%{http_code}' -X POST "$API/admin/$path" \

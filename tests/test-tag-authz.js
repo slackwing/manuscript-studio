@@ -4,7 +4,7 @@
 // session/ownership/CSRF checks at all — any authenticated user could read,
 // add, or delete tags on any other user's annotations by enumerating integer
 // IDs, and could attach tags to arbitrary migrations via the request body.
-const {BASE_URL, SYSTEM_TOKEN, TEST_MANUSCRIPT_NAME, cleanupTestAnnotations, psql} = require('./test-utils');
+const {BASE_URL, SYSTEM_TOKEN, TEST_PASSWORD, TEST_MANUSCRIPT_NAME, cleanupTestAnnotations, psql} = require('./test-utils');
 
 const API = `${BASE_URL}/api`;
 
@@ -41,7 +41,7 @@ async function login(username, password) {
 
   // Second user, granted access to the same manuscript.
   for (const [path, body] of [
-    ['users', { username: 'test-other', password: 'test' }],
+    ['users', { username: 'test-other', password: TEST_PASSWORD }],
     // v3: the default admin grant is the full power set — scope test-other
     // to READER so cross-user tag access stays forbidden.
     ['grants', { username: 'test-other', manuscript_name: TEST_MANUSCRIPT_NAME, roles: ['reader'] }],
@@ -54,8 +54,8 @@ async function login(username, password) {
     if (!resp.ok) throw new Error(`admin/${path} failed: ${resp.status}`);
   }
 
-  const owner = await login('test', 'test');
-  const other = await login('test-other', 'test');
+  const owner = await login('test', TEST_PASSWORD);
+  const other = await login('test-other', TEST_PASSWORD);
 
   // Find a sentence to annotate.
   const latestResp = await fetch(`${API}/migrations/latest?manuscript_id=1`, {

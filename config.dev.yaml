@@ -116,7 +116,7 @@ manuscripts:
 # ============================================================
 auth:
   admin_username: "admin"
-  admin_password: "admin"
+  admin_password: "admin-password" # 8+ characters (auth.MinPasswordLength)
   system_token: "dev-system-token-not-for-production"
   webhook_secret: "dev-webhook-secret"
 

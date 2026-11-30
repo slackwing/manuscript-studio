@@ -190,11 +190,15 @@ func VerifyPassword(password, hash string) bool {
 	return err == nil
 }
 
-// ValidatePassword: intentionally minimal (>= 4 chars). Used at every entry
-// point that sets a password.
+// MinPasswordLength: 8 since 2026-11-30 (Andrew; it was 4). Existing
+// shorter passwords still log in — the rule applies when one is set.
+const MinPasswordLength = 8
+
+// ValidatePassword is the rule at every entry point that sets a password
+// (sign-up, the admin API, admin-upsert from the config).
 func ValidatePassword(password string) error {
-	if len(password) < 4 {
-		return fmt.Errorf("password must be at least 4 characters")
+	if len(password) < MinPasswordLength {
+		return fmt.Errorf("password must be at least %d characters", MinPasswordLength)
 	}
 	return nil
 }

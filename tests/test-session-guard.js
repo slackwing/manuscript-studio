@@ -18,7 +18,7 @@
 //      (tab bar included), not one inside the tab, and the login it takes
 //      fires ms:session-restored inside the tab too.
 const { chromium } = require('playwright');
-const { TEST_URL, loginAsTestUser, waitForPagination, psql, suggestEditor, tabFrame: frameOfTab } = require('./test-utils');
+const { TEST_URL, TEST_PASSWORD, loginAsTestUser, waitForPagination, psql, suggestEditor, tabFrame: frameOfTab } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 
 const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1'
@@ -65,7 +65,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
 
   // Log back in through the modal.
   await page.fill('#msg-user', USERNAME);
-  await page.fill('#msg-pass', 'test');
+  await page.fill('#msg-pass', TEST_PASSWORD);
   await page.click('.msg-login');
   await page.waitForSelector('.msg-overlay', { state: 'detached', timeout: 8000 });
   check('modal closes after successful login', true);
@@ -108,7 +108,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   await page.locator('#spm-status a').click();
   await page.waitForSelector('.msg-overlay', { timeout: 4000 });
   check('status link re-opens the modal', true);
-  await page.fill('#msg-pass', 'test');
+  await page.fill('#msg-pass', TEST_PASSWORD);
   await page.click('.msg-login');
   await page.waitForSelector('.msg-overlay', { state: 'detached', timeout: 8000 });
   await page.waitForFunction(
@@ -129,7 +129,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   check('home: expired reload trips the re-login modal', true);
   const brokeFirst = await page.evaluate(() => (document.getElementById('home-root') || {}).textContent || '');
   await page.fill('#msg-user', USERNAME);
-  await page.fill('#msg-pass', 'test');
+  await page.fill('#msg-pass', TEST_PASSWORD);
   await page.click('.msg-login');
   await page.waitForSelector('.msg-overlay', { state: 'detached', timeout: 8000 });
   await page.waitForFunction(() => {
@@ -181,7 +181,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   check('book does NOT yet show the other device\'s text', !staleBefore.includes(ELSEWHERE));
 
   await page.fill('#msg-user', USERNAME);
-  await page.fill('#msg-pass', 'test');
+  await page.fill('#msg-pass', TEST_PASSWORD);
   await page.click('.msg-login');
   await page.waitForSelector('.msg-overlay', { state: 'detached', timeout: 8000 });
 
@@ -234,7 +234,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
   await page.evaluate(() => fetch('api/session', { credentials: 'include' }));
   await page.waitForSelector('.msg-overlay', { timeout: 10000 });
   await page.fill('#msg-user', USERNAME);
-  await page.fill('#msg-pass', 'test');
+  await page.fill('#msg-pass', TEST_PASSWORD);
   await page.click('.msg-login');
   await page.waitForSelector('.msg-overlay', { state: 'detached', timeout: 8000 });
   // The refresh must have DEFERRED rather than run: wait on the flag the
@@ -301,7 +301,7 @@ const USERNAME = process.env.MS_TEST_WORKER && process.env.MS_TEST_WORKER !== '1
     && await tabFrame.locator('.msg-overlay').count() === 0);
 
   await page.fill('#msg-user', USERNAME);
-  await page.fill('#msg-pass', 'test');
+  await page.fill('#msg-pass', TEST_PASSWORD);
   await page.click('.msg-login');
   await page.waitForSelector('.msg-overlay', { state: 'detached', timeout: 8000 }).catch(() => {});
   await tabFrame.waitForFunction(() => window.__restored > 0, null, { timeout: 8000 }).catch(() => {});

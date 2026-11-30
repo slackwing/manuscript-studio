@@ -33,7 +33,7 @@ const WORKER = parseInt(process.env.MS_TEST_WORKER || '1', 10);
 
 const TEST_MANUSCRIPT_NAME = WORKER === 1 ? 'test-manuscripts' : `test-manuscripts-w${WORKER}`;
 const TEST_USERNAME = WORKER === 1 ? 'test' : `test${WORKER}`;
-const TEST_PASSWORD = 'test';
+const TEST_PASSWORD = 'test-password'; // passwords are 8+ characters (auth.MinPasswordLength)
 
 // Server port — MS_TEST_PORT points a run at a second dev server (e.g. a
 // worktree build on 5002) without touching the main `make dev` on 5001.
