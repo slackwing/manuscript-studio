@@ -15,16 +15,16 @@
 <body class="home-page">
   <!-- ONE top bar for every page (js/chrome.js fills this shell synchronously). -->
   <div id="controls" class="pagedjs_ignore"></div>
-  <script src="js/shell.js"></script>
-  <script src="js/chrome.js"></script>
-  <script src="js/tabs.js"></script>
-  <script src="js/mantras.js"></script>
+  <script src="js/shell.js" data-early></script>
+  <script src="js/chrome.js" data-early></script>
+  <script src="js/tabs.js" defer></script>
+  <script src="js/mantras.js" defer></script>
 
   <main class="home-main cheatsheet-main" id="cheatsheet-root"></main>
 
-  <script src="js/auth.js"></script>
-  <script src="js/session-guard.js"></script>
-  <script src="js/icons.js"></script>
-  <script src="js/cheatsheet.js"></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/session-guard.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/cheatsheet.js" defer></script>
 </body>
 </html>

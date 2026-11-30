@@ -749,7 +749,7 @@ const WriteSysNotes = {
 // Attached BEFORE init() so other modules can reach it during init.
 window.WriteSysNotes = WriteSysNotes;
 
-if (document.readyState === 'loading') {
+if (document.readyState !== 'complete') {
   document.addEventListener('DOMContentLoaded', () => WriteSysNotes.init());
 } else {
   WriteSysNotes.init();

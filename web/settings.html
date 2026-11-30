@@ -16,10 +16,10 @@
 
   <!-- Shared top bar — filled synchronously by chrome.js (must load right here). -->
   <div id="controls" class="pagedjs_ignore"></div>
-  <script src="js/shell.js"></script>
-  <script src="js/chrome.js"></script>
-  <script src="js/tabs.js"></script>
-  <script src="js/mantras.js"></script>
+  <script src="js/shell.js" data-early></script>
+  <script src="js/chrome.js" data-early></script>
+  <script src="js/tabs.js" defer></script>
+  <script src="js/mantras.js" defer></script>
 
   <main class="home-main" id="settings-root">
     <section class="home-section">
@@ -90,29 +90,29 @@
     </section>
   </main>
 
-  <script src="js/auth.js"></script>
-  <script src="js/session-guard.js"></script>
-  <script src="js/icons.js"></script>
-  <script src="js/global-search.js"></script>
-  <script src="notes/note-widget.js"></script>
-  <script src="notes/rules-editor.js"></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/session-guard.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/global-search.js" defer></script>
+  <script src="notes/note-widget.js" defer></script>
+  <script src="notes/rules-editor.js" defer></script>
   <!-- Suggested-edit history dialog: the manuscript modal's own pieces
        (pane-widget shell, mono edit panes, word-diff) — see
        suggestion-modal.js openHistory. -->
-  <script src="js/vendor/diff-match-patch.js"></script>
-  <script src="js/text-markers.js"></script>
-  <script src="js/pane-widget.js"></script>
-  <script src="js/edit-pane.js"></script>
-  <script src="js/suggestion-diff.js"></script>
-  <script src="js/suggestion-modal.js"></script>
-  <script>
+  <script src="js/vendor/diff-match-patch.js" defer></script>
+  <script src="js/text-markers.js" defer></script>
+  <script src="js/pane-widget.js" defer></script>
+  <script src="js/edit-pane.js" defer></script>
+  <script src="js/suggestion-diff.js" defer></script>
+  <script src="js/suggestion-modal.js" defer></script>
+  <script type="module">
     (async function () {
       const session = await checkAuth();
       if (!session) return;
       if (session.csrf_token) sessionStorage.setItem('csrf_token', session.csrf_token);
     })();
   </script>
-  <script src="js/marker-symbols.js"></script>
-  <script src="js/settings.js"></script>
+  <script src="js/marker-symbols.js" defer></script>
+  <script src="js/settings.js" defer></script>
 </body>
 </html>

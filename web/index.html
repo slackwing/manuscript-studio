@@ -17,23 +17,23 @@
   <link rel="stylesheet" href="css/chrome.css">
 
   <!-- Paged.js for book pagination - loaded but not auto-run -->
-  <script>
+  <script data-early>
     // Prevent Paged.js from auto-running on page load
     window.PagedConfig = {
       auto: false
     };
   </script>
-  <!-- Pinned: unpkg's bare "pagedjs" redirects to whatever is newest; an
-       upstream release must not silently change our pagination engine. -->
-  <script src="js/shell.js"></script>
-  <script src="js/vendor/paged.polyfill.js"></script>
+  <script src="js/shell.js" data-early></script>
 </head>
 <body>
   <!-- Top bar (not paginated) — shared, filled synchronously by chrome.js. -->
   <div id="controls" class="pagedjs_ignore"></div>
-  <script src="js/chrome.js"></script>
-  <script src="js/tabs.js"></script>
-  <script src="js/mantras.js"></script>
+  <script src="js/chrome.js" data-early></script>
+  <!-- Pinned: unpkg's bare "pagedjs" redirects to whatever is newest; an
+       upstream release must not silently change our pagination engine. -->
+  <script src="js/vendor/paged.polyfill.js" defer></script>
+  <script src="js/tabs.js" defer></script>
+  <script src="js/mantras.js" defer></script>
 
 
   <!-- Note margin container (floating in right grey margin) -->
@@ -102,12 +102,12 @@
   </div>
 
   <!-- Auth check (must run first) -->
-  <script src="js/auth.js"></script>
-  <script src="js/session-guard.js"></script>
-  <script src="js/edit-pane.js"></script>
-  <script src="js/icons.js"></script>
-  <script src="js/manuscript-chip.js"></script>
-  <script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/session-guard.js" defer></script>
+  <script src="js/edit-pane.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/manuscript-chip.js" defer></script>
+  <script type="module">
     // Check authentication before loading the app
     (async function() {
       const session = await checkAuth();
@@ -122,54 +122,54 @@
   </script>
 
   <!-- External libraries -->
-  <script src="js/vendor/smartquotes.min.js"></script>
+  <script src="js/vendor/smartquotes.min.js" defer></script>
 
   <!-- Paged.js configuration (must load after Paged.js, before renderer) -->
-  <script src="js/attention.js"></script>
-  <script src="js/footnotes.js"></script>
-  <script src="js/pagedjs-config.js"></script>
+  <script src="js/attention.js" defer></script>
+  <script src="js/footnotes.js" defer></script>
+  <script src="js/pagedjs-config.js" defer></script>
 
   <!-- rainbow-slice: array utility (vendored from github.com/slackwing/tuft) -->
-  <script src="js/rainbow-slice.js"></script>
+  <script src="js/rainbow-slice.js" defer></script>
 
   <!-- Application scripts -->
-  <script src="js/text-markers.js"></script>
-  <script src="js/command.js"></script>
-  <script src="js/note-default.js"></script>
-  <script src="js/canonicalize.js"></script>
-  <script src="js/placeholder.js"></script>
-  <script src="js/marker-symbols.js"></script>
-  <script src="js/render-html.js"></script>
-  <script src="js/renderer.js"></script>
+  <script src="js/text-markers.js" defer></script>
+  <script src="js/command.js" defer></script>
+  <script src="js/note-default.js" defer></script>
+  <script src="js/canonicalize.js" defer></script>
+  <script src="js/placeholder.js" defer></script>
+  <script src="js/marker-symbols.js" defer></script>
+  <script src="js/render-html.js" defer></script>
+  <script src="js/renderer.js" defer></script>
   <!-- Shared note component — must load BEFORE notes.js (the manuscript margin
        renders through it). -->
-  <script src="notes/note-api.js"></script>
-  <script src="notes/note-widget.js"></script>
-  <script src="notes/note-picker.js"></script>
-  <script src="js/notes.js"></script>
-  <script src="js/vendor/diff-match-patch.js"></script>
-  <script src="js/history.js"></script>
-  <script src="js/pane-widget.js"></script>
-  <script src="js/suggestion-diff.js"></script>
-  <script src="js/suggestions.js"></script>
-  <script src="js/suggestion-modal.js"></script>
-  <script src="js/position-restore.js"></script>
-  <script src="js/push.js"></script>
-  <script src="js/manuscript-modal.js"></script>
-  <script src="js/outline.js"></script>
-  <script src="js/stats.js"></script>
-  <script src="js/layer-toggles.js"></script>
-  <script src="js/people.js"></script>
-  <script src="js/actions.js"></script>
-  <script src="scratchpad/region.js"></script>
-  <script src="scratchpad/scratch-render.js"></script>
-  <script src="js/manuscript-normalize.js"></script>
-  <script src="js/import-docx.js"></script>
-  <script src="js/import-scratchpad.js"></script>
-  <script src="js/range-delete.js"></script>
-  <script src="js/sketch-from-selection.js"></script>
-  <script src="js/copy-selection.js"></script>
-  <script src="js/global-search.js"></script>
-  <script src="js/scratchpad-modal.js"></script>
+  <script src="notes/note-api.js" defer></script>
+  <script src="notes/note-widget.js" defer></script>
+  <script src="notes/note-picker.js" defer></script>
+  <script src="js/notes.js" defer></script>
+  <script src="js/vendor/diff-match-patch.js" defer></script>
+  <script src="js/history.js" defer></script>
+  <script src="js/pane-widget.js" defer></script>
+  <script src="js/suggestion-diff.js" defer></script>
+  <script src="js/suggestions.js" defer></script>
+  <script src="js/suggestion-modal.js" defer></script>
+  <script src="js/position-restore.js" defer></script>
+  <script src="js/push.js" defer></script>
+  <script src="js/manuscript-modal.js" defer></script>
+  <script src="js/outline.js" defer></script>
+  <script src="js/stats.js" defer></script>
+  <script src="js/layer-toggles.js" defer></script>
+  <script src="js/people.js" defer></script>
+  <script src="js/actions.js" defer></script>
+  <script src="scratchpad/region.js" defer></script>
+  <script src="scratchpad/scratch-render.js" defer></script>
+  <script src="js/manuscript-normalize.js" defer></script>
+  <script src="js/import-docx.js" defer></script>
+  <script src="js/import-scratchpad.js" defer></script>
+  <script src="js/range-delete.js" defer></script>
+  <script src="js/sketch-from-selection.js" defer></script>
+  <script src="js/copy-selection.js" defer></script>
+  <script src="js/global-search.js" defer></script>
+  <script src="js/scratchpad-modal.js" defer></script>
 </body>
 </html>

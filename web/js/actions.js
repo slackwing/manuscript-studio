@@ -66,7 +66,7 @@ const WriteSysActions = {
 if (typeof window !== 'undefined') {
   window.WriteSysActions = WriteSysActions;
   const run = () => WriteSysActions.applyBookPageGates(0);
-  if (document.readyState === 'loading') {
+  if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', run);
   } else {
     run();

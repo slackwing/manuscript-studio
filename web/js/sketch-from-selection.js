@@ -126,7 +126,7 @@ const WriteSysSketchFromSelection = {
 
 if (typeof window !== 'undefined') {
   window.WriteSysSketchFromSelection = WriteSysSketchFromSelection;
-  if (document.readyState === 'loading') {
+  if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', () => WriteSysSketchFromSelection.init());
   } else {
     WriteSysSketchFromSelection.init();

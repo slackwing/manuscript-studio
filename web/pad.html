@@ -19,32 +19,32 @@
        chrome-less page; the shared modal machinery mounts the pad with the
        overlay pinned open (html.pad-page — scratchpad.css). The shell owns
        header, tab bar, and closing (its × flushes the editor first). -->
-  <script src="js/shell.js"></script>
-  <script src="js/vendor/smartquotes.min.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/session-guard.js"></script>
-  <script src="js/edit-pane.js"></script>
-  <script src="js/icons.js"></script>
+  <script src="js/shell.js" data-early></script>
+  <script src="js/vendor/smartquotes.min.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/session-guard.js" defer></script>
+  <script src="js/edit-pane.js" defer></script>
+  <script src="js/icons.js" defer></script>
   <!-- The link router: inside a shell panel every manuscript / pad link is a
        TAB MOVE (an open tab is activated in whichever pane holds it), never
        a navigation of this frame. -->
-  <script src="js/tabs.js"></script>
-  <script src="js/mantras.js"></script>
-  <script src="js/manuscript-chip.js"></script>
-  <script src="js/pane-widget.js"></script>
-  <script src="js/text-markers.js"></script>
-  <script src="js/command.js"></script>
-  <script src="js/canonicalize.js"></script>
-  <script src="js/placeholder.js"></script>
-  <script src="js/render-html.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="scratchpad/region.js"></script>
-  <script src="scratchpad/scratch-render.js"></script>
-  <script src="notes/note-api.js"></script>
-  <script src="notes/note-widget.js"></script>
-  <script src="notes/note-picker.js"></script>
-  <script src="js/scratchpad-modal.js"></script>
-  <script>
+  <script src="js/tabs.js" defer></script>
+  <script src="js/mantras.js" defer></script>
+  <script src="js/manuscript-chip.js" defer></script>
+  <script src="js/pane-widget.js" defer></script>
+  <script src="js/text-markers.js" defer></script>
+  <script src="js/command.js" defer></script>
+  <script src="js/canonicalize.js" defer></script>
+  <script src="js/placeholder.js" defer></script>
+  <script src="js/render-html.js" defer></script>
+  <script src="js/renderer.js" defer></script>
+  <script src="scratchpad/region.js" defer></script>
+  <script src="scratchpad/scratch-render.js" defer></script>
+  <script src="notes/note-api.js" defer></script>
+  <script src="notes/note-widget.js" defer></script>
+  <script src="notes/note-picker.js" defer></script>
+  <script src="js/scratchpad-modal.js" defer></script>
+  <script type="module">
     (async function () {
       const session = await checkAuth();
       if (!session) return; // redirects to login

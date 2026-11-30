@@ -134,6 +134,15 @@ disagree, fix one of them in the same change.
     board, manuscript, migration, sentence. A legacy name survives only where
     stored data requires it, behind a named constant.
 
+15. **Page scripts run in one order: deferred.** Every `<script src>` is
+    `defer` or a module, every inline script a module, so a file can become an
+    ES module where it stands. Only `data-early` scripts run while the page
+    parses (PagedConfig, `shell.js`, `chrome.js` — painted before anything
+    else), and they come first. Start-up code waits for DOMContentLoaded
+    (`readyState !== 'complete'`). `tests/test-page-scripts.js` enforces it.
+    *Why:* a module runs after every classic script, so converting one file
+    silently reordered it against its neighbours.
+
 ## Notices — invariants that broke something when ignored
 
 Numbered as they were when they lived in AGENTS.md (code comments cite the numbers). N1 = H1,

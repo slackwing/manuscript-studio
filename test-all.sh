@@ -23,6 +23,7 @@ FAST_TESTS=(
   test-one-shell-bridge
   test-render-html-units
   test-one-transport
+  test-page-scripts
   test-http-units
   test-api-tokens
   test-chrome-rows

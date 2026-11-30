@@ -1163,7 +1163,7 @@ const WriteSysRenderer = {
 
 window.WriteSysRenderer = WriteSysRenderer;
 
-if (document.readyState === 'loading') {
+if (document.readyState !== 'complete') {
   document.addEventListener('DOMContentLoaded', () => WriteSysRenderer.init());
 } else {
   WriteSysRenderer.init();

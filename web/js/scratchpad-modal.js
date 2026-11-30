@@ -76,7 +76,7 @@ const WriteSysScratchpadModal = {
 if (typeof window !== 'undefined') {
   window.WriteSysScratchpadModal = WriteSysScratchpadModal;
   const restore = () => WriteSysScratchpadModal.restoreFromHash();
-  if (document.readyState === 'loading') {
+  if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', restore);
   } else {
     restore();

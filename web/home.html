@@ -21,22 +21,22 @@
 
   <!-- Shared top bar — filled synchronously by chrome.js (must load right here). -->
   <div id="controls" class="pagedjs_ignore"></div>
-  <script src="js/shell.js"></script>
-  <script src="js/chrome.js"></script>
-  <script src="js/tabs.js"></script>
-  <script src="js/mantras.js"></script>
+  <script src="js/shell.js" data-early></script>
+  <script src="js/chrome.js" data-early></script>
+  <script src="js/tabs.js" defer></script>
+  <script src="js/mantras.js" defer></script>
 
   <main class="home-main" id="home-root">
     <!-- rendered by home.js -->
   </main>
 
-  <script src="js/vendor/smartquotes.min.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/session-guard.js"></script>
-  <script src="js/edit-pane.js"></script>
-  <script src="js/icons.js"></script>
-  <script src="js/manuscript-chip.js"></script>
-  <script>
+  <script src="js/vendor/smartquotes.min.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/session-guard.js" defer></script>
+  <script src="js/edit-pane.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/manuscript-chip.js" defer></script>
+  <script type="module">
     (async function() {
       const session = await checkAuth();
       if (!session) return;
@@ -49,26 +49,26 @@
   <!-- Book-render pipeline: needed by the scratchpad modal’s sketch
        widgets (same set the old scratchpad page loaded). text-markers.js
        must precede render-html.js (shared escapeHTML + §/¶ glyph constants). -->
-  <script src="js/text-markers.js"></script>
-  <script src="js/command.js"></script>
-  <script src="js/canonicalize.js"></script>
-  <script src="js/placeholder.js"></script>
-  <script src="js/render-html.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="scratchpad/region.js"></script>
-  <script src="scratchpad/scratch-render.js"></script>
+  <script src="js/text-markers.js" defer></script>
+  <script src="js/command.js" defer></script>
+  <script src="js/canonicalize.js" defer></script>
+  <script src="js/placeholder.js" defer></script>
+  <script src="js/render-html.js" defer></script>
+  <script src="js/renderer.js" defer></script>
+  <script src="scratchpad/region.js" defer></script>
+  <script src="scratchpad/scratch-render.js" defer></script>
 
-  <script src="js/global-search.js"></script>
-  <script src="notes/note-api.js"></script>
-  <script src="notes/note-widget.js"></script>
-  <script src="notes/rules-editor.js"></script>
-  <script src="notes/note-modal.js"></script>
-  <script src="notes/note-picker.js"></script>
-  <script src="js/scratchpad-modal.js"></script>
-  <script src="js/actions.js"></script>
-  <script src="js/pane-widget.js"></script>
-  <script src="js/manuscript-modal.js"></script>
-  <script src="vendor/tuft/grid-of-squares.js"></script>
-  <script src="js/home.js"></script>
+  <script src="js/global-search.js" defer></script>
+  <script src="notes/note-api.js" defer></script>
+  <script src="notes/note-widget.js" defer></script>
+  <script src="notes/rules-editor.js" defer></script>
+  <script src="notes/note-modal.js" defer></script>
+  <script src="notes/note-picker.js" defer></script>
+  <script src="js/scratchpad-modal.js" defer></script>
+  <script src="js/actions.js" defer></script>
+  <script src="js/pane-widget.js" defer></script>
+  <script src="js/manuscript-modal.js" defer></script>
+  <script src="vendor/tuft/grid-of-squares.js" defer></script>
+  <script src="js/home.js" defer></script>
 </body>
 </html>

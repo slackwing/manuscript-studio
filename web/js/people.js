@@ -127,7 +127,7 @@ const WriteSysPeople = {
 
 if (typeof window !== 'undefined') {
   window.WriteSysPeople = WriteSysPeople;
-  if (document.readyState === 'loading') {
+  if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', () => WriteSysPeople.init());
   } else {
     WriteSysPeople.init();

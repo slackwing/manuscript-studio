@@ -66,7 +66,7 @@ const WriteSysCheatsheet = {
 };
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => WriteSysCheatsheet.init());
+  if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', () => WriteSysCheatsheet.init());
   else WriteSysCheatsheet.init();
 }
 if (typeof window !== 'undefined') window.WriteSysCheatsheet = WriteSysCheatsheet;

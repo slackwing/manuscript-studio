@@ -116,5 +116,5 @@
   });
   window.WriteSysIcons.hydrate = hydrate;
   hydrate();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => hydrate());
+  if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', () => hydrate());
 })();

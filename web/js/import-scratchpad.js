@@ -478,7 +478,7 @@ const WriteSysImportScratchpad = {
 
 if (typeof window !== 'undefined') {
   window.WriteSysImportScratchpad = WriteSysImportScratchpad;
-  if (document.readyState === 'loading') {
+  if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', () => WriteSysImportScratchpad.initHashScroll());
   } else {
     WriteSysImportScratchpad.initHashScroll();

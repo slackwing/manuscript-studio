@@ -112,7 +112,7 @@ const WriteSysGlobalSearch = {
 };
 
 if (typeof window !== 'undefined') {
-  if (document.readyState === 'loading') {
+  if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', () => WriteSysGlobalSearch.init());
   } else {
     WriteSysGlobalSearch.init();
