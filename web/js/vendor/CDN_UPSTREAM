@@ -1,0 +1,13 @@
+Browser libs once loaded from CDNs at runtime (ms2, Phase 4).
+
+paged.polyfill.js
+  source: https://unpkg.com/pagedjs@0.4.3/dist/paged.polyfill.js
+  sha256: f59f361802416c770d549a647958649af2cf6601999924bc00e4f507dad5269f
+  vendored: 2026-11-30
+
+smartquotes.min.js
+  source: https://cdnjs.cloudflare.com/ajax/libs/smartquotes/2.3.2/smartquotes.min.js
+  sha256: 424aab646b64fd6c6615403762beb804009b4a9a5dfd530d68952a1230a5cc20
+  vendored: 2026-11-30
+
+DO NOT EDIT — bump the version in scripts/vendor-cdn.sh and re-run (AGENTS.md N8).
