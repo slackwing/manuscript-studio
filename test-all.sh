@@ -25,6 +25,8 @@ FAST_TESTS=(
   test-one-transport
   test-page-scripts
   test-tabs-units
+  test-outline-units
+  test-history-colours-units
   test-suggestion-store-units
   test-stats-model-units
   test-http-units
