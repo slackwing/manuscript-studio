@@ -15,11 +15,15 @@ type SentenceMatch struct {
 }
 
 type SentenceDiff struct {
-	Added     []string          // new-commit-only
-	Deleted   []string          // old-commit-only
+	Added     []string          // new-commit-only, in document order
+	Deleted   []string          // old-commit-only, in document order
 	Unchanged map[string]string // old id → new id (exact)
 	OldTexts  map[string]string
 	NewTexts  map[string]string
+	// Document order of every id (the matcher's tie-break and its output
+	// order: nothing here may follow Go's map order).
+	OldOrder, NewOrder []string
+	oldPos, newPos     map[string]int
 }
 
 // ComputeSimilarity returns 1 − wordLevenshtein(norm1, norm2) / maxLen.
@@ -121,17 +125,27 @@ func ComputeSentenceDiff(oldSentences, newSentences map[string]string, oldOrder,
 		Unchanged: make(map[string]string),
 		OldTexts:  oldSentences,
 		NewTexts:  newSentences,
+		OldOrder:  orderedIDs(oldSentences, oldOrder),
+		NewOrder:  orderedIDs(newSentences, newOrder),
+		oldPos:    map[string]int{},
+		newPos:    map[string]int{},
+	}
+	for i, id := range diff.OldOrder {
+		diff.oldPos[id] = i
+	}
+	for i, id := range diff.NewOrder {
+		diff.newPos[id] = i
 	}
 
 	// Normalized text → []id in document order, for exact matching.
 	oldNormalized := make(map[string][]string)
-	for _, id := range orderedIDs(oldSentences, oldOrder) {
+	for _, id := range diff.OldOrder {
 		norm := NormalizeText(oldSentences[id])
 		oldNormalized[norm] = append(oldNormalized[norm], id)
 	}
 
 	newNormalized := make(map[string][]string)
-	for _, id := range orderedIDs(newSentences, newOrder) {
+	for _, id := range diff.NewOrder {
 		norm := NormalizeText(newSentences[id])
 		newNormalized[norm] = append(newNormalized[norm], id)
 	}
@@ -150,19 +164,33 @@ func ComputeSentenceDiff(oldSentences, newSentences map[string]string, oldOrder,
 		}
 	}
 
-	for id := range oldSentences {
+	for _, id := range diff.OldOrder {
 		if !matchedOld[id] {
 			diff.Deleted = append(diff.Deleted, id)
 		}
 	}
 
-	for id := range newSentences {
+	for _, id := range diff.NewOrder {
 		if !matchedNew[id] {
 			diff.Added = append(diff.Added, id)
 		}
 	}
 
 	return diff
+}
+
+// distance between an old and a new sentence's document positions (an
+// unknown position counts as far).
+func (d *SentenceDiff) distance(oldID, newID string) int {
+	o, okO := d.oldPos[oldID]
+	n, okN := d.newPos[newID]
+	if !okO || !okN {
+		return 1 << 30
+	}
+	if o > n {
+		return o - n
+	}
+	return n - o
 }
 
 // orderedIDs returns every key of texts exactly once: first the ids listed
@@ -196,7 +224,13 @@ func orderedIDs(texts map[string]string, order []string) []string {
 func ComputeMigrationMap(diff *SentenceDiff) []SentenceMatch {
 	var matches []SentenceMatch
 
-	for oldID, newID := range diff.Unchanged {
+	// Exact pairs in old document order (a map range would reorder the
+	// matches every run).
+	for _, oldID := range diff.OldOrder {
+		newID, ok := diff.Unchanged[oldID]
+		if !ok {
+			continue
+		}
 		matches = append(matches, SentenceMatch{
 			OldSentenceID: oldID,
 			NewSentenceID: newID,
@@ -212,13 +246,16 @@ func ComputeMigrationMap(diff *SentenceDiff) []SentenceMatch {
 		bestMatch := ""
 		bestSimilarity := 0.0
 
+		bestDist := 0
 		for _, newID := range diff.Added {
 			newText := diff.NewTexts[newID]
 			similarity := ComputeSimilarity(oldText, newText)
-
-			if similarity > bestSimilarity {
+			// A tie goes to the candidate nearest in document position.
+			dist := diff.distance(oldID, newID)
+			if similarity > bestSimilarity || (similarity == bestSimilarity && bestMatch != "" && dist < bestDist) {
 				bestSimilarity = similarity
 				bestMatch = newID
+				bestDist = dist
 			}
 		}
 

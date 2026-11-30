@@ -48,3 +48,17 @@ func TestBestPreviousByNew(t *testing.T) {
 		}
 	})
 }
+
+// Equal confidences pick the same predecessor every run (Go review F6).
+func TestBestPreviousByNew_TieIsDeterministic(t *testing.T) {
+	plan := map[string]plannedMove{
+		"old-b": {NewSentenceID: "new-1", Confidence: 0.5},
+		"old-a": {NewSentenceID: "new-1", Confidence: 0.5},
+		"old-c": {NewSentenceID: "new-1", Confidence: 0.5},
+	}
+	for i := 0; i < 200; i++ {
+		if got := bestPreviousByNew(plan)["new-1"]; got != "old-a" {
+			t.Fatalf("run %d: predecessor %q, want old-a every time", i, got)
+		}
+	}
+}

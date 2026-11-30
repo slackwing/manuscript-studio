@@ -494,7 +494,15 @@ func bestPreviousByNew(plan map[string]plannedMove) map[string]string {
 		confidence float64
 	}
 	best := make(map[string]pick, len(plan))
-	for oldID, move := range plan {
+	// Sorted, so equal confidences resolve the same way every run (a map
+	// range would pick a different predecessor each migration).
+	oldIDs := make([]string, 0, len(plan))
+	for oldID := range plan {
+		oldIDs = append(oldIDs, oldID)
+	}
+	sort.Strings(oldIDs)
+	for _, oldID := range oldIDs {
+		move := plan[oldID]
 		if move.NewSentenceID == "" {
 			continue
 		}
