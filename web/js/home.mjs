@@ -80,12 +80,5 @@ const core = {
 
 const WriteSysHome = Object.assign(core, cards, points, notes, board, views);
 window.WriteSysHome = WriteSysHome;
-// The page's auth bootstrap (an inline module) may finish before or after
-// this runs — whoever comes second triggers init (idempotent).
-if (window.currentSession) {
-  WriteSysHome.init();
-} else {
-  const t = setInterval(() => {
-    if (window.currentSession) { clearInterval(t); WriteSysHome.init(); }
-  }, 50);
-}
+// Start once the page has its session (auth.js whenSession).
+whenSession().then(() => WriteSysHome.init());

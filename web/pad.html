@@ -47,10 +47,7 @@
   <script src="js/scratchpad-modal.js" defer></script>
   <script type="module">
     (async function () {
-      const session = await checkAuth();
-      if (!session) return; // redirects to login
-      window.currentSession = session;
-      if (session.csrf_token) sessionStorage.setItem('csrf_token', session.csrf_token);
+      if (!(await startSession())) return; // the page's session (auth.js)
       const id = parseInt(new URLSearchParams(location.search).get('scratchpad_id'), 10);
       if (!id) return;
       await WriteSysScratchpadModal.open(id);

@@ -106,11 +106,7 @@
   <script src="js/suggestion-diff.js" defer></script>
   <script src="js/suggestion-modal.js" defer></script>
   <script type="module">
-    (async function () {
-      const session = await checkAuth();
-      if (!session) return;
-      if (session.csrf_token) sessionStorage.setItem('csrf_token', session.csrf_token);
-    })();
+    startSession(); // the page's session (auth.js)
   </script>
   <script src="js/marker-symbols.js" defer></script>
   <script src="js/settings.js" defer></script>

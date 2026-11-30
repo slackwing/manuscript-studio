@@ -33,11 +33,11 @@ const WriteSysActions = {
   // applyBookPageGates hides book-page chrome the session's actions don't
   // cover: pane tabs (outline/statistics/people), the settings gear, the
   // push container. Re-runs safely; waits for the session bootstrap.
-  applyBookPageGates(tries) {
+  applyBookPageGates() {
     const id = this.currentManuscriptId();
     if (!id) return;
     if (!window.currentSession) {
-      if ((tries || 0) < 40) setTimeout(() => this.applyBookPageGates((tries || 0) + 1), 250);
+      whenSession().then(() => this.applyBookPageGates());
       return;
     }
     const gate = (el, action) => {
@@ -65,7 +65,7 @@ const WriteSysActions = {
 
 if (typeof window !== 'undefined') {
   window.WriteSysActions = WriteSysActions;
-  const run = () => WriteSysActions.applyBookPageGates(0);
+  const run = () => WriteSysActions.applyBookPageGates();
   if (document.readyState !== 'complete') {
     document.addEventListener('DOMContentLoaded', run);
   } else {

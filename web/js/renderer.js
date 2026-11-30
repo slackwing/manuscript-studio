@@ -31,9 +31,7 @@ const WriteSysRenderer = {
     // glyph gates read actions synchronously. Bounded wait (4s), then
     // render regardless: no session = no glyphs, the safe default.
     if (window.WriteSysMarkerSymbols) await window.WriteSysMarkerSymbols.load();
-    for (let i = 0; i < 40 && !window.currentSession; i++) {
-      await new Promise((r) => setTimeout(r, 100));
-    }
+    await Promise.race([whenSession(), new Promise((r) => setTimeout(r, 4000))]);
 
     // Delegated click for inline references: scroll to the target sentence.
     // Attached once; survives re-renders since it's on document.

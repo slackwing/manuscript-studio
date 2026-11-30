@@ -38,13 +38,7 @@
   <script src="js/icons.js" defer></script>
   <script src="js/manuscript-chip.js" defer></script>
   <script type="module">
-    (async function() {
-      const session = await checkAuth();
-      if (!session) return;
-      window.currentSession = session;
-      if (session.csrf_token) sessionStorage.setItem('csrf_token', session.csrf_token);
-      if (window.WriteSysHome) window.WriteSysHome.init();
-    })();
+    startSession(); // the page's session (auth.js); home.mjs starts on whenSession()
   </script>
 
   <!-- Book-render pipeline: needed by the scratchpad modal’s sketch

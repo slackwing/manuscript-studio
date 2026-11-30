@@ -11,6 +11,24 @@ async function checkAuth() {
   }
 }
 
+// The page's session — started ONCE by the page's boot (its inline module
+// calls startSession) and awaited by everything that needs it (whenSession),
+// instead of each page copying the boot and three scripts polling
+// window.currentSession (shell review F11).
+let resolveSession;
+const sessionReady = new Promise((resolve) => { resolveSession = resolve; });
+async function startSession() {
+  const session = await checkAuth();
+  if (!session) return null; // checkAuth is sending the browser to login
+  window.currentSession = session;
+  if (session.csrf_token) sessionStorage.setItem('csrf_token', session.csrf_token);
+  resolveSession(session);
+  return session;
+}
+function whenSession() {
+  return sessionReady;
+}
+
 async function logout() {
   try {
     // Every mutating session route requires the CSRF header (server

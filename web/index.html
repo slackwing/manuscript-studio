@@ -109,17 +109,7 @@
   <script src="js/icons.js" defer></script>
   <script src="js/manuscript-chip.js" defer></script>
   <script type="module">
-    // Check authentication before loading the app
-    (async function() {
-      const session = await checkAuth();
-      if (!session) return; // Will redirect to login
-
-      window.currentSession = session;
-
-      if (session.csrf_token) {
-        sessionStorage.setItem('csrf_token', session.csrf_token);
-      }
-    })();
+    startSession(); // the page's session (auth.js); the app awaits whenSession()
   </script>
 
   <!-- External libraries -->
