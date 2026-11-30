@@ -92,19 +92,41 @@ func (p *Processor) Run(ctx context.Context, log *slog.Logger, migrationID, manu
 
 	newSentences, newSentenceIDs, newSentenceMap := segmentContent(content, commitHash, p.segmenterVersion, migrationID)
 
-	parent, err := db.GetLatestMigration(ctx, manuscriptID)
+	// The whole write phase — sentences, slugs, the notes' moves, the
+	// suggestions' carry and settle, marking done — is ONE transaction. A
+	// failure (or a killed process) rolls all of it back: the notes stay on
+	// the last done migration, where the next one looks for them. (Each
+	// step used to commit on its own; a failure after the notes moved left
+	// them on a migration nothing would read again.)
+	err = db.InTx(ctx, func(tx *database.DB) error {
+		parent, err := tx.GetLatestMigration(ctx, manuscriptID)
+		if err != nil {
+			return fmt.Errorf("get latest migration: %w", err)
+		}
+		if parent == nil {
+			result, err = p.bootstrap(ctx, tx, log, migrationID, manuscriptID, commitHash, branchName, newSentences, newSentenceIDs)
+			return err
+		}
+		log.Info("processor: migrating from prior",
+			slog.Int("parent_migration_id", parent.MigrationID),
+			slog.String("parent_commit", parent.CommitHash),
+		)
+		result, err = p.migrate(ctx, tx, log, migrationID, manuscriptID, commitHash, branchName, parent, newSentences, newSentenceIDs, newSentenceMap, appliedPushCommits)
+		return err
+	})
 	if err != nil {
-		return nil, fmt.Errorf("get latest migration: %w", err)
+		return nil, err
 	}
+	return result, nil
+}
 
-	if parent == nil {
-		return p.bootstrap(ctx, db, log, migrationID, manuscriptID, commitHash, branchName, newSentences, newSentenceIDs)
+// bestEffort runs a cosmetic step in a savepoint: its failure is logged and
+// rolled back to the savepoint, and the migration's transaction carries on.
+// (A failed statement would otherwise abort the whole transaction.)
+func bestEffort(ctx context.Context, db *database.DB, log *slog.Logger, what string, fn func(sp *database.DB) error) {
+	if err := db.InTx(ctx, fn); err != nil {
+		log.Warn(what+" failed (continuing)", slog.String("err", err.Error()))
 	}
-	log.Info("processor: migrating from prior",
-		slog.Int("parent_migration_id", parent.MigrationID),
-		slog.String("parent_commit", parent.CommitHash),
-	)
-	return p.migrate(ctx, db, log, migrationID, manuscriptID, commitHash, branchName, parent, newSentences, newSentenceIDs, newSentenceMap, appliedPushCommits)
 }
 
 // bootstrap handles the first commit: every sentence is "added".
@@ -256,8 +278,6 @@ func (p *Processor) migrate(ctx context.Context, db *database.DB, log *slog.Logg
 		return nil, fmt.Errorf("store slugs: %w", err)
 	}
 
-	// Must run before MarkMigrationDone: on failure, deferred MarkMigrationError
-	// keeps new sentence rows tied to a non-done migration so they won't be "current".
 	notesMigrated, err := p.migrateNotes(ctx, db, log, plan)
 	if err != nil {
 		return nil, fmt.Errorf("note migration: %w", err)
@@ -279,9 +299,10 @@ func (p *Processor) migrate(ctx context.Context, db *database.DB, log *slog.Logg
 
 	// Notes now on the new sentences show defaults from the new text (052)
 	// — cosmetic, so a failure is logged, never fatal to the migration.
-	if _, err := db.RefreshNoteDefaultsForMigration(ctx, migrationID); err != nil {
-		log.Warn("note defaults refresh failed", slog.String("error", err.Error()))
-	}
+	bestEffort(ctx, db, log, "note defaults refresh", func(sp *database.DB) error {
+		_, err := sp.RefreshNoteDefaultsForMigration(ctx, migrationID)
+		return err
+	})
 
 	// "Changes" = sentences that were tracked to a successor but whose text
 	// changed (fuzzy/fallback pairings). Exact matches aren't changes, and
@@ -396,12 +417,12 @@ func (p *Processor) migrateNotes(ctx context.Context, db *database.DB, log *slog
 		return 0, fmt.Errorf("atomic write rolled back: %w", err)
 	}
 	// Tag the fallback-placed notes "stale" — best-effort decoration: a tag
-	// failure must not fail the (already committed) migration.
+	// failure must not fail the migration.
 	for _, s := range stale {
-		if err := db.AddTagToNote(ctx, s.noteID, "stale", s.userID); err != nil {
-			log.Warn("stale tag failed (continuing)",
-				slog.Int("note_id", s.noteID), slog.String("err", err.Error()))
-		}
+		s := s
+		bestEffort(ctx, db, log.With(slog.Int("note_id", s.noteID)), "stale tag", func(sp *database.DB) error {
+			return sp.AddTagToNote(ctx, s.noteID, "stale", s.userID)
+		})
 	}
 	if len(stale) > 0 {
 		log.Info("tagged fallback-placed notes stale", slog.Int("count", len(stale)))

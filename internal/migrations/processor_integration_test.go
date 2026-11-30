@@ -1156,3 +1156,71 @@ func TestMigration_PlaceholderNoteCarriesWhenDetailsTrimmed(t *testing.T) {
 		t.Fatalf("note should follow the trimmed placeholder: on %q, want %q (confidence %v)", got, want, conf)
 	}
 }
+
+// DB F1 / Go F1: a migration is all or nothing. A failure after the notes
+// moved (here: marking the migration done) must leave every note on the
+// last DONE migration's sentences — not on the failed one's, where the
+// next migration would never look for them — and leave no sentence rows
+// of the failed migration behind.
+func TestMigration_FailureLeavesNotesOnTheLastGoodMigration(t *testing.T) {
+	f := newFixture(t)
+	v1 := "The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs."
+	v2 := "The quick brown fox jumps over the sleepy dog. Pack my box with five dozen liquor jugs."
+
+	mID1 := runProcessor(t, f.ctx, f.processor, f.db, f.manuscriptID, "fail-v1", v1)
+	target := findSentenceIDByPrefix(t, f.ctx, f.pool, mID1, "The quick brown fox")
+	noteID := insertNote(t, f.ctx, f.db, target, f.username, "fox sentence")
+
+	// Make "mark done" fail for this manuscript only (the dev DB is shared).
+	fn := fmt.Sprintf("ms2_fail_done_%d", f.manuscriptID)
+	if _, err := f.pool.Exec(f.ctx, fmt.Sprintf(`
+		CREATE FUNCTION %[1]s() RETURNS trigger AS $$
+		BEGIN
+			IF NEW.status = 'done' AND NEW.manuscript_id = %[2]d THEN
+				RAISE EXCEPTION 'injected failure';
+			END IF;
+			RETURN NEW;
+		END $$ LANGUAGE plpgsql;
+		CREATE TRIGGER %[1]s BEFORE UPDATE ON migration FOR EACH ROW EXECUTE FUNCTION %[1]s();`, fn, f.manuscriptID)); err != nil {
+		t.Fatalf("install failure: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = f.pool.Exec(context.Background(), fmt.Sprintf(`DROP TRIGGER IF EXISTS %[1]s ON migration; DROP FUNCTION IF EXISTS %[1]s();`, fn))
+	})
+
+	id2, err := f.db.CreatePendingMigration(f.ctx, f.manuscriptID, "fail-v2", f.processor.SegmenterVersion())
+	if err != nil {
+		t.Fatalf("CreatePendingMigration: %v", err)
+	}
+	if _, err := f.processor.Run(f.ctx, slog.Default(), id2, f.manuscriptID, "fail-v2", "main", v2, nil); err == nil {
+		t.Fatal("the injected failure did not fail the migration")
+	}
+	if got := getNoteSentenceID(t, f.ctx, f.pool, noteID); got != target {
+		t.Errorf("after a failed migration the note sits on %s, want the last good migration's %s", got, target)
+	}
+	var leftover int
+	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM sentence WHERE migration_id = $1`, id2).Scan(&leftover); err != nil {
+		t.Fatal(err)
+	}
+	if leftover != 0 {
+		t.Errorf("the failed migration left %d sentence rows", leftover)
+	}
+	var status string
+	if err := f.pool.QueryRow(f.ctx, `SELECT status FROM migration WHERE migration_id = $1`, id2).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "error" {
+		t.Errorf("failed migration status %q, want error", status)
+	}
+
+	// The same commit can be tried again once the cause is gone, and the
+	// note then follows the edit.
+	if _, err := f.pool.Exec(f.ctx, fmt.Sprintf(`DROP TRIGGER %[1]s ON migration; DROP FUNCTION %[1]s();`, fn)); err != nil {
+		t.Fatal(err)
+	}
+	id3 := runProcessor(t, f.ctx, f.processor, f.db, f.manuscriptID, "fail-v2", v2)
+	newTarget := findSentenceIDByPrefix(t, f.ctx, f.pool, id3, "The quick brown fox")
+	if got := getNoteSentenceID(t, f.ctx, f.pool, noteID); got != newTarget {
+		t.Errorf("after the retry the note sits on %s, want %s", got, newTarget)
+	}
+}

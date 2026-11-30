@@ -125,7 +125,20 @@ func (db *DB) GetActiveMigrations(ctx context.Context) ([]models.Migration, erro
 }
 
 // CreatePendingMigration returns ErrMigrationInProgress on a duplicate row.
+// A failed earlier attempt at the same commit does not block a retry: its
+// 'error' row is cleared first — but only when nothing refers to it (a
+// failed migration rolls its writes back, so it has no sentences; a row
+// from before that rule that does keep sentences is left alone).
 func (db *DB) CreatePendingMigration(ctx context.Context, manuscriptID int, commitHash, segmenter string) (int, error) {
+	if _, err := db.Pool.Exec(ctx, `
+		DELETE FROM migration m
+		WHERE m.manuscript_id = $1 AND m.commit_hash = $2 AND m.segmenter = $3 AND m.status = 'error'
+		  AND NOT EXISTS (SELECT 1 FROM sentence s WHERE s.migration_id = m.migration_id)
+		  AND NOT EXISTS (SELECT 1 FROM command_slug c WHERE c.migration_id = m.migration_id)
+		  AND NOT EXISTS (SELECT 1 FROM migration k WHERE k.parent_migration_id = m.migration_id)`,
+		manuscriptID, commitHash, segmenter); err != nil {
+		return 0, fmt.Errorf("clear failed attempt: %w", err)
+	}
 	query := `
 		INSERT INTO migration (manuscript_id, commit_hash, segmenter, status, started_at)
 		VALUES ($1, $2, $3, 'pending', NOW())
