@@ -4,7 +4,7 @@
 // session/ownership/CSRF checks at all — any authenticated user could read,
 // add, or delete tags on any other user's annotations by enumerating integer
 // IDs, and could attach tags to arbitrary migrations via the request body.
-const {BASE_URL, SYSTEM_TOKEN, TEST_PASSWORD, TEST_MANUSCRIPT_NAME, cleanupTestAnnotations, psql} = require('./test-utils');
+const {BASE_URL, SYSTEM_TOKEN, TEST_PASSWORD, TEST_MANUSCRIPT_NAME, cleanupTestAnnotations, psql, sql} = require('./test-utils');
 
 const API = `${BASE_URL}/api`;
 
@@ -63,7 +63,7 @@ async function login(username, password) {
   });
   const latest = await latestResp.json();
   const migration = latest.migration || latest;
-  const sentenceId = psql(`SELECT sentence_id FROM sentence WHERE migration_id = ${Number(migration.migration_id)} ORDER BY ordinal LIMIT 1`);
+  const sentenceId = sql(`SELECT sentence_id FROM sentence WHERE migration_id = ${Number(migration.migration_id)} ORDER BY ordinal LIMIT 1`);
   if (!sentenceId) throw new Error('no sentences in latest migration');
 
   // Owner creates an annotation.
