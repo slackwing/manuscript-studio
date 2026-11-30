@@ -61,7 +61,7 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     await page.waitForSelector('.sticky-note.uncreated-note.first-uncreated .sticky-note-palette.visible', { timeout: 5000 });
     await page.locator('.sticky-note.uncreated-note.first-uncreated .sticky-note-palette .color-circle[data-color="yellow"]').click();
     await page.waitForSelector('.sticky-note:not(.uncreated-note)', { timeout: 5000 });
-    await page.waitForTimeout(500);
+    await page.evaluate(() => window.WriteSysNoteWidget.settled());
 
     const realNotesBefore = await page.locator('.sticky-note:not(.uncreated-note)').count();
     assert(realNotesBefore === 1, `One real annotation created (got ${realNotesBefore})`);
@@ -113,15 +113,18 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     // A stale first digit ("9") expires after the 1s window, then "1"+"5"
     // within the window reads as 15, shown in place of the star.
     await page.keyboard.press('9');
+    // The one sleep left here, on purpose: its subject IS a timer (the
+    // digit window closes after 1 s, with nothing in the DOM to wait for).
     await page.waitForTimeout(1200);
     await page.keyboard.press('1');
-    await page.waitForTimeout(150);
     await page.keyboard.press('5');
     const shown = await star.evaluate(el => (el.querySelector('.points-entry') || {}).textContent || '');
     assert(shown === '15', `Typed points shown in place of the star (got "${shown}")`);
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(400);
     const psq = require('./test-utils').sql;
+    // Poll the row the score writes (principle 12: a state, not a timer).
+    const until = async (fn, ms = 5000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) { if (fn()) return; } };
+    await until(() => psq(`SELECT count(*) FROM point_event WHERE note_id=${parseInt(noteId, 10)}`) === '1');
     const ev1 = psq(`SELECT points FROM point_event WHERE note_id=${parseInt(noteId, 10)} ORDER BY point_event_id`);
     assert(ev1 === '15', `First point_event recorded (got "${ev1}")`);
     const notDone = psq(`SELECT completed_at IS NULL FROM note WHERE note_id=${parseInt(noteId, 10)}`);
@@ -131,32 +134,31 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
     await star.click();
     await page.keyboard.press('7');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(400);
+    await until(() => psq(`SELECT count(*) FROM point_event WHERE note_id=${parseInt(noteId, 10)}`) === '2');
     const evs = psq(`SELECT string_agg(points::text, ',' ORDER BY point_event_id) FROM point_event WHERE note_id=${parseInt(noteId, 10)}`);
     assert(evs === '15,7', `Second scoring appended (got "${evs}")`);
 
     // BLOCKED is an independent flag now — toggling it does not affect
     // task-ness or the other affordances.
     await page.locator('.sticky-note:not(.uncreated-note) .blocked-chip').click();
-    await page.waitForTimeout(300);
+    await page.evaluate(() => window.WriteSysNoteWidget.settled());
     const stillTask = await page.evaluate(() => {
       const q = (sel) => getComputedStyle(document.querySelector(`.sticky-note:not(.uncreated-note) ${sel}`)).display !== 'none';
       return q('.complete-check') && q('.points-star');
     });
     assert(stillTask, 'Blocked is independent — star + check stay');
     await page.locator('.sticky-note:not(.uncreated-note) .blocked-chip').click();
-    await page.waitForTimeout(300);
+    await page.evaluate(() => window.WriteSysNoteWidget.settled());
 
     // Completion is its own act: plain two-click green checkmark.
     await check.click();
     const confirming = await check.evaluate(el => el.classList.contains('confirming'));
     assert(confirming, 'First click puts complete button into confirming state');
-    await page.waitForTimeout(150);
     const scrollBefore = await page.evaluate(() => window.scrollY);
     await check.click();
 
     await page.waitForSelector('.sticky-note.uncreated-note.first-uncreated', { timeout: 5000 });
-    await page.waitForTimeout(500);
+    await page.waitForFunction(() => !document.querySelector('.sticky-note:not(.uncreated-note)'), null, { timeout: 5000, polling: 100 }).catch(() => {});
 
     const stay = await page.evaluate(() => ({
       scrollY: window.scrollY,

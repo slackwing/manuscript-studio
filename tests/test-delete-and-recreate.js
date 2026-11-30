@@ -9,26 +9,29 @@ const { TEST_URL, cleanupTestAnnotations, loginAsTestUser,
   waitForPagination,
 } = require('./test-utils');
 
+// Waits are for states, never timers (principle 12).
 async function addNoteByColor(page, color) {
   const uncreated = page.locator('.sticky-note.uncreated-note').first();
   await uncreated.hover();
-  await page.waitForTimeout(200);
   await uncreated.locator('.sticky-note-color-circle').first().hover();
-  await page.waitForTimeout(300);
+  await uncreated.locator('.sticky-note-palette.visible').waitFor({ timeout: 3000 });
+  const created = page.waitForResponse((r) => /\/api\/notes$/.test(r.url()) && r.request().method() === 'POST', { timeout: 8000 });
   await uncreated.locator(`.color-circle[data-color="${color}"]`).first().click();
-  await page.waitForTimeout(500);
+  await created.catch(() => {}); // the test inspects what happened, failures included
+  await page.evaluate(() => window.WriteSysNoteWidget.settled());
 }
 
 async function deleteFirstRealNote(page) {
   const note = page.locator('.sticky-note:not(.uncreated-note)').first();
   await note.hover();
-  await page.waitForTimeout(200);
   const trash = note.locator('.note-trash');
   // First click shows confirming state, second actually deletes.
   await trash.click();
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => !!document.querySelector('.sticky-note:not(.uncreated-note) .note-trash.confirming'), null, { timeout: 2000, polling: 50 });
+  const deleted = page.waitForResponse((r) => /\/api\/notes\/\d+$/.test(r.url()) && r.request().method() === 'DELETE', { timeout: 8000 });
   await trash.click();
-  await page.waitForTimeout(500);
+  await deleted;
+  await page.waitForFunction(() => !document.querySelector('.sticky-note:not(.uncreated-note)'), null, { timeout: 5000, polling: 100 }).catch(() => {});
 }
 
 (async () => {
@@ -65,7 +68,7 @@ async function deleteFirstRealNote(page) {
     const sentence = page.locator(`.sentence[data-sentence-id="${sentenceId}"]`).first();
     await sentence.scrollIntoViewIfNeeded();
     await sentence.click();
-    await page.waitForTimeout(600);
+    await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
 
     await addNoteByColor(page, 'yellow');
 
@@ -105,9 +108,9 @@ async function deleteFirstRealNote(page) {
     // Deselect first by clicking the grey app background — re-clicking a
     // still-selected sentence would open the suggested-edit modal instead.
     await page.locator('#app-container').click({ position: { x: 5, y: 5 } });
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => !document.querySelector('.sentence.selected'), null, { timeout: 3000, polling: 100 });
     await sentence.click();
-    await page.waitForTimeout(600);
+    await page.waitForSelector('.sticky-note.uncreated-note', { timeout: 5000 });
 
     console.log('4. Creating NEW green annotation on the same sentence...');
     await addNoteByColor(page, 'green');
