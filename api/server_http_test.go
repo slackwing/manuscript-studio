@@ -499,3 +499,31 @@ func TestStatic_StampsAssetURLs(t *testing.T) {
 		t.Errorf("If-None-Match %s → %d, want 304", etag, again.Code)
 	}
 }
+
+// F13: the boot work runs under one context that Shutdown cancels — the
+// cron used to run forever on context.Background(). Every task fails fast
+// against an unreachable pool; the cron then sits on its hour-long timer
+// until Shutdown stops it.
+func TestStartThenShutdownStopsTheBootWork(t *testing.T) {
+	badPool, err := pgxpool.New(context.Background(), "postgres://x:x@127.0.0.1:1/x")
+	if err != nil {
+		t.Fatalf("bad pool: %v", err)
+	}
+	defer badPool.Close()
+	cfg := testConfig()
+	cfg.Paths.ReposDir = t.TempDir()
+	cfg.WordcountHistory.Enabled = true
+	cfg.WordcountHistory.IntervalMinutes = 60
+	s := newTestServer(t, cfg, badPool)
+
+	s.Start(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	start := time.Now()
+	if err := s.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("Shutdown took %s", d)
+	}
+}

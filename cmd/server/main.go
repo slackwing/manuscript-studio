@@ -42,63 +42,9 @@ func main() {
 	}
 	defer db.Close()
 
-	// Mark pending/running migrations from a crashed prior process as 'error'
-	// so the next request can proceed and operators can see what happened.
-	{
-		dbWrapper := &database.DB{Pool: db}
-		recovered, err := dbWrapper.RecoverInterruptedMigrations(ctx)
-		if err != nil {
-			log.Printf("warning: failed to recover interrupted migrations: %v", err)
-		} else if recovered > 0 {
-			log.Printf("recovered %d interrupted migration(s) at startup", recovered)
-		}
-	}
-
 	server := api.NewServer(cfg, db)
-
-	// A deploy that changed the vendored segman version must re-segment: the
-	// segmenter string is part of every sentence ID, so until a new migration
-	// runs the app would keep serving the old segmentation. Async — the
-	// migration itself runs in its own goroutine and must not block startup.
-	go server.ResegmentOnSegmenterChange(context.Background())
-
-	// 049: classify points scored before the daily/other flag existed.
-	go server.BackfillPointDailyFlags(context.Background())
-
-	// 052: every note's default text (shown while its own text is blank).
-	go server.BackfillNoteDefaults(context.Background())
-
-	// 2026-11-25: a &placeholder's old {details} arg becomes a sticky note on
-	// the placeholder (PLACEHOLDER_PLAN.md v2). Idempotent.
-	go server.BackfillPlaceholderDetailNotes(context.Background())
-
-	// Optional wordcount-history cron (no-op unless enabled in config).
-	go server.RunWordcountCron(context.Background())
-
-	// One-time backfill: variation.scratchpad_id (added in migration 017) is empty
-	// for variations created before homes were tracked. Populate each variation's
-	// home from the scratchpad doc that places its widget. Idempotent — only
-	// touches variations whose scratchpad_id is still NULL.
-	go func() {
-		dbw := &database.DB{Pool: db}
-		if n, err := dbw.BackfillVariationHomes(context.Background()); err != nil {
-			log.Printf("variation-home backfill: %v", err)
-		} else if n > 0 {
-			log.Printf("backfilled home scratchpad for %d variation(es)", n)
-		}
-	}()
-
-	// Note placements (NOTE_PLACEMENTS_PLAN.md): the pad index re-mirrored
-	// from the live pad docs (the doc is the truth). Idempotent.
-	go func() {
-		dbw := &database.DB{Pool: db}
-		pads, err := dbw.ReconcileNotePlacements(context.Background())
-		if err != nil {
-			log.Printf("note placements reconcile: %v", err)
-			return
-		}
-		log.Printf("note placements reconcile: %d pads synced", pads)
-	}()
+	// Recovery now, the rest of the boot work in the background (api/startup.go).
+	server.Start(ctx)
 
 	httpServer := &http.Server{
 		Addr:         fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port),
@@ -128,9 +74,10 @@ func main() {
 		log.Printf("warning: HTTP shutdown: %v", err)
 	}
 	// Migrations in flight finish (or are cancelled at the deadline and
-	// marked 'error') before the process exits — they used to die mid-run.
+	// marked 'error') before the process exits — they used to die mid-run —
+	// then the boot tasks and the cron stop.
 	if err := server.Shutdown(ctx); err != nil {
-		log.Printf("warning: migrations cancelled at shutdown: %v", err)
+		log.Printf("warning: background work cut short at shutdown: %v", err)
 	}
 
 	log.Println("Server shutdown complete")

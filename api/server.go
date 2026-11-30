@@ -22,7 +22,6 @@ import (
 	"github.com/slackwing/manuscript-studio/internal/logctx"
 	"github.com/slackwing/manuscript-studio/internal/migrations"
 	"github.com/slackwing/manuscript-studio/internal/ratelimit"
-	"github.com/slackwing/manuscript-studio/internal/repos"
 	"github.com/slackwing/manuscript-studio/internal/webassets"
 )
 
@@ -32,6 +31,7 @@ type Server struct {
 	db                 *pgxpool.Pool
 	dbWrapper          *database.DB
 	jobs               *jobs.Migrations // the background migrations every path queues on
+	boot               bootRun          // the startup work (startup.go)
 	router             chi.Router
 	sessionStore       *auth.SessionStore
 	apiTokens          *auth.APITokenStore
@@ -166,63 +166,6 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 
 func (s *Server) Router() http.Handler {
 	return s.router
-}
-
-// Shutdown stops queueing migrations and waits for the ones in flight,
-// cancelling them when ctx ends first (jobs.Migrations.Shutdown). Call it
-// after the HTTP server has stopped taking requests.
-func (s *Server) Shutdown(ctx context.Context) error {
-	return s.jobs.Shutdown(ctx)
-}
-
-// ResegmentOnSegmenterChange re-migrates manuscripts whose latest migration
-// was produced by an older segmenter. Run once at startup, after the DB is
-// reachable. Since 037 it is preceded by the registry reconciliation: the
-// repos-dir layout migration (flat → git/remote|local) and the upsert of
-// legacy config manuscripts into the manuscript table — both idempotent.
-func (s *Server) ResegmentOnSegmenterChange(ctx context.Context) {
-	repos.MigrateLayout(s.config)
-	repos.Reconcile(ctx, s.dbWrapper, s.config)
-	s.jobs.ResegmentStale(ctx)
-}
-
-// BackfillPointDailyFlags (049) classifies every point event scored before
-// the daily/other flag existed — once, in the background, at startup.
-func (s *Server) BackfillPointDailyFlags(ctx context.Context) {
-	d, o, err := s.dbWrapper.BackfillPointDailyFlags(ctx, "", s.config.WordcountHistory.Location())
-	if err != nil {
-		log.Printf("points backfill: %v", err)
-		return
-	}
-	if d+o > 0 {
-		log.Printf("points backfill: %d daily, %d other", d, o)
-	}
-}
-
-// BackfillNoteDefaults (052) gives every note still without one its
-// default text — once, in the background, at startup.
-func (s *Server) BackfillNoteDefaults(ctx context.Context) {
-	n, err := s.dbWrapper.BackfillNoteDefaults(ctx)
-	if err != nil {
-		log.Printf("note defaults backfill: %v", err)
-		return
-	}
-	if n > 0 {
-		log.Printf("note defaults backfill: %d filled", n)
-	}
-}
-
-// BackfillPlaceholderDetailNotes: the old &placeholder {details} become
-// sticky notes on their placeholder (PLACEHOLDER_PLAN.md v2, 2026-11-25).
-func (s *Server) BackfillPlaceholderDetailNotes(ctx context.Context) {
-	n, err := s.dbWrapper.BackfillPlaceholderDetailNotes(ctx)
-	if err != nil {
-		log.Printf("placeholder details backfill: %v", err)
-		return
-	}
-	if n > 0 {
-		log.Printf("placeholder details backfill: %d note(s) created", n)
-	}
 }
 
 // RunWordcountCron drives the optional wordcount-history feature: one run
