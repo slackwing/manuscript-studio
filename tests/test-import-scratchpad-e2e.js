@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const {
-  TEST_URL, TEST_MANUSCRIPT_ID,
+  TEST_URL, TEST_MANUSCRIPT_ID, TEST_USERNAME,
   cleanupTestNotes, loginAsTestUser,
   waitForPagination, paginationStamp, waitForRepagination,
 } = require('./test-utils');
@@ -164,18 +164,40 @@ function psql(sql) {
     }, { b: boundary1 });
     await page.fill('#im-label', 'Region One');
     {
+      // The region's suggestion and the canonize are ONE request (one server
+      // transaction); a stale manuscript answers 409 there.
+      const sugsBefore = psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);
       let block = true;
-      await page.route('**/suggestion', (route) => {
-        if (route.request().method() === 'PUT' && block) return route.fulfill({ status: 409, body: 'stale' });
+      await page.route('**/canonize', (route) => {
+        if (route.request().method() === 'POST' && block) return route.fulfill({ status: 409, body: '{"error":"stale"}' });
         return route.continue();
       });
       await page.click('#im-go');
       await page.waitForFunction(() =>
         /manuscript changed under you/.test((document.querySelector('#im-error') || {}).textContent || ''));
-      check('suggestion PUT 409 → "manuscript changed" message', true);
+      check('placing 409 → "manuscript changed" message', true);
       check('modal stays open for a retry', (await page.locator('#import-modal').count()) === 1);
+      check('…and nothing was written', psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`) === sugsBefore);
       block = false;
-      await page.unroute('**/suggestion');
+      await page.unroute('**/canonize');
+    }
+    // A failure INSIDE the server's placement (the canonize, after the
+    // region's suggestion was written) rolls the suggestion back too.
+    {
+      const fn = `ms2_fail_canon_${String(cast.s1.sketchId).replace(/[^a-z0-9]/gi, '')}`;
+      // A single-quoted body: the shell would expand a $$ dollar-quote.
+      psql(`CREATE FUNCTION ${fn}() RETURNS trigger AS 'BEGIN IF NEW.sketch_id = ''${cast.s1.sketchId}'' THEN RAISE EXCEPTION ''injected''; END IF; RETURN NEW; END' LANGUAGE plpgsql;`);
+      psql(`CREATE TRIGGER ${fn} BEFORE UPDATE ON sketch FOR EACH ROW EXECUTE FUNCTION ${fn}();`);
+      try {
+        const sugsBefore = psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);
+        await page.click('#im-go');
+        await page.waitForFunction(() =>
+          /placing failed/.test((document.querySelector('#im-error') || {}).textContent || ''), null, { timeout: 15000 });
+        check('a placement failing at the canonize is reported', true);
+        check('…and its region suggestion was rolled back', psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`) === sugsBefore);
+      } finally {
+        psql(`DROP TRIGGER IF EXISTS ${fn} ON sketch; DROP FUNCTION IF EXISTS ${fn}();`);
+      }
     }
     // Retry for real; DECLINE the freeze-all prompt this time.
     freezeMode = 'dismiss';
@@ -252,9 +274,9 @@ function psql(sql) {
       await page.goto(TEST_URL);
       await waitForPagination(page);
       await page.waitForSelector('.import-zone .import-tab', { timeout: 20000 });
-      let sugPuts = 0;
-      await page.route('**/suggestion', (route) => {
-        if (route.request().method() === 'PUT') sugPuts++;
+      let writes = 0; // the placement is one request: canonize (+ its suggestion)
+      await page.route(/\/(suggestion|canonize)$/, (route) => {
+        if (['PUT', 'POST'].includes(route.request().method())) writes++;
         return route.continue();
       });
       await page.evaluate(() => document.querySelector('.import-zone .import-tab').click());
@@ -268,8 +290,8 @@ function psql(sql) {
       await page.waitForFunction((slug) =>
         new RegExp(`Sketch #${slug} already appears`).test((document.querySelector('#im-error') || {}).textContent || ''), cast.s6.sketchId);
       check('slug already effective → error, canonize refused', true);
-      check('…and NO suggestion PUT was attempted', sugPuts === 0, `puts=${sugPuts}`);
-      await page.unroute('**/suggestion');
+      check('…and nothing was written (no canonize, no suggestion)', writes === 0, `writes=${writes}`);
+      await page.unroute(/\/(suggestion|canonize)$/);
       await page.evaluate(() => window.WriteSysImportScratchpad.closeModal());
     }
 
@@ -290,10 +312,11 @@ function psql(sql) {
       check('replace-mode: found a \\n\\t-led committed sentence', !!targetInfo);
       const target = targetInfo.id;
       let putBody = null;
-      await page.route('**/suggestion', (route) => {
-        if (route.request().method() === 'PUT' && route.request().url().includes(target)) {
-          putBody = JSON.parse(route.request().postData()).text;
-        }
+      // The region's suggestion rides the canonize request (one server
+      // transaction): capture it there.
+      await page.route('**/canonize', (route) => {
+        const body = JSON.parse(route.request().postData() || '{}');
+        if (route.request().method() === 'POST' && body.sentence_id === target) putBody = body.text;
         return route.continue();
       });
       await page.evaluate((a) => {
@@ -310,11 +333,11 @@ function psql(sql) {
       await page.click('#im-go');
       await page.waitForSelector('#import-modal', { state: 'detached', timeout: 30000 });
       await waitForRepagination(page, stamp);
-      check('replace-mode suggestion PUT captured', !!putBody);
+      check('replace-mode suggestion captured', !!putBody);
       check('replace-mode keeps the LEADING MARKER and drops the old body',
         !!putBody && putBody.startsWith(`\n\t&sketch#${cast.s7.sketchId}{Marker Kept}\n\t`)
         && !putBody.includes(targetInfo.opening), JSON.stringify((putBody || '').slice(0, 60)));
-      await page.unroute('**/suggestion');
+      await page.unroute('**/canonize');
     }
 
     // ---- hash-scroll-retry ------------------------------------------------

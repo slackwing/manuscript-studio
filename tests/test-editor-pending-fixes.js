@@ -169,13 +169,15 @@ function psql(sql) {
     await page.waitForFunction(() =>
       ((document.querySelector('#im-error') || {}).textContent || '').length > 0, null, { timeout: 20000 });
     const errText = await page.textContent('#im-error');
-    intended('canonize-step failure error mentions the ALREADY-SAVED suggestion',
-      /[Ss]uggestion saved/.test(errText), errText.slice(0, 90));
+    // One request since ms2: the region's suggestion rides the canonize, in
+    // one server transaction — a failure saved nothing, and says so plainly.
+    check('a failed placement says it failed (no "suggestion saved" half-state)',
+      /placing failed/.test(errText) && !/[Ss]uggestion saved/.test(errText), errText.slice(0, 90));
     const goLabel = (await page.textContent('#im-go')).trim();
     intended('error path restores the button to its ORIGINAL "Place" label',
       goLabel === 'Place', `label="${goLabel}" (drifts to "Canonize", import-scratchpad.js:147 vs :313)`);
-    check('the suggestion from step 1 really was saved (the message must be honest)',
-      psql(`SELECT count(*) FROM suggested_change WHERE sentence_id='${boundaryId}'`) === '1');
+    check('…and nothing was saved (the message is honest)',
+      psql(`SELECT count(*) FROM suggested_change WHERE sentence_id='${boundaryId}'`) === '0');
     await page.unroute('**/canonize');
     await page.close();
   }

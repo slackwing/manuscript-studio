@@ -412,25 +412,16 @@ const WriteSysImportScratchpad = {
     go.disabled = true;
     go.textContent = 'Canonizing…';
     try {
-      // Step 1: the suggestion (existing endpoint: validation, CSRF, stale
-      // guard). Step 2: dub the variation canon (snapshot + group pointer).
-      const put = await fetch(`api/sentences/${encodeURIComponent(target.sentenceId)}/suggestion`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({ text: suggested }),
-      });
-      if (put.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
-      if (!put.ok) throw new Error(`suggestion rejected (${put.status}): ${(await put.text()).slice(0, 200)}`);
-
+      // ONE request: the region's suggestion and the canonize (snapshot +
+      // group pointer) land together in one server transaction — a failure
+      // leaves the book and the sketch as they were.
       const can = await fetch(`api/variations/${sel.variation_id}/canonize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() },
-        body: JSON.stringify({ manuscript_id: r.manuscriptId }),
+        body: JSON.stringify({ manuscript_id: r.manuscriptId, sentence_id: target.sentenceId, text: suggested }),
       });
-      if (!can.ok) {
-        throw new Error(`Suggestion saved, but dubbing the variation canon failed (${(await can.text()).slice(0, 200)}). ` +
-          'Delete the suggestion or retry canonize from a fresh modal.');
-      }
+      if (can.status === 409) throw new Error('The manuscript changed under you — reload the page and retry.');
+      if (!can.ok) throw new Error(`placing failed (${can.status}): ${(await can.text()).slice(0, 200)}`);
 
       // Now that this sketch is canonized, offer to freeze all its variations
       // (they're no longer a work-in-progress). Individual ones can be

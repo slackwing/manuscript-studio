@@ -530,19 +530,55 @@ func (h *VariationHandlers) HandleCanonizeVariation(w http.ResponseWriter, r *ht
 	}
 	var req struct {
 		ManuscriptID int `json:"manuscript_id"`
+		// The first placement's suggestion (the region inserted into the
+		// book): written in the same transaction as the canonize, so a
+		// failure leaves neither — never a placed region whose variation
+		// was not canonized ("delete the suggestion by hand").
+		SentenceID string  `json:"sentence_id"`
+		Text       *string `json:"text"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ManuscriptID <= 0 {
 		http.Error(w, "manuscript_id required", http.StatusBadRequest)
 		return
 	}
+	if (req.SentenceID == "") != (req.Text == nil) {
+		http.Error(w, "sentence_id and text go together", http.StatusBadRequest)
+		return
+	}
 	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
 		return
 	}
-	out, err := h.DB.CanonizeVariation(r.Context(), session.Username, id, req.ManuscriptID,
-		h.manuscriptDisplayName(r, req.ManuscriptID))
-	if err != nil {
+	ctx := r.Context()
+	name := h.manuscriptDisplayName(r, req.ManuscriptID)
+	var out *database.VariationContext
+	target := ""
+	err := h.DB.InTx(ctx, func(tx *database.DB) error {
+		if req.SentenceID != "" {
+			var err error
+			if _, target, err = writeSuggestion(ctx, tx, session.Username, req.SentenceID, *req.Text); err != nil {
+				return err
+			}
+		}
+		var err error
+		out, err = tx.CanonizeVariation(ctx, session.Username, id, req.ManuscriptID, name)
+		return err
+	})
+	var stale staleWriteError
+	switch {
+	case errors.As(err, &stale):
+		writeJSON(w, r, http.StatusConflict, stale.body())
+		return
+	case errors.Is(err, errSentenceNotFound):
+		http.Error(w, "Sentence not found", http.StatusNotFound)
+		return
+	case err != nil:
 		writeVariationError(w, r, err)
 		return
+	}
+	if target != "" {
+		if err := h.DB.RefreshSentenceNoteDefaults(ctx, []string{target}); err != nil {
+			log.Printf("canonize %d: note defaults: %v", id, err)
+		}
 	}
 	writeJSON(w, r, 0, out)
 }
