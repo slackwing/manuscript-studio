@@ -467,6 +467,13 @@ const WriteSysRenderer = {
       }
 
       oldPages.forEach(el => el.remove());
+      // Each Previewer's polisher appends its own <style> copies to <head>
+      // (Paged's base sheet, a rewritten book.css); the previous render's go
+      // with its pages, or every re-render left another ~4,500 lines of CSS
+      // behind (CSS review F3). The copies are identical, so keeping the
+      // newest changes no computed style.
+      if (this._previewer && this._previewer.polisher) this._previewer.polisher.destroy();
+      this._previewer = paged;
 
       // Every post-pagination pass, on the new tree alone (pagedjs-config.js).
       if (window.WriteSysPostPagination) window.WriteSysPostPagination();
