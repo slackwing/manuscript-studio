@@ -8,7 +8,9 @@ const path = require('path');
 const root = path.join(__dirname, '..', 'web');
 // auth.js IS the transport; session-guard.js wraps fetch and logs in from
 // its own modal; login.html has no session to send.
-const allowed = new Set(['js/auth.js', 'js/session-guard.js', 'login.html']);
+// release-notes.html is public and has no session: it reads one static
+// file (release-notes/stats.json), no API.
+const allowed = new Set(['js/auth.js', 'js/session-guard.js', 'login.html', 'release-notes.html']);
 const offenders = [];
 const walk = (dir) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
