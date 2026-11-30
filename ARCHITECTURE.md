@@ -162,16 +162,23 @@ pinned by scripts with provenance stamps (H4).
 `home.html` is the shell: the landing view and a strip of **tabs**
 (`js/tabs.mjs`, an ES module: its parts in `js/tabs/` — layout-store, classify, strip, divider, drag) — a manuscript, a pad, a board, settings, the cheatsheet —
 each a panel iframe, with split panes. Same-origin links are tab moves
-(`route()`). A page-covering overlay mounts at `WriteSysTabs.paneRoot()` so it
+(`route()`). A page-covering overlay mounts at `WriteSysShell.paneRoot()` so it
 covers its pane, never the whole window (N16). A panel reaches the shell only
 through `WriteSysShell` (`js/shell.js`, loaded first on every page): route,
-rename, close, openPad, rememberAt, the shell's globals — each with a
-standalone fallback.
+rename, close, openPad, rememberAt, paneRoot, the shell's globals — each
+with a standalone fallback.
+
+Page scripts run deferred, in document order (CLAUDE.md 15); a file becomes
+an ES module where it stands — so far the note component, the tab shell and
+the landing (`notes/note-widget.mjs`, `js/tabs.mjs`, `js/home.mjs`), each a
+small entry over its parts. Classic scripts reach them as `window.WriteSys*`.
 
 ### The kernel
 
 - `js/auth.js` — `WriteSysHttp`, the one transport (credentials, CSRF on
-  writes, JSON, `ApiError` with `.status` / `.data`) — CLAUDE.md 4.
+  writes, JSON, `ApiError` with `.status` / `.data`) — CLAUDE.md 4; and the
+  page's session: each page's boot calls `startSession()`, everything else
+  awaits `whenSession()` (no polling).
 - `js/session-guard.js` — under `fetch`: a 401 dims the page and asks to log
   in again in place (unsaved work survives; `ms:session-restored` tells every
   view to refetch); a CSRF 403 resyncs the token.

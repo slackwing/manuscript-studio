@@ -187,11 +187,12 @@ N2 = H5, N4 = H2, N8 = H4, N14 = H3.
   restyles them. Compare a new surface side by side with the component's
   home before shipping it.
 - **N16** (principle 3, concretely) A page-covering overlay mounts at
-  `WriteSysTabs.paneRoot()`: the body inside a panel iframe, the
+  `WriteSysShell.paneRoot()`: the body inside a panel iframe, the
   `#ms-pane-overlay` layer for Home in the shell — so a modal covers its
-  pane, never both panes of a split. Anchored popovers stay viewport-fixed
-  on `document.body`. The one exception is the mantras veil (the whole
-  screen, by design).
+  pane, never both panes of a split (`tests/test-overlay-in-pane.js`).
+  Anchored popovers stay viewport-fixed on `document.body`. The exceptions
+  are the mantras veil and the re-login guard (the whole screen, by
+  design).
 
 ## Pointers
 
