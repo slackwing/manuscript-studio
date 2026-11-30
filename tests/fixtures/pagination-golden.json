@@ -1,0 +1,330 @@
+{
+ "pageBox": [
+  576,
+  864
+ ],
+ "pages": [
+  {
+   "first": 0,
+   "last": 19,
+   "sentences": 20,
+   "margins": [],
+   "footnotes": []
+  },
+  {
+   "first": 19,
+   "last": 36,
+   "sentences": 18,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 36,
+   "last": 54,
+   "sentences": 19,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 54,
+   "last": 75,
+   "sentences": 22,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 75,
+   "last": 95,
+   "sentences": 21,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 96,
+   "last": 111,
+   "sentences": 16,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 111,
+   "last": 126,
+   "sentences": 16,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 126,
+   "last": 138,
+   "sentences": 13,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 139,
+   "last": 160,
+   "sentences": 22,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 161,
+   "last": 175,
+   "sentences": 15,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 175,
+   "last": 195,
+   "sentences": 21,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 195,
+   "last": 218,
+   "sentences": 24,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 218,
+   "last": 236,
+   "sentences": 19,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 236,
+   "last": 257,
+   "sentences": 22,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 257,
+   "last": 273,
+   "sentences": 17,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 273,
+   "last": 292,
+   "sentences": 20,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 293,
+   "last": 306,
+   "sentences": 14,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 306,
+   "last": 328,
+   "sentences": 23,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 328,
+   "last": 349,
+   "sentences": 22,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 350,
+   "last": 375,
+   "sentences": 26,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 375,
+   "last": 395,
+   "sentences": 21,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 396,
+   "last": 415,
+   "sentences": 20,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 416,
+   "last": 438,
+   "sentences": 23,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 438,
+   "last": 461,
+   "sentences": 24,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 461,
+   "last": 492,
+   "sentences": 32,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 492,
+   "last": 516,
+   "sentences": 25,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 516,
+   "last": 542,
+   "sentences": 27,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 543,
+   "last": 569,
+   "sentences": 27,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 570,
+   "last": 595,
+   "sentences": 26,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 595,
+   "last": 614,
+   "sentences": 20,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 614,
+   "last": 628,
+   "sentences": 15,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 629,
+   "last": 642,
+   "sentences": 14,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 642,
+   "last": 660,
+   "sentences": 19,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 661,
+   "last": 683,
+   "sentences": 23,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 684,
+   "last": 707,
+   "sentences": 24,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  },
+  {
+   "first": 707,
+   "last": 721,
+   "sentences": 15,
+   "margins": [
+    "counter(page)"
+   ],
+   "footnotes": []
+  }
+ ]
+}

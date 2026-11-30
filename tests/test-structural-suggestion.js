@@ -102,16 +102,17 @@ async function syncManuscript() {
     // desc glued together" bug.
     check('description NOT shown in heading', !/A new part now/.test(preview.text || ''), preview.text);
 
-    // Page break: &title / &part should break before. (The canonical
-    // manuscript has # headers, not commands, so check the CSS rule applies to
-    // the suggested cmd-part we just created.)
+    // Page break: &title / &part open their own page. The rule is Paged's
+    // (css/paged.css — it breaks there and marks the element), so check what
+    // the reader sees: the suggested part is the first thing on its page.
     const brk = await page.evaluate(() => {
-      const e = document.querySelector('.cmd-part');
-      if (!e) return 'no-cmd-part';
-      const s = getComputedStyle(e);
-      return s.breakBefore !== 'auto' ? s.breakBefore : s.pageBreakBefore;
+      const e = document.querySelector('.pagedjs_pages .cmd-part');
+      if (!e) return { why: 'no cmd-part on the pages' };
+      const content = e.closest('.pagedjs_page_content');
+      const first = content && content.querySelector('[data-sentence-id], .cmd-part');
+      return { opens: !!first && (first === e || e.contains(first) || first.contains(e)), mark: e.getAttribute('data-break-before') };
     });
-    check('cmd-part breaks before (own page)', brk === 'page', `got ${brk}`);
+    check('cmd-part breaks before (opens its own page)', brk.opens === true && brk.mark === 'page', JSON.stringify(brk));
 
     // ---- paragraph-break preview (2026-09-21) --------------------------
     // A ¶ INSIDE a suggestion opens its own line at the book's paragraph

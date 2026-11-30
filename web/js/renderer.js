@@ -449,8 +449,10 @@ const WriteSysRenderer = {
       // height (and therefore scroll offset) stable. Without this, the
       // moment between "removed" and "rendered" collapses the document and
       // browser snaps scrollTop to 0; the user sees a flash + jump.
-      const bookCssUrl = new URL('css/book.css', document.baseURI).href;
-      await paged.preview(wrappedHtml, [bookCssUrl], appContainer);
+      // Paged gets ONLY what it paginates by (paged.css); the page's own
+      // <link>s style everything else.
+      const pagedCssUrl = new URL('css/paged.css', document.baseURI).href;
+      await paged.preview(wrappedHtml, [pagedCssUrl], appContainer);
 
       // RE-capture the anchor offset from the OLD pages now, at swap time.
       // paged.preview can take seconds on a long manuscript; the offset

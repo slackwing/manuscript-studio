@@ -1,0 +1,63 @@
+/* paged.css — what Paged.js paginates BY, and the only sheet it is handed
+   (renderer.js). The page box, the folio, the page breaks and the footnote
+   float mean nothing to the browser on their own; Paged reads them, turns
+   breaks into its own (and deletes them from its copy), builds the page
+   boxes and floats the notes. Everything a page LOOKS like is book.css,
+   applied by the page's own <link> — Paged used to be handed all of
+   book.css, parsing ~3,000 lines on every render and inserting a second
+   copy after every other sheet (CSS review F3). Pinned by
+   tests/test-pagination-pins.js. */
+
+/* The page: 6x9in, the folio bottom right, none on the first page. (Title
+   and part pages hide theirs after render: .no-folio, book.css.) */
+@page {
+  size: 6in 9in;
+  margin: 0.75in 0.5in;
+  @bottom-right {
+    content: counter(page);
+    font-family: Georgia, serif;
+    font-size: 10pt;
+  }
+}
+@page :first {
+  @bottom-right {
+    content: none;
+  }
+}
+
+/* Headings keep their next line; a chapter (h1) opens a page, except the
+   book's first. */
+h1, h2, h3, h4, h5, h6 {
+  page-break-after: avoid;
+}
+h1 {
+  page-break-before: always;
+}
+h1:first-of-type {
+  page-break-before: auto;
+}
+
+/* Title and part pages stand alone: a break before and after. The very
+   first title doesn't force a leading blank page. */
+.cmd-title,
+.cmd-part {
+  page-break-before: always;
+  break-before: page;
+  page-break-after: always;
+  break-after: page;
+}
+.cmd-title:first-of-type {
+  page-break-before: auto;
+  break-before: auto;
+}
+
+/* Footnotes (FOOTNOTES_PLAN.md): &footnote{…} renders as .fn-body inside
+   its host sentence; Paged floats it to the page's footnote area. */
+.fn-body { float: footnote; }
+@page {
+  @footnote {
+    border-top: 0.5pt solid #9a9a9a;
+    padding-top: 4pt;
+    margin-top: 10pt;
+  }
+}

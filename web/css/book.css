@@ -267,24 +267,6 @@ body {
   visibility: visible !important;
 }
 
-/* Book-style pages with Paged.js */
-@page {
-  size: 6in 9in;
-  margin: 0.75in 0.5in;
-  @bottom-right {
-    content: counter(page);
-    font-family: Georgia, serif;
-    font-size: 10pt;
-  }
-}
-
-/* Hide page number on first page */
-@page :first {
-  @bottom-right {
-    content: none;
-  }
-}
-
 /* No folio on title/part divider pages. paged.js can't select @page by
    content, so the config handler tags these pages .no-folio after render and
    we hide the rendered page-number box here. */
@@ -297,7 +279,6 @@ body {
 h1, h2, h3, h4, h5, h6 {
   font-weight: normal;
   margin: 1.5em 0 0.5em 0;
-  page-break-after: avoid;
 }
 
 h1 {
@@ -307,12 +288,6 @@ h1 {
   font-weight: normal;
   margin-top: 0;
   margin-bottom: 2em;
-  page-break-before: always;
-  page-break-after: avoid;
-}
-
-h1:first-of-type {
-  page-break-before: auto;
 }
 
 h2 {
@@ -336,10 +311,6 @@ h3 {
    — paged.js gives each page body a fixed height, so 100% works here. */
 .cmd-title,
 .cmd-part {
-  page-break-before: always;
-  break-before: page;
-  page-break-after: always;
-  break-after: page;
   /* fill the page and center */
   display: flex;
   flex-direction: column;
@@ -380,12 +351,6 @@ h3 {
   text-align: center;
   font-size: 12pt;
   margin: 0.5em 0;
-}
-
-/* The very first title shouldn't force a leading blank page. */
-.cmd-title:first-of-type {
-  page-break-before: auto;
-  break-before: auto;
 }
 
 /* Inline &reference: a link to another sentence. Broken (unresolved) refs
@@ -1928,9 +1893,13 @@ p.section-break {
   resize: none;
   overflow: hidden;
   background: transparent;
-  color: #444;
   outline: none;
 }
+/* Read-only reads greyer than the editable .sn-text it shares a class with
+   (scratchpad.css, later in the cascade): both classes, so specificity — not
+   sheet order — decides. (Paged's copy of book.css used to make this win on
+   the book page only; the settings history dialog showed #222.) */
+.sgm-version-text.sn-text { color: #444; }
 
 /* Structural-break glyph diff in a suggested prose fragment: green § / ¶ for
    an added break, struck-through for a removed one. */
@@ -2495,7 +2464,12 @@ body.home-page main.cheatsheet-main {
              mobile UI comes later.) --- */
   #app-container { padding-top: calc(252px + var(--tabs-h, 0px)); }   /* 52 top bar + 200 second bar */
   .pagedjs_pages {
-    margin-top: 0 !important;
+    /* margin-top: the base rule's (60px + tabs) stays on phones too. This
+       override once set it to 0, but Paged.js's copy of book.css (it dropped
+       every screen @media block and re-asserted the base rules after all
+       sheets) put the margin back on every paginated page — so that is what
+       phones have shown. Kept as seen when Paged stopped getting book.css
+       (2026-11-30); whether to drop the gap is the owner's call. */
     /* small top/bottom breathing room; the horizontal fit is handled by the
        scale + left-hug, so no big side padding. */
     padding: 10px 0 !important;
@@ -3123,18 +3097,11 @@ html.attention-held .attention-overlay { display: block; }
 
 /* ---- Footnotes (FOOTNOTES_PLAN.md) ------------------------------------
    &footnote{…} renders as .fn-body INSIDE its host sentence's span; Paged.js
-   floats it into the page's footnote area (@footnote) and leaves a
+   floats it into the page's footnote area (paged.css) and leaves a
    [data-footnote-call] at the call site. footnotes.js numbers both ends
    after pagination (data-fn-mark) by the &meta policy — the counters in
    Paged's own stylesheet stand only until then (and for the first paint). */
-.fn-body { float: footnote; }
-@page {
-  @footnote {
-    border-top: 0.5pt solid #9a9a9a;
-    padding-top: 4pt;
-    margin-top: 10pt;
-  }
-}
+/* (The float itself and the @footnote area are css/paged.css.) */
 .pagedjs_footnote_area {
   font-size: 9.5pt;
   line-height: 1.35;
