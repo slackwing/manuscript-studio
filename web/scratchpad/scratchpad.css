@@ -266,17 +266,7 @@ html.pad-page #spm-close, html.pad-page #spm-pin { display: none; }
   padding: 5px 8px;
   overflow: hidden;
 }
-/* The action CLUSTER: buttons + the pane's plain letter label, one node
-   that relocates between the top bar and the split's left half-toolbar —
-   identical look in both homes by construction. */
-.sn-actcluster {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  min-width: 0;
-  flex: none;
-}
+
 /* Split: the action ROW under the top bar — each half hosts its pane's
    buttons with room to breathe (even 8px gaps between icon groups). */
 .sn-actionrow {
@@ -285,37 +275,7 @@ html.pad-page #spm-close, html.pad-page #spm-pin { display: none; }
   border-bottom: 1px solid #e4ded1;
   background: #f8f5ee;
 }
-.sn-act-self {
-  flex: 1 1 50%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 3px 8px;
-  overflow: hidden;
-}
-/* Pane labels capping the half-toolbars: plain identity, not buttons. */
-.sn-act-label {
-  font: 600 11px/1 "Helvetica", sans-serif;
-  color: #57503f;
-  padding: 3px 4px;
-}
-.sn-act-label.st-frozen { color: #2a6fb0; }
-.sn-act-label.st-superseded { color: #b04038; }
-.sn-act-label-gilt { color: #66492b; font-size: 12px; line-height: 1; }
-.sn-actionrow .sn-head-right {
-  flex: 1 1 50%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 3px 8px;
-  border-left: 1px solid #d8d2c4;
-  overflow: hidden;
-}
+
 .sn-status {
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -399,15 +359,6 @@ html.pad-page #spm-close, html.pad-page #spm-pin { display: none; }
   cursor: default;
 }
 
-/* ---- split compare: left = self (editable), right = the target ---- */
-.sn-split { display: flex; align-items: stretch; position: relative; }
-.sn-split-left { flex: 1 1 50%; min-width: 0; }
-.sn-split-right {
-  flex: 1 1 50%;
-  min-width: 0;
-  border-left: 1px solid #d8d2c4;
-  background: #efeae0;
-}
 /* The (self) preview/edit surface is white; the shadow render is transparent
    and sits on top, so this bg is what shows through. */
 .sn-render { background: #fff; }
@@ -440,9 +391,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
   cursor: default;
   user-select: text;
 }
-/* Keep the navigate-to-source link clickable even though the preview body is
-   pointer-events:none (the link lives in the note above it, which is fine). */
-.sn-goto-source { color: #2a6fb0; text-decoration: underline; cursor: pointer; }
+
 /* Brief highlight when navigate-to-source lands on a widget. */
 .sn-widget.sn-flash { animation: sn-flash-kf 1.6s ease; }
 @keyframes sn-flash-kf {
@@ -458,13 +407,6 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
 .sn-actions .sn-freeze { color: #a49b8a; padding: 3px 5px; }
 .sn-actions .sn-freeze svg { display: block; }
 .sn-actions .sn-freeze:hover { color: #2a6fb0; }
-.sn-actions .sn-freeze.pressed {
-  color: #2a6fb0;
-  background: #e8f0f8;
-  border: 1px solid #a8c4dd;
-  border-radius: 3px;
-  box-shadow: inset 0 1px 2px rgba(42, 111, 176, 0.3);
-}
 
 /* copy reference (⧉→clipboard): flashes green once copied */
 .sn-actions .sn-place { color: #a49b8a; padding: 3px 5px; }
@@ -494,13 +436,6 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
 .sn-actions .sn-supersede { color: #a49b8a; padding: 3px 5px; }
 .sn-actions .sn-supersede svg { display: block; }
 .sn-actions .sn-supersede:hover { color: #b04038; }
-.sn-actions .sn-supersede.pressed {
-  color: #b04038;
-  background: #f6e7e4;
-  border: 1px solid #ddb0a8;
-  border-radius: 3px;
-  box-shadow: inset 0 1px 2px rgba(176, 64, 56, 0.3);
-}
 
 /* ⧉ Sketch ▾ insert menu */
 .sn-insertpop {
@@ -570,11 +505,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
-.sn-ins-ask {
-  font: 12px/1.5 "Helvetica", sans-serif;
-  color: #444;
-  padding: 4px 6px 8px;
-}
+
 /* Deletion date on a Restore… row: quiet, right-aligned. */
 .sn-ins-deleted {
   flex: none;
@@ -680,14 +611,6 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
 }
 .sn-trash svg { display: block; }
 
-/* link-to-manuscript affordance (right of the status text) */
-.sn-linkbtn {
-  display: inline-flex;
-  align-items: center;
-  color: #a49b8a;
-}
-.sn-linkbtn:hover { color: #2a6fb0; }
-.sn-linkbtn svg { display: block; }
 .sn-actions .sn-trash { color: #a49b8a; padding: 3px 5px; }
 .sn-actions .sn-trash:hover { color: #b33b3a; }
 
@@ -747,7 +670,7 @@ textarea.sn-mono-ro.sn-frozen, textarea.sn-mono-ro.sn-superseded,
   .sn-widget .sn-actions { gap: 2px; }
   .sn-widget .sn-actions button, .sn-widget .sn-actions a { padding: 2px; }
   .sn-widget .sn-actions svg { width: 10px; height: 10px; }
-  .sn-widget .sn-act-label, .sn-widget .sn-act-label-gilt { font-size: 10px; }
+
 }
 
 /* ---- Scratchpad notes (NOTES_PLAN.md Phase 2) ---- */

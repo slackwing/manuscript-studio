@@ -130,125 +130,6 @@ body {
   line-height: 1;
 }
 
-/* Manuscript picker — same split-button + dropdown shape as the push
-   button (matches push-btn-primary / push-btn-caret / push-menu exactly)
-   but in white. Restyled to feel like a sibling of the push button.
-   Anchored under #controls to beat the existing `#controls button` rule. */
-.manuscript-picker { display: inline-flex; align-items: center; position: relative; }
-
-#controls .picker-btn-primary,
-#controls .picker-btn-caret {
-  font-family: "Helvetica", sans-serif;
-  font-size: 13px;
-  border: 1px solid #d0d7de;
-  background: #fff;
-  color: #1f2328;
-  cursor: pointer;
-  padding: 5px 12px;
-  border-radius: 0;
-}
-
-#controls .picker-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 4px 0 0 4px;
-  border-right: 1px solid #e5e9ed;
-}
-
-#controls .picker-btn-caret {
-  border-left: 0;
-  border-radius: 0 4px 4px 0;
-  padding: 5px 8px;
-}
-
-#controls .picker-btn-primary:hover,
-#controls .picker-btn-caret:hover {
-  background: #f6f8fa;
-  border-color: #8c959f;
-}
-
-#controls .picker-btn-icon {
-  display: inline-flex;
-  align-items: center;
-  color: #57606a;
-}
-
-/* Menu panel — same look as the push menu, anchored to the picker. */
-#controls .picker-menu {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 4px;
-  background: #fff;
-  border: 1px solid #d0d7de;
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(140, 149, 159, 0.2);
-  min-width: 240px;
-  z-index: 50;
-  padding: 4px 0;
-  overflow: hidden;
-}
-
-#controls .picker-menu-item {
-  display: grid;
-  grid-template-columns: 28px 1fr;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  background: #fff;
-  border: 0;
-  padding: 8px 12px;
-  font-family: "Helvetica", sans-serif;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  color: #1f2328;
-  box-sizing: border-box;
-  line-height: 1.3;
-}
-
-#controls .picker-menu-item + .picker-menu-item { border-top: 1px solid #d8dee4; }
-
-#controls .picker-menu-item:hover { background: #f6f8fa; color: #1f2328; }
-
-#controls .picker-menu-item-selected { font-weight: 600; }
-
-#controls .picker-menu-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  color: #2a7bb0;
-}
-
-.manuscript-picker-empty {
-  font-family: "Helvetica", sans-serif;
-  font-size: 13px;
-  color: #8c959f;
-  font-style: italic;
-}
-
-#info-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  color: #8c959f;
-  cursor: help;
-  border-radius: 50%;
-}
-
-.manuscript-updated {
-  font-family: "Helvetica", sans-serif;
-  font-size: 12px;
-  color: #8c959f;
-  white-space: nowrap;
-}
-
 /* Stale-migration banner: shown when the poll detects a newer migration
    than the one this tab loaded. We don't auto-reload because an open
    suggestion modal would lose unsaved text. */
@@ -284,58 +165,6 @@ body {
 
 .stale-migration-reload:hover { background: #b45309; }
 
-#info-icon:hover { color: #1f2328; background: #f6f8fa; }
-
-/* Info tooltip — same look as .history-popup so the app feels coherent.
-   Sized to content; rows never wrap so the popup grows as wide as the
-   widest value (commit hashes and segmenter strings deserve to be read
-   intact). */
-.info-popup {
-  position: absolute;
-  z-index: 100;
-  background: #fafafa;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  padding: 8px 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-  font-family: Georgia, serif;
-  font-size: 13px;
-  line-height: 1.4;
-  pointer-events: none;
-  width: max-content;
-  max-width: 274px; /* stays inside the left margin column */
-}
-
-.info-popup-row {
-  display: flex;
-  gap: 14px;
-  padding: 4px 0;
-  border-bottom: 1px solid #eee;
-}
-.info-popup-text { word-break: break-all; }
-
-.info-popup-row:last-child { border-bottom: none; }
-
-.info-popup-label {
-  flex: 0 0 auto;
-  min-width: 88px;
-  color: #888;
-  font-family: "Helvetica", sans-serif;
-  font-size: 10px;
-  text-transform: uppercase;
-  padding-top: 2px;
-  letter-spacing: 0.04em;
-}
-
-.info-popup-text { flex: 0 0 auto; color: #333; }
-
-#controls label {
-  font-family: "Helvetica", sans-serif;
-  font-size: 11px;
-  font-weight: bold;
-  color: #666;
-}
-
 #controls input {
   font-family: "Monaco", monospace;
   font-size: 11px;
@@ -359,19 +188,6 @@ body {
   background: #0056b3;
 }
 
-#status {
-  font-family: "Helvetica", sans-serif;
-  font-size: 11px;
-  color: #666;
-}
-
-#sentence-count {
-  font-family: "Helvetica", sans-serif;
-  font-size: 11px;
-  color: #999;
-  margin-left: 15px;
-}
-
 /* App container - wraps manuscript for Paged.js */
 #app-container {
   position: relative;
@@ -380,11 +196,6 @@ body {
      container and carries the fixed-chrome clearance (incl. the tabs strip).
      Non-zero padding would stop the collapse and pull the container's own
      top edge under the fixed bars (breaks background-click deselect). */
-}
-
-/* Manuscript content container */
-#manuscript-content {
-  /* Content will be replaced by Paged.js output */
 }
 
 /* Paged.js container styling */
@@ -767,11 +578,6 @@ p.section-break {
   border-radius: 2px;
 }
 
-/* Utility classes */
-.hidden {
-  display: none !important;
-}
-
 /* Note margin container - floats in right grey margin */
 #note-margin {
   position: fixed;
@@ -875,12 +681,7 @@ p.section-break {
   /* nudge up so the glyph baseline centers on the row's center */
   margin-top: -0.5em;
 }
-.outline-title {
-  font-style: italic;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 0.4em;
-}
+
 .outline-part {
   font-weight: 600;
   color: #333;
@@ -962,19 +763,7 @@ p.section-break {
   100% { background-color: rgba(255, 226, 122, 0); box-shadow: 0 0 0 3px rgba(255, 226, 122, 0); }
 }
 .stats-row-unit { color: #999; font-size: 11px; }
-/* Editable values (birthday, word goal): quiet until hovered. */
-.stats-editable { cursor: pointer; border-bottom: 1px dotted transparent; }
-.stats-editable:hover { border-bottom-color: #a39d90; color: #000; }
-.stats-editable.stats-unset { color: #a39d90; font-style: italic; }
-.stats-edit-input {
-  font: inherit;
-  color: #333;
-  border: 1px solid #d0cabb;
-  border-radius: 3px;
-  background: #fff;
-  padding: 0 3px;
-  max-width: 110px;
-}
+
 .stats-graph { margin-top: 10px; }
 .stats-graph svg { display: block; width: 100%; height: auto; }
 .stats-empty {
@@ -1032,26 +821,6 @@ p.section-break {
   transform: translateY(0);
 }
 
-/* Color palette for highlights */
-.color-palette {
-  display: none; /* Hidden by default */
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 8px 0;
-  position: relative;
-  opacity: 0;
-  transform: translateY(-8px);
-  transition: all 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
-}
-
-.color-palette.visible {
-  display: flex; /* Show when sentence is selected */
-  opacity: 1;
-  transform: translateY(0);
-}
-
 .color-circle {
   width: 24px;
   height: 24px;
@@ -1066,116 +835,6 @@ p.section-break {
   border-color: #999;
   transform: scale(1.1);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.color-circle.active {
-  border: none;
-  outline: 4px solid;
-  outline-offset: -4px;
-}
-
-/* Darker outline colors for each highlight color */
-.color-circle[data-color="yellow"].active {
-  outline-color: var(--outline-yellow);
-}
-
-.color-circle[data-color="green"].active {
-  outline-color: var(--outline-green);
-}
-
-.color-circle[data-color="blue"].active {
-  outline-color: var(--outline-blue);
-}
-
-.color-circle[data-color="purple"].active {
-  outline-color: var(--outline-purple);
-}
-
-.color-circle[data-color="red"].active {
-  outline-color: var(--outline-red);
-}
-
-.color-circle[data-color="orange"].active {
-  outline-color: var(--outline-orange);
-}
-
-/* Sticky Note Container */
-#sticky-note-container {
-  display: none; /* Hidden by default */
-  margin: 0 0 16px 0;
-  opacity: 0;
-  transform: translateY(-8px);
-  transition: all 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
-  background: var(--sticky-default);
-  padding: 12px;
-  border-radius: 2px;
-  box-shadow:
-    2px 2px 4px rgba(0, 0, 0, 0.1),
-    0 0 0 1px rgba(0, 0, 0, 0.05);
-  position: relative;
-  width: 100%; /* Fill container width */
-  box-sizing: border-box;
-  min-height: 272px; /* Square dimensions: 272x272 (240 + 32px page gap) */
-  display: flex;
-  flex-direction: column;
-}
-
-/* Color-specific backgrounds (lighter versions for readability) */
-#sticky-note-container.color-yellow { background: var(--sticky-yellow); }
-#sticky-note-container.color-green { background: var(--sticky-green); }
-#sticky-note-container.color-blue { background: var(--sticky-blue); }
-#sticky-note-container.color-purple { background: var(--sticky-purple); }
-#sticky-note-container.color-red { background: var(--sticky-red); }
-#sticky-note-container.color-orange { background: var(--sticky-orange); }
-
-#sticky-note-container.visible {
-  display: flex;
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* Color-specific tag and priority chip colors (darker shades matching sticky) */
-/* Exclude .new-tag and .editable-tag from color styling */
-#sticky-note-container.color-yellow .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-#sticky-note-container.color-yellow .priority-chip.active {
-  background: var(--chip-yellow);
-  border-color: var(--chip-yellow);
-  color: var(--chip-yellow-text);
-}
-
-#sticky-note-container.color-green .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-#sticky-note-container.color-green .priority-chip.active {
-  background: var(--chip-green);
-  border-color: var(--chip-green);
-  color: var(--chip-green-text);
-}
-
-#sticky-note-container.color-blue .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-#sticky-note-container.color-blue .priority-chip.active {
-  background: var(--chip-blue);
-  border-color: var(--chip-blue);
-  color: var(--chip-blue-text);
-}
-
-#sticky-note-container.color-purple .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-#sticky-note-container.color-purple .priority-chip.active {
-  background: var(--chip-purple);
-  border-color: var(--chip-purple);
-  color: var(--chip-purple-text);
-}
-
-#sticky-note-container.color-red .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-#sticky-note-container.color-red .priority-chip.active {
-  background: var(--chip-red);
-  border-color: var(--chip-red);
-  color: var(--chip-red-text);
-}
-
-#sticky-note-container.color-orange .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-#sticky-note-container.color-orange .priority-chip.active {
-  background: var(--chip-orange);
-  border-color: var(--chip-orange);
-  color: var(--chip-orange-text);
 }
 
 /* Note textbox: shrinks/grows with the textarea inside it. The textarea
@@ -1386,93 +1045,12 @@ p.section-break {
   font-style: italic;
 }
 
-/* Trash icon for deletion */
-.trash-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-  color: #999;
-  transition: all 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
-  flex-shrink: 0;
-  z-index: 2;
-}
-
-.trash-icon:hover {
-  color: #666;
-  transform: scale(1.1);
-}
-
-.trash-icon.ran-away {
-  transform: translateX(0px);
-  color: #dc3545;
-  font-weight: bold;
-  z-index: 3;
-}
-
-/* Cancel X (appears when trash runs away) */
-.cancel-delete {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-  color: #666;
-  opacity: 0;
-  transition: all 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
-  flex-shrink: 0;
-  z-index: 1;
-}
-
-.cancel-delete.visible {
-  display: flex;
-  opacity: 1;
-}
-
-.cancel-delete:hover {
-  color: #333;
-  transform: scale(1.1);
-}
-
-/* Note item styling */
-.note-item {
-  font-family: "Helvetica", sans-serif;
-  font-size: 11px;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  background: white;
-  border-radius: 4px;
-  border-left: 4px solid #007bff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.note-item:hover {
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  transform: translateX(-2px);
-}
-
-.note-item.yellow { border-left-color: #FFF3A3; background-color: rgba(255, 243, 163, 0.1); }
-.note-item.green { border-left-color: #C3FDB8; background-color: rgba(195, 253, 184, 0.1); }
-.note-item.blue { border-left-color: #AEDFF7; background-color: rgba(174, 223, 247, 0.1); }
-.note-item.purple { border-left-color: #E0BBE4; background-color: rgba(224, 187, 228, 0.1); }
-.note-item.red { border-left-color: #FFCCCB; background-color: rgba(255, 204, 203, 0.1); }
-.note-item.orange { border-left-color: #FFD8A8; background-color: rgba(255, 216, 168, 0.1); }
-
 /* Priority/Flag section - always on separate line */
 .priority-flag-container {
   display: flex;
   align-items: center;
   margin-top: 6px;
   opacity: 1;
-}
-
-.priority-flag-container[style*="display: none"] {
-  display: none !important;
 }
 
 .priority-flag-chips {
@@ -1590,99 +1168,6 @@ p.section-break {
 .dim-pop .note-linkpop-list button { font-style: italic; }
 .dim-pop .note-linkpop-list button.dim-current { font-weight: 700; }
 .note-linkpop-unlink { color: #b04038; font-style: italic; }
-
-.priority-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: transparent;
-  border: 1px dashed #ccc;
-  font-family: "Helvetica", sans-serif;
-  font-size: 11px;
-  font-weight: normal;
-  color: #999;
-  cursor: pointer;
-  transition: all 0.2s;
-  user-select: none;
-}
-
-.priority-chip:hover {
-  background: #f5f5f5;
-  border-color: #999;
-  color: #666;
-}
-
-.priority-chip.active {
-  background: #e0e0e0;
-  border: 1px solid #e0e0e0;
-  color: #333;
-}
-
-.flag-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: transparent;
-  border: 1px dashed #ccc;
-  font-family: "Helvetica", sans-serif;
-  font-size: 11px;
-  font-weight: normal;
-  color: #999;
-  cursor: pointer;
-  transition: all 0.2s;
-  user-select: none;
-}
-
-.flag-chip .flag-icon {
-  width: 14px;
-  height: 14px;
-}
-
-.flag-chip .flag-staff {
-  stroke: #999;
-  fill: none;
-  stroke-width: 1.5;
-}
-
-.flag-chip .flag-shape {
-  stroke: #999;
-  fill: none;
-  stroke-width: 1.5;
-}
-
-.flag-chip:hover {
-  background: #f5f5f5;
-  border-color: #999;
-}
-
-.flag-chip:hover .flag-staff,
-.flag-chip:hover .flag-shape {
-  stroke: #666;
-}
-
-.flag-chip.active {
-  background: #fee;
-  border: 1px solid #dc3545;
-  color: #dc3545;
-}
-
-.flag-chip.active .flag-staff {
-  stroke: #dc3545;
-  fill: none;
-}
-
-.flag-chip.active .flag-shape {
-  stroke: #dc3545;
-  fill: #dc3545;
-}
 
 /* Trash icon — ALWAYS slot 8, right-pinned. */
 .note-trash {
@@ -1846,11 +1331,6 @@ p.section-break {
 }
 @keyframes sn-clip-spin { to { transform: rotate(360deg); } }
 
-/* Compare-pane header: just the right-aligned source link. */
-.sn-src-note { text-align: right; }
-.sn-src-note a { color: #2a6fb0; text-decoration: none; }
-.sn-src-note a:hover { text-decoration: underline; }
-
 /* Sketch-from-selection gutter button (rides above the range trash) and
    the placed-region margin glyph (sketch icon; clickable → its widget). */
 .range-trash.range-sketch { color: #8a8378; border-color: #ccc; background: #fff; }
@@ -1956,43 +1436,37 @@ p.section-break {
 .sticky-note.color-orange { background: var(--sticky-orange); }
 
 /* Color-specific tag and priority chip colors */
-.sticky-note.color-yellow .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-.sticky-note.color-yellow .priority-chip.active {
+.sticky-note.color-yellow .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip) {
   background: var(--chip-yellow);
   border-color: var(--chip-yellow);
   color: var(--chip-yellow-text);
 }
 
-.sticky-note.color-green .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-.sticky-note.color-green .priority-chip.active {
+.sticky-note.color-green .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip) {
   background: var(--chip-green);
   border-color: var(--chip-green);
   color: var(--chip-green-text);
 }
 
-.sticky-note.color-blue .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-.sticky-note.color-blue .priority-chip.active {
+.sticky-note.color-blue .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip) {
   background: var(--chip-blue);
   border-color: var(--chip-blue);
   color: var(--chip-blue-text);
 }
 
-.sticky-note.color-purple .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-.sticky-note.color-purple .priority-chip.active {
+.sticky-note.color-purple .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip) {
   background: var(--chip-purple);
   border-color: var(--chip-purple);
   color: var(--chip-purple-text);
 }
 
-.sticky-note.color-red .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-.sticky-note.color-red .priority-chip.active {
+.sticky-note.color-red .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip) {
   background: var(--chip-red);
   border-color: var(--chip-red);
   color: var(--chip-red-text);
 }
 
-.sticky-note.color-orange .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip),
-.sticky-note.color-orange .priority-chip.active {
+.sticky-note.color-orange .tag-chip:not(.new-tag):not(.editable-tag):not(.manuscript-chip) {
   background: var(--chip-orange);
   border-color: var(--chip-orange);
   color: var(--chip-orange-text);
@@ -2119,52 +1593,9 @@ p.section-break {
   top: -2px;
 }
 
-.sticky-note-palette .color-circle.active {
-  border-color: #333;
-  border-width: 3px;
-}
-
-/* Trash icon in palette */
-.sticky-note-palette .palette-trash {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  background: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  color: #666;
-}
-
-.sticky-note-palette .palette-trash:hover {
-  border-color: #dc3545;
-  background: #fee;
-  width: 24px;
-  height: 24px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
-}
-
-.sticky-note-palette .palette-trash.confirming {
-  border-color: #dc3545;
-  border-width: 3px;
-  background: #dc3545;
-  color: white;
-  animation: pulse 0.3s ease-in-out;
-}
-
 @keyframes pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.1); }
-}
-
-.sticky-note-palette .palette-trash svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
 }
 
 /* Uncreated notes - base styles */
@@ -2479,17 +1910,6 @@ p.section-break {
    No close button: clicking the dark backdrop (or Escape) closes. */
 #suggestion-modal .sn-header { padding: 8px 12px; align-items: center; }
 
-.suggestion-modal-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #222;
-}
-
-.suggestion-modal-hint {
-  font-size: 12px;
-  color: #777;
-}
-
 /* The edit pane itself wears the sketch widget's .sn-text styles
    (scratchpad.css, shared) — .suggestion-modal-textarea stays as a hook only.
    The read-only version pane copies .sn-text's EXACT metrics (12px/1.55
@@ -2638,13 +2058,7 @@ body.home-page main.cheatsheet-main {
   color: #57606a;
   margin: 0 0 4px;
 }
-.cheatsheet-note {
-  font-family: "Helvetica", sans-serif;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #8c959f;
-  margin: 0 0 8px;
-}
+
 .cheatsheet-row {
   padding: 6px 0;
   border-top: 1px solid #f0f2f4;
@@ -2660,32 +2074,11 @@ body.home-page main.cheatsheet-main {
   white-space: pre-wrap;
   word-break: break-word;
 }
-.cheatsheet-desc {
-  font-family: "Helvetica", sans-serif;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: #2f363d;
-  margin-top: 4px;
-}
-
-@media (max-width: 640px) {
-}
 
 /* ============================================================
    Canonize from scratchpad (SCRATCHPAD_PLAN.md §7)
    ============================================================ */
 
-/* Header link to the scratchpads page. */
-#scratchpads-link {
-  font-family: "Helvetica", sans-serif;
-  font-size: 12px;
-  color: #555;
-  text-decoration: none;
-  padding: 4px 8px;
-  border: 1px solid #ccc;
-  border-radius: 3px;
-}
-#scratchpads-link:hover { color: #222; border-color: #999; }
 
 /* + rule between paragraphs (position-derived, rebuilt after pagination).
    The zone NEVER intercepts pointer events — paragraphs often have no
@@ -2922,12 +2315,7 @@ body.home-page main.cheatsheet-main {
 .pane-tab:hover { color: #57503f; text-decoration: underline; }
 .pane-tab.active { color: #57503f; cursor: default; }
 .pane-tab.active:hover { text-decoration: none; }
-#manuscript-chrome .mc-left {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
+
 #mc-name {
   font: 16px Georgia, serif;
   color: #222;
@@ -3010,7 +2398,7 @@ body.home-page main.cheatsheet-main {
     justify-content: center;
     gap: 5px;
   }
-  #manuscript-chrome .mc-left { align-items: center; text-align: center; }
+
   #mc-name { font-size: 13px; white-space: normal; line-height: 1.15; text-align: center; }
   #mc-info { font-size: 9px; text-align: center; }
   /* The three control rows are the same markup as desktop, a little
@@ -3068,7 +2456,7 @@ body.home-page main.cheatsheet-main {
   /* Compact the outline to fit the short bar. The reading-position caret stays
      (outline.js updateActive scrolls the active row into view on overflow). */
   #outline-margin .outline-nav { font-size: 11px; line-height: 1.35; }
-  #outline-margin .outline-title { margin-bottom: 0.2em; }
+
   #outline-margin .outline-part { margin-top: 0.3em; }
   /* The caret inherits the nav font-size (now 11px) — too small to spot on a
      phone. Bump it so the reading-position marker is easy to see. */
@@ -3217,7 +2605,6 @@ body.home-page main.cheatsheet-main {
   .pagedjs_pages { align-items: center !important; }
 }
 
-
 /* A pending DELETION proposal (empty suggestion): the committed text stays
    visible, struck through in red, clickable like any suggestion to review or
    revert. It only actually disappears when pushed. */
@@ -3313,7 +2700,6 @@ body.range-delete-mode .pagedjs_pages {
 .tag-suggest-row:hover, .tag-suggest-row.active { background: #eef4fb; }
 .tag-suggest-n { color: #a39d90; }
 
-
 /* Manuscript create/settings modal (MANUSCRIPT_LIFECYCLE_PLAN §2, §4) —
    the sketch-sel-modal look, shared by home page and book page. New unique
    selectors only; no interaction with the responsive blocks above. */
@@ -3339,7 +2725,7 @@ body.range-delete-mode .pagedjs_pages {
   font: 14px Georgia, serif;
 }
 #msm-overlay .msm-hint { display: block; font-size: 11px; color: #a29a8b; margin-top: 2px; }
-#msm-overlay .msm-hint-inline { display: block; font-size: 11px; color: #a29a8b; margin-left: 20px; }
+
 #msm-overlay .msm-radio-row { display: block; }
 #msm-overlay .msm-radio { display: block; font-size: 13px; margin: 4px 0; }
 #msm-overlay .msm-radio.msm-disabled { color: #b3ac9c; }
@@ -3616,8 +3002,6 @@ body.range-delete-mode .pagedjs_pages {
 /* Stale-suggestion affordance: dotted underline on the sentence. */
 .sentence.has-stale-sugg { border-bottom: 1px dotted #b3ac9c; }
 
-/* Suggest-modal user rail (left edge) + read-only other/stale views. */
-.sgm-rail-left { order: -1; }
 .sgm-widget .sn-rail-btn.stale { opacity: 0.5; }
 .sgm-other-view {
   font: 12px/1.6 "Monaco", monospace;
@@ -3643,8 +3027,6 @@ body.range-delete-mode .pagedjs_pages {
 
 /* Accept/Reject are pw-actbtn STATE buttons (pane-widget.css) now. */
 
-/* Hidden notes (per-viewer): dimmed, sorted below by the margin code. */
-.sn-note.note-hidden, .card-note.note-hidden { opacity: 0.5; }
 
 /* Others' notes: the owner line — "admin hide" — top-right, and a light
    diagonal-stripe wash over the note color (the "not yours" texture:
@@ -3738,9 +3120,6 @@ body.range-delete-mode .pagedjs_pages {
    documented there. */
 .attention-overlay { display: none; }
 html.attention-held .attention-overlay { display: block; }
-
-
-
 
 /* ---- Footnotes (FOOTNOTES_PLAN.md) ------------------------------------
    &footnote{…} renders as .fn-body INSIDE its host sentence's span; Paged.js

@@ -38,7 +38,7 @@ if (typeof window !== 'undefined') {
 
 // Shared HTML-escaper — the ONE escaper for the app. The load-order
 // invariant is that text-markers.js loads BEFORE its consumers
-// (info-tooltip.js, renderer.js, suggestions.js, outline.js) in every page
+// (render-html.js, suggestion-diff.js, renderer.js, outline.js, …) in every page
 // that uses them — not that it loads first overall. Do not re-declare
 // per-file copies.
 function escapeHTML(s) {

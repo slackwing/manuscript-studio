@@ -342,7 +342,7 @@ body.home-page {
 .dr-colordot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); display: inline-block; }
 .dr-tag-input { width: 90px; padding: 4px 7px; border: 1px dashed #ccc; border-radius: 6px; font-size: 12px; }
 .dr-tag-input:focus { outline: none; border-color: #999; }
-.dr-count { width: 56px; padding: 4px 5px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
+
 .dr-count-label { font-size: 12px; color: #6f6a60; white-space: nowrap; }
 .dr-add { padding: 5px 12px; border-radius: 6px; border: 1px solid #2a6fb0; background: #2a6fb0; color: #fff; cursor: pointer; font-size: 12px; }
 .dr-del { display: inline-flex !important; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 1px solid #c0392b; border-radius: 50%; background: #fff; color: #c0392b; font: 600 12px/1 "Helvetica", sans-serif; cursor: pointer; }
@@ -403,7 +403,6 @@ body.home-page {
 .tag-suggest-row:hover, .tag-suggest-row.active { background: #eef4fb; }
 .tag-suggest-n { color: #a39d90; }
 
-
 /* Ghost creation card (MANUSCRIPT_LIFECYCLE_PLAN §1): faint outline + big
    centered plus; hover "lights it up" and reveals the label. Shared by the
    manuscript and scratchpad grids (data-ghost distinguishes handlers). */
@@ -439,7 +438,6 @@ body.home-page {
   color: #2a6fb0;
 }
 
-
 /* Settings note modal: the DRY note component centered over a darkened
    backdrop — viewing a note (e.g. a recently completed one from the
    actions table) never navigates the settings panel away. */
@@ -460,10 +458,6 @@ body.home-page {
   font-size: 12px;
   color: #efe9da;
 }
-
-/* A completed note's card in All notes: present but visibly done. */
-.card-note.note-done { opacity: 0.65; }
-.card-note.note-done .note-card-ctx::before { content: '✓ '; color: #1f6f1f; }
 
 /* Markers section (settings): slug → shape-picker rows. */
 .mk-row { display: flex; align-items: center; gap: 12px; padding: 5px 0; }
