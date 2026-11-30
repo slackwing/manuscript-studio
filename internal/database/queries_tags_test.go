@@ -340,3 +340,61 @@ func TestGetMigrationIDForSentence_ZeroOnMissing(t *testing.T) {
 		t.Errorf("missing sentence = %d, want 0", got)
 	}
 }
+
+// Go F2 (ms2): a note moved to the top, then another dropped into slot 2 —
+// the old indexer minted "`9999" for the top and then refused the midpoint
+// (a 500 on reorder). And stored keys of equal value ("a0" from the column
+// default beside "a0000") leave no room at all: the list is relabelled in
+// its current order, then the move lands.
+func TestReorderNote_TopThenSecondAndEqualKeys(t *testing.T) {
+	f := newITFixture(t)
+	_, sids := f.makeDoneMigration(t, "cf2", "A sentence.")
+	a := f.createNote(t, sids[0], "a")
+	b := f.createNote(t, sids[0], "b")
+	c := f.createNote(t, sids[0], "c")
+	order := func() []int {
+		notes, err := f.db.GetNotesBySentence(f.ctx, sids[0], f.username)
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		ids := []int{}
+		for _, n := range notes {
+			ids = append(ids, n.NoteID)
+		}
+		return ids
+	}
+	same := func(got, want []int) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				return false
+			}
+		}
+		return true
+	}
+
+	if err := f.db.ReorderNote(f.ctx, c.NoteID, "", 0); err != nil {
+		t.Fatalf("to top: %v", err)
+	}
+	if err := f.db.ReorderNote(f.ctx, b.NoteID, "", 1); err != nil {
+		t.Fatalf("into slot 2 after a move to the top: %v", err)
+	}
+	if got := order(); !same(got, []int{c.NoteID, b.NoteID, a.NoteID}) {
+		t.Fatalf("order = %v, want [c b a] = %v", got, []int{c.NoteID, b.NoteID, a.NoteID})
+	}
+
+	// Equal-valued keys: a0 (the column default) and a0000.
+	for id, pos := range map[int]string{c.NoteID: "a0", b.NoteID: "a0000", a.NoteID: "a0001"} {
+		if _, err := f.pool.Exec(f.ctx, `UPDATE note_sentence SET position = $1 WHERE note_id = $2`, pos, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.db.ReorderNote(f.ctx, a.NoteID, "", 1); err != nil {
+		t.Fatalf("between equal-valued keys: %v", err)
+	}
+	if got := order(); !same(got, []int{c.NoteID, a.NoteID, b.NoteID}) {
+		t.Fatalf("order after relabel = %v, want [c a b] = %v", got, []int{c.NoteID, a.NoteID, b.NoteID})
+	}
+}

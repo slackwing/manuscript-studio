@@ -1,368 +1,168 @@
 package fractional
 
 import (
+	"fmt"
+	"math/rand"
+	"sort"
+	"strings"
 	"testing"
 )
 
-func TestGetPositionAtIndex(t *testing.T) {
-	tests := []struct {
-		name      string
-		positions []string
-		index     int
-		want      string
-		wantErr   bool
-	}{
-		{
-			name:      "first item in empty list",
-			positions: []string{},
-			index:     0,
-			want:      "a0000",
-			wantErr:   false,
-		},
-		{
-			name:      "insert at beginning",
-			positions: []string{"a0001", "a0002", "a0003"},
-			index:     0,
-			want:      "a0000",
-			wantErr:   false,
-		},
-		{
-			name:      "insert at end",
-			positions: []string{"a0000", "a0001", "a0002"},
-			index:     3,
-			want:      "a0003",
-			wantErr:   false,
-		},
-		{
-			name:      "insert in middle with gap",
-			positions: []string{"a0000", "a0004"},
-			index:     1,
-			want:      "a0002",
-			wantErr:   false,
-		},
-		{
-			name:      "insert between adjacent positions",
-			positions: []string{"a0000", "a0001", "a0002"},
-			index:     2,
-			want:      "a00015",
-			wantErr:   false,
-		},
-		{
-			name:      "invalid index (negative)",
-			positions: []string{"a0000", "a0001"},
-			index:     -1,
-			want:      "",
-			wantErr:   true,
-		},
-		{
-			name:      "invalid index (too large)",
-			positions: []string{"a0000", "a0001"},
-			index:     3,
-			want:      "",
-			wantErr:   true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := GetPositionAtIndex(tt.positions, tt.index)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("GetPositionAtIndex() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("GetPositionAtIndex() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestIncrementPosition(t *testing.T) {
-	tests := []struct {
-		name    string
-		pos     string
-		want    string
-		wantErr bool
-	}{
-		{
-			name:    "increment simple",
-			pos:     "a0000",
-			want:    "a0001",
-			wantErr: false,
-		},
-		{
-			name:    "increment middle value",
-			pos:     "a0042",
-			want:    "a0043",
-			wantErr: false,
-		},
-		{
-			name:    "increment at boundary",
-			pos:     "a9999",
-			want:    "b0000",
-			wantErr: false,
-		},
-		{
-			name:    "increment from empty",
-			pos:     "",
-			want:    "a0000",
-			wantErr: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := incrementPosition(tt.pos)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("incrementPosition() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("incrementPosition() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestDecrementPosition(t *testing.T) {
-	tests := []struct {
-		name    string
-		pos     string
-		want    string
-		wantErr bool
-	}{
-		{
-			name:    "decrement simple",
-			pos:     "a0001",
-			want:    "a0000",
-			wantErr: false,
-		},
-		{
-			name:    "decrement middle value",
-			pos:     "a0042",
-			want:    "a0041",
-			wantErr: false,
-		},
-		{
-			name:    "decrement at boundary",
-			pos:     "b0000",
-			want:    "a9999",
-			wantErr: false,
-		},
-		{
-			name:    "decrement from empty",
-			pos:     "",
-			want:    "a0000",
-			wantErr: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := decrementPosition(tt.pos)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("decrementPosition() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("decrementPosition() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestMidpoint(t *testing.T) {
-	tests := []struct {
-		name    string
-		before  string
-		after   string
-		want    string
-		wantErr bool
-	}{
-		{
-			name:    "midpoint with gap",
-			before:  "a0000",
-			after:   "a0002",
-			want:    "a0001",
-			wantErr: false,
-		},
-		{
-			name:    "midpoint adjacent (needs precision)",
-			before:  "a0000",
-			after:   "a0001",
-			want:    "a00005",
-			wantErr: false,
-		},
-		{
-			name:    "midpoint large gap",
-			before:  "a0000",
-			after:   "a0100",
-			want:    "a0050",
-			wantErr: false,
-		},
-		{
-			name:    "invalid order",
-			before:  "a0002",
-			after:   "a0001",
-			want:    "",
-			wantErr: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := midpoint(tt.before, tt.after)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("midpoint() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("midpoint() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestGeneratePositionBetween(t *testing.T) {
-	tests := []struct {
-		name    string
-		before  string
-		after   string
-		want    string
-		wantErr bool
-	}{
-		{
-			name:    "insert at beginning",
-			before:  "",
-			after:   "a0001",
-			want:    "a0000",
-			wantErr: false,
-		},
-		{
-			name:    "insert at end",
-			before:  "a0001",
-			after:   "",
-			want:    "a0002",
-			wantErr: false,
-		},
-		{
-			name:    "insert in middle",
-			before:  "a0000",
-			after:   "a0002",
-			want:    "a0001",
-			wantErr: false,
-		},
-		{
-			name:    "first item ever",
-			before:  "",
-			after:   "",
-			want:    "a0000",
-			wantErr: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := GeneratePositionBetween(tt.before, tt.after)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("GeneratePositionBetween() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("GeneratePositionBetween() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestOrderingInvariant(t *testing.T) {
-	positions := []string{}
-
-	pos, _ := GetPositionAtIndex(positions, 0)
-	positions = append(positions, pos)
-
-	for i := 0; i < 5; i++ {
-		pos, _ := GetPositionAtIndex(positions, len(positions))
-		positions = append(positions, pos)
-	}
-
-	for i := 1; i < len(positions); i++ {
-		if positions[i-1] >= positions[i] {
-			t.Errorf("Ordering broken: positions[%d]=%s >= positions[%d]=%s",
-				i-1, positions[i-1], i, positions[i])
-		}
-	}
-}
-
-// Regression: extended-precision digits are a decimal fraction, not an
-// integer. The old Sscanf("%d") math produced midpoints that sorted OUTSIDE
-// the (before, after) interval — e.g. midpoint("a0001","a00015") == "a0008",
-// which sorts after "a00015".
-func TestMidpointExtendedPrecision(t *testing.T) {
-	cases := []struct{ before, after string }{
-		{"a0001", "a00015"},
-		{"a0000", "a00005"},
-		{"a00005", "a0001"},
-		{"a0001", "a000105"},
-		{"a00015", "a0002"},
+func TestBetween(t *testing.T) {
+	cases := []struct{ before, after, want string }{
+		{"", "", First},
+		{"a0000", "", "n"},
+		{"", "a0000", "5"},
+		{"a0000", "a0002", "a0001"},
+		{"a0000", "a0001", "a0000i"},
+		{"a0000", "a00005", "a00003"},
+		{"z", "", "zi"},
+		{"", "1", "0i"},
+		{"a9999", "b0000", "an"},
+		{"9", "a0000", "9i"}, // not "a": that is a0000's own value
 	}
 	for _, c := range cases {
-		got, err := midpoint(c.before, c.after)
+		got, err := Between(c.before, c.after)
 		if err != nil {
-			t.Errorf("midpoint(%q, %q) error: %v", c.before, c.after, err)
-			continue
+			t.Fatalf("Between(%q, %q): %v", c.before, c.after, err)
 		}
-		if !(c.before < got && got < c.after) {
-			t.Errorf("midpoint(%q, %q) = %q — not strictly between", c.before, c.after, got)
+		if got != c.want {
+			t.Errorf("Between(%q, %q) = %q, want %q", c.before, c.after, got, c.want)
+		}
+		if got <= c.before || (c.after != "" && got >= c.after) {
+			t.Errorf("Between(%q, %q) = %q is not strictly between", c.before, c.after, got)
 		}
 	}
 }
 
-// Regression: GeneratePositionBetween("", after) with extended-precision
-// after must sort BEFORE it (old code returned "a0004" for "a00005").
-func TestDecrementExtendedPrecision(t *testing.T) {
-	for _, after := range []string{"a00005", "a00015", "a000105"} {
-		got, err := GeneratePositionBetween("", after)
-		if err != nil {
-			t.Errorf("GeneratePositionBetween(\"\", %q) error: %v", after, err)
-			continue
+// The reported failure: a note moved to the top, then another dropped into
+// slot 2. The old scheme produced "`9999" for the top and then refused the
+// midpoint ("different prefixes") — a 500 on reorder.
+func TestMoveToTopThenInsertSecond(t *testing.T) {
+	keys := []string{"a0000", "a0001"}
+	top, err := AtIndex(keys, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys = append([]string{top}, keys...)
+	second, err := AtIndex(keys, 1)
+	if err != nil {
+		t.Fatalf("insert at 1 of %v: %v", keys, err)
+	}
+	if !(top < second && second < "a0000") {
+		t.Errorf("keys out of order: %q %q %q", top, second, "a0000")
+	}
+}
+
+func TestErrors(t *testing.T) {
+	bad := [][2]string{
+		{"a0001", "a0000"}, // reversed
+		{"a0000", "a0000"}, // equal
+		{"`9999", "a0000"}, // the old scheme's out-of-alphabet key
+		{"A0000", ""},      // uppercase sorts differently under en_US
+		{"", "a 1"},
+		{"b", "b0000"}, // the same fraction
+		{"", "0000"},   // nothing sorts below zero
+	}
+	for _, b := range bad {
+		if k, err := Between(b[0], b[1]); err == nil {
+			t.Errorf("Between(%q, %q) = %q, want an error", b[0], b[1], k)
 		}
-		if got >= after {
-			t.Errorf("GeneratePositionBetween(\"\", %q) = %q — sorts at/after its upper bound", after, got)
+	}
+	for _, i := range []int{-1, 3} {
+		if _, err := AtIndex([]string{"a", "b"}, i); err == nil {
+			t.Errorf("AtIndex(_, %d): want an error", i)
 		}
 	}
 }
 
-// Increment on extended-precision positions must sort after the input.
-func TestIncrementExtendedPrecision(t *testing.T) {
-	for _, before := range []string{"a00005", "a00015", "a99995"} {
-		got, err := GeneratePositionBetween(before, "")
+// Prod's keys today: "a" + four digits, assigned in sequence. Every gap,
+// both ends, and inserts that pile up in one gap.
+func TestProdShapedKeys(t *testing.T) {
+	keys := make([]string, 0, 20)
+	for i := 0; i < 20; i++ {
+		keys = append(keys, fmt.Sprintf("a%04d", i))
+	}
+	for i := 0; i <= len(keys); i++ {
+		k, err := AtIndex(keys, i)
 		if err != nil {
-			t.Errorf("GeneratePositionBetween(%q, \"\") error: %v", before, err)
-			continue
+			t.Fatalf("AtIndex(%d): %v", i, err)
 		}
-		if got <= before {
-			t.Errorf("GeneratePositionBetween(%q, \"\") = %q — sorts at/before its lower bound", before, got)
+		if i > 0 && k <= keys[i-1] || i < len(keys) && k >= keys[i] {
+			t.Errorf("AtIndex(%d) = %q is out of place", i, k)
+		}
+	}
+	lo, hi := "a0003", "a0004"
+	for n := 0; n < 50; n++ {
+		k, err := Between(lo, hi)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !(lo < k && k < hi) {
+			t.Fatalf("Between(%q, %q) = %q", lo, hi, k)
+		}
+		hi = k
+	}
+}
+
+// Random inserts anywhere, many times over: the list stays strictly sorted,
+// every key stays in the alphabet and (but for First) never ends in "0",
+// and keys stay short.
+func TestRandomInsertsStayOrdered(t *testing.T) {
+	r := rand.New(rand.NewSource(20261129))
+	for run := 0; run < 20; run++ {
+		var keys []string
+		for op := 0; op < 300; op++ {
+			i := r.Intn(len(keys) + 1)
+			if r.Intn(3) == 0 { // appends and prepends are the common moves
+				i = []int{0, len(keys)}[r.Intn(2)]
+			}
+			k, err := AtIndex(keys, i)
+			if err != nil {
+				t.Fatalf("run %d op %d AtIndex(%d) of %d: %v", run, op, i, len(keys), err)
+			}
+			if k != First && strings.HasSuffix(k, "0") {
+				t.Fatalf("key %q ends in 0", k)
+			}
+			if check(k) != nil {
+				t.Fatalf("key %q outside the alphabet", k)
+			}
+			keys = append(keys[:i], append([]string{k}, keys[i:]...)...)
+		}
+		if !sort.StringsAreSorted(keys) {
+			t.Fatalf("run %d: keys not sorted", run)
+		}
+		for i := 1; i < len(keys); i++ {
+			if keys[i-1] == keys[i] {
+				t.Fatalf("run %d: duplicate key %q", run, keys[i])
+			}
+		}
+		for _, k := range keys {
+			if len(k) > 80 {
+				t.Fatalf("run %d: key grew to %d chars", run, len(k))
+			}
 		}
 	}
 }
 
-// Stress the reorder pattern that drifted in production code: repeatedly
-// insert between adjacent positions, then between the new neighbor pairs,
-// and assert the full list stays strictly ordered.
-func TestRepeatedMidpointInsertsStayOrdered(t *testing.T) {
-	positions := []string{"a0000", "a0001"}
-	for i := 0; i < 40; i++ {
-		// Always split the first gap — this is the worst case that keeps
-		// extending precision.
-		mid, err := GeneratePositionBetween(positions[0], positions[1])
-		if err != nil {
-			t.Fatalf("iteration %d: %v", i, err)
+func TestSpread(t *testing.T) {
+	for _, n := range []int{0, 1, 2, 7, 35, 36, 37, 500, 2000} {
+		keys := Spread(n)
+		if len(keys) != n {
+			t.Fatalf("Spread(%d): %d keys", n, len(keys))
 		}
-		positions = append([]string{positions[0], mid}, positions[1:]...)
-		for j := 1; j < len(positions); j++ {
-			if positions[j-1] >= positions[j] {
-				t.Fatalf("iteration %d: ordering broken: %q >= %q", i, positions[j-1], positions[j])
+		for i, k := range keys {
+			if k == "" || strings.HasSuffix(k, "0") || check(k) != nil {
+				t.Fatalf("Spread(%d)[%d] = %q", n, i, k)
+			}
+			if i > 0 && keys[i-1] >= k {
+				t.Fatalf("Spread(%d) not ascending at %d: %q, %q", n, i, keys[i-1], k)
+			}
+		}
+		// Room between every pair, and at both ends.
+		for i := 0; i <= n; i++ {
+			if _, err := AtIndex(keys, i); err != nil {
+				t.Fatalf("Spread(%d) leaves no room at %d: %v", n, i, err)
 			}
 		}
 	}

@@ -1,197 +1,145 @@
+// Package fractional generates order keys: strings that sort in the order of
+// the items they label, so an item can be placed between two others without
+// renumbering anything.
+//
+// A key is a base-36 fraction written with the digits 0-9a-z — "a0000" is
+// 0.a0000 — so comparing two keys as strings compares the fractions. Between
+// any two keys there is always another (the midpoint, one digit longer at
+// most), and keys only grow where items are packed tightly.
+//
+// The alphabet is lowercase letters and digits only: for those, byte order
+// (Go's) and the database's en_US collation (ORDER BY position) agree.
+//
+// Trailing zeros: "b" and "b0000" are the same fraction but different
+// strings, and nothing sorts between "k" and "k0". Keys made here never end
+// in "0", but stored keys from the first scheme ("a0000", "a0010") do, so
+// the arithmetic runs on keys with their trailing zeros stripped. A result
+// strictly between two fractions is also strictly between the strings.
 package fractional
 
 import (
 	"fmt"
-	"math/big"
 	"strings"
 )
 
-// GeneratePositionBetween returns a lexicographic fractional index between
-// `before` and `after`. Either side may be "" to mean start/end.
-// Examples:
-//
-//	("", "a0001")       -> "a0000"   (before first)
-//	("a0001", "")       -> "a0002"   (after last)
-//	("a0000", "a0002")  -> "a0001"   (between)
-//	("a0000", "a0001")  -> "a00005"  (midpoint with more precision)
-//
-// See fractional_test.go.
-func GeneratePositionBetween(before, after string) (string, error) {
-	if before == "" && after != "" {
-		return decrementPosition(after)
+const digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+// First is the key for the first item of an empty list.
+const First = "a0000"
+
+// Between returns a key that sorts strictly after `before` and strictly
+// before `after`. "" means the open end: ("", "") is First, (k, "") appends,
+// ("", k) prepends. Keys outside the alphabet, or before >= after, are an
+// error — never a guess.
+func Between(before, after string) (string, error) {
+	if before == "" && after == "" {
+		return First, nil
 	}
-	if before != "" && after == "" {
-		return incrementPosition(before)
-	}
-	if before != "" && after != "" {
-		return midpoint(before, after)
-	}
-	return "a0000", nil
-}
-
-// The digits after the letter prefix are a decimal FRACTION, not an integer:
-// "a0001" < "a00015" < "a0002" lexicographically, exactly like 0.0001 <
-// 0.00015 < 0.0002. All arithmetic below therefore pads operands to a common
-// width first — at equal width, numeric order and lexicographic order agree,
-// so same-width results are guaranteed to sort correctly against the inputs.
-
-// padDigits right-pads a digit string with zeros to width l (appending zeros
-// does not change the fraction's value).
-func padDigits(d string, l int) string {
-	return d + strings.Repeat("0", l-len(d))
-}
-
-// digitsInt parses a digit string as an integer (of its padded width).
-func digitsInt(d string) (*big.Int, error) {
-	n, ok := new(big.Int).SetString(d, 10)
-	if !ok {
-		return nil, fmt.Errorf("invalid position digits: %q", d)
-	}
-	return n, nil
-}
-
-// formatDigits renders n zero-padded to width l.
-func formatDigits(n *big.Int, l int) string {
-	s := n.String()
-	return strings.Repeat("0", l-len(s)) + s
-}
-
-// incrementPosition: "a0000" -> "a0001"; "a9999" -> "b0000". Extended-
-// precision inputs stay at their own width: "a00015" -> "a00016".
-func incrementPosition(pos string) (string, error) {
-	if pos == "" {
-		return "a0000", nil
-	}
-
-	prefix := pos[0:1]
-	digits := pos[1:]
-	l := len(digits)
-
-	num, err := digitsInt(digits)
-	if err != nil {
+	if err := check(before); err != nil {
 		return "", err
 	}
-	num.Add(num, big.NewInt(1))
+	if err := check(after); err != nil {
+		return "", err
+	}
+	a, b := strings.TrimRight(before, "0"), strings.TrimRight(after, "0")
+	if after != "" && (before >= after || a >= b) {
+		return "", fmt.Errorf("fractional: %q is not before %q", before, after)
+	}
+	return midpoint(a, b), nil
+}
 
-	if len(num.String()) > l {
-		// All nines at this width — carry into the letter.
-		if prefix[0] >= 'z' {
-			return "", fmt.Errorf("position overflow: cannot increment beyond z9999")
+// AtIndex returns a key for inserting at index into keys (sorted ascending):
+// 0 is before the first, len(keys) after the last.
+func AtIndex(keys []string, index int) (string, error) {
+	if index < 0 || index > len(keys) {
+		return "", fmt.Errorf("fractional: index %d out of range [0, %d]", index, len(keys))
+	}
+	before, after := "", ""
+	if index > 0 {
+		before = keys[index-1]
+	}
+	if index < len(keys) {
+		after = keys[index]
+	}
+	return Between(before, after)
+}
+
+// Spread returns n keys, evenly spaced and ascending, for relabelling a
+// whole list — the way out when stored keys leave no room (two keys of the
+// same value, such as "a0" and "a0000", or keys from outside the alphabet).
+func Spread(n int) []string {
+	width, room := 1, len(digits)
+	for room <= n {
+		width++
+		room *= len(digits)
+	}
+	keys := make([]string, n)
+	for i := range keys {
+		v := (i + 1) * room / (n + 1)
+		b := make([]byte, width)
+		for j := width - 1; j >= 0; j-- {
+			b[j] = digits[v%len(digits)]
+			v /= len(digits)
 		}
-		return string(prefix[0]+1) + "0000", nil
+		keys[i] = strings.TrimRight(string(b), "0")
 	}
-
-	return prefix + formatDigits(num, l), nil
+	return keys
 }
 
-// decrementPosition: "a0001" -> "a0000"; "a0000" -> previous letter + "9999".
-// Extended-precision inputs stay at their own width: "a00015" -> "a00014".
-func decrementPosition(pos string) (string, error) {
-	if pos == "" {
-		return "a0000", nil
-	}
-
-	prefix := pos[0:1]
-	digits := pos[1:]
-	l := len(digits)
-
-	num, err := digitsInt(digits)
-	if err != nil {
-		return "", err
-	}
-
-	if num.Sign() == 0 {
-		if prefix[0] <= 'A' {
-			return "", fmt.Errorf("position underflow: cannot decrement below A0000")
+func check(k string) error {
+	for i := 0; i < len(k); i++ {
+		if strings.IndexByte(digits, k[i]) < 0 {
+			return fmt.Errorf("fractional: key %q has %q, outside 0-9a-z", k, k[i])
 		}
-		return string(prefix[0]-1) + "9999", nil
 	}
-
-	num.Sub(num, big.NewInt(1))
-	return prefix + formatDigits(num, l), nil
+	return nil
 }
 
-// midpoint: ("a0000","a0002") -> "a0001"; ("a0000","a0001") -> "a00005"
-// (appends a digit when there's no gap at the common width).
-func midpoint(before, after string) (string, error) {
-	if before >= after {
-		return "", fmt.Errorf("invalid positions: before (%s) must be < after (%s)", before, after)
-	}
-
-	beforePrefix := before[0:1]
-	afterPrefix := after[0:1]
-
-	if beforePrefix != afterPrefix {
-		// Cross-prefix midpoints aren't generated by the normal insert paths.
-		return "", fmt.Errorf("positions have different prefixes: %s and %s", before, after)
-	}
-
-	l := len(before) - 1
-	if len(after)-1 > l {
-		l = len(after) - 1
-	}
-	bp := padDigits(before[1:], l)
-	ap := padDigits(after[1:], l)
-
-	beforeNum, err := digitsInt(bp)
-	if err != nil {
-		return "", err
-	}
-	afterNum, err := digitsInt(ap)
-	if err != nil {
-		return "", err
-	}
-
-	gap := new(big.Int).Sub(afterNum, beforeNum)
-	if gap.Sign() <= 0 {
-		// Equal as fractions (e.g. "a0001" vs "a00010") — nothing fits between.
-		return "", fmt.Errorf("no gap between positions %s and %s", before, after)
-	}
-
-	if gap.Cmp(big.NewInt(1)) > 0 {
-		mid := new(big.Int).Add(beforeNum, new(big.Int).Rsh(gap, 1))
-		return beforePrefix + formatDigits(mid, l), nil
-	}
-
-	// Adjacent at this width — extend precision by one digit.
-	return beforePrefix + bp + "5", nil
-}
-
-// GetPositionAtIndex returns a position for inserting at index within positions.
-func GetPositionAtIndex(positions []string, index int) (string, error) {
-	if index < 0 {
-		return "", fmt.Errorf("invalid index: %d (must be >= 0)", index)
-	}
-
-	if index > len(positions) {
-		return "", fmt.Errorf("invalid index: %d (max is %d)", index, len(positions))
-	}
-
-	if index == 0 {
-		if len(positions) == 0 {
-			return "a0000", nil
+// midpoint: a < b as fractions; b == "" is 1 (the open end). Returns a
+// string strictly between them that does not end in "0".
+func midpoint(a, b string) string {
+	if b != "" {
+		// Shared leading digits stay; recurse on what differs. A shorter a
+		// reads as padded with zeros.
+		n := 0
+		for n < len(b) && digitAt(a, n) == b[n] {
+			n++
 		}
-		return GeneratePositionBetween("", positions[0])
+		if n > 0 {
+			rest := ""
+			if n < len(a) {
+				rest = a[n:]
+			}
+			return b[:n] + midpoint(rest, b[n:])
+		}
 	}
-
-	if index == len(positions) {
-		return GeneratePositionBetween(positions[len(positions)-1], "")
+	da := 0
+	if a != "" {
+		da = strings.IndexByte(digits, a[0])
 	}
-
-	return GeneratePositionBetween(positions[index-1], positions[index])
+	db := len(digits)
+	if b != "" {
+		db = strings.IndexByte(digits, b[0])
+	}
+	if db-da > 1 {
+		return string(digits[(da+db+1)/2])
+	}
+	// Adjacent first digits. A longer b: its first digit alone is already
+	// between. Otherwise keep a's first digit and go one place deeper,
+	// towards the open end.
+	if len(b) > 1 {
+		return b[:1]
+	}
+	rest := ""
+	if len(a) > 1 {
+		rest = a[1:]
+	}
+	return string(digits[da]) + midpoint(rest, "")
 }
 
-// NormalizePosition coerces a position string into the standard format.
-func NormalizePosition(pos string) string {
-	if pos == "" {
-		return "a0000"
+func digitAt(s string, i int) byte {
+	if i < len(s) {
+		return s[i]
 	}
-
-	pos = strings.TrimSpace(pos)
-
-	if len(pos) < 5 {
-		return "a0000"
-	}
-
-	return pos
+	return '0'
 }

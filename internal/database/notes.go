@@ -335,7 +335,7 @@ func (db *DB) CreateNote(ctx context.Context, note *models.Note, version *models
 		return fmt.Errorf("failed to get max position: %w", err)
 	}
 
-	nextPosition, err := fractional.GeneratePositionBetween(maxPosition, "")
+	nextPosition, err := fractional.Between(maxPosition, "")
 	if err != nil {
 		return fmt.Errorf("failed to compute next position after %q: %w", maxPosition, err)
 	}
@@ -893,31 +893,48 @@ func (db *DB) ReorderNote(ctx context.Context, noteID int, sentenceID string, ne
 	}
 
 	query := `
-		SELECT ns.position FROM note_sentence ns JOIN note n ON n.note_id = ns.note_id
+		SELECT ns.note_id, ns.position FROM note_sentence ns JOIN note n ON n.note_id = ns.note_id
 		WHERE ns.sentence_id = $1 AND n.user_id = $2 AND n.deleted_at IS NULL AND n.completed_at IS NULL
-		ORDER BY ns.position`
+		ORDER BY ns.position, ns.note_id`
 	rows, err := tx.Query(ctx, query, sentenceID, userID)
 	if err != nil {
 		return fmt.Errorf("failed to query positions: %w", err)
 	}
 	defer rows.Close()
 
+	var ids []int
 	var positions []string
 	for rows.Next() {
+		var id int
 		var pos string
-		if err := rows.Scan(&pos); err != nil {
+		if err := rows.Scan(&id, &pos); err != nil {
 			return fmt.Errorf("failed to scan position: %w", err)
 		}
+		ids = append(ids, id)
 		positions = append(positions, pos)
 	}
 
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("error iterating positions: %w", err)
 	}
+	rows.Close()
 
-	newPosition, err := fractional.GetPositionAtIndex(positions, newIndex)
+	newPosition, err := fractional.AtIndex(positions, newIndex)
 	if err != nil {
-		return fmt.Errorf("failed to calculate new position: %w", err)
+		// The stored keys leave no room here (two of the same value, or
+		// keys from before the indexer's alphabet): relabel this list in
+		// its current order, then place.
+		positions = fractional.Spread(len(positions))
+		for i, id := range ids {
+			if _, err := tx.Exec(ctx,
+				`UPDATE note_sentence SET position = $1 WHERE note_id = $2 AND sentence_id = $3`,
+				positions[i], id, sentenceID); err != nil {
+				return fmt.Errorf("failed to relabel positions: %w", err)
+			}
+		}
+		if newPosition, err = fractional.AtIndex(positions, newIndex); err != nil {
+			return fmt.Errorf("failed to calculate new position: %w", err)
+		}
 	}
 
 	tag, err := tx.Exec(ctx,

@@ -309,7 +309,7 @@ func (db *DB) AttachNoteToSentence(ctx context.Context, noteID int, sentenceID s
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(position), '') FROM note_sentence WHERE sentence_id = $1`, sentenceID).Scan(&maxPosition); err != nil {
 		return fmt.Errorf("attach: max position: %w", err)
 	}
-	position, err := fractional.GeneratePositionBetween(maxPosition, "")
+	position, err := fractional.Between(maxPosition, "")
 	if err != nil {
 		return fmt.Errorf("attach: position after %q: %w", maxPosition, err)
 	}
