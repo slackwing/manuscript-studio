@@ -71,13 +71,12 @@ function psql(sql) {
 
 // The manuscript_id is per-worker and assigned by the DB at bootstrap, so
 // it's resolved from git_repo_path (unique per fixture) instead of hardcoded.
+// 0 = not bootstrapped yet (a fresh DB: resetTestManuscript creates it). A
+// failing lookup is an error, not a guess.
 function resolveManuscriptId() {
-  try {
-    const out = psql(`SELECT manuscript_id FROM manuscript WHERE git_repo_path LIKE '%repos/${TEST_MANUSCRIPT_NAME}' ORDER BY manuscript_id LIMIT 1;`);
-    const m = out.match(/^\s*(\d+)\s*$/m);
-    if (m) return parseInt(m[1], 10);
-  } catch (e) { /* fresh DB — resetTestManuscript will create it */ }
-  return WORKER === 1 ? 1 : 0;
+  const out = psql(`SELECT manuscript_id FROM manuscript WHERE git_repo_path LIKE '%repos/${TEST_MANUSCRIPT_NAME}' ORDER BY manuscript_id LIMIT 1;`);
+  const m = out.match(/^\s*(\d+)\s*$/m);
+  return m ? parseInt(m[1], 10) : 0;
 }
 
 let TEST_MANUSCRIPT_ID = resolveManuscriptId();
@@ -143,7 +142,8 @@ async function cleanupTestNotes() {
     `);
     console.log(`[CLEANUP] fast wipe done (worker ${WORKER}, manuscript_id=${TEST_MANUSCRIPT_ID})`);
   } catch (error) {
-    console.warn('[CLEANUP] Warning:', error.message);
+    // A dirty wipe leaves the next test on dirty data: stop here, loudly.
+    throw new Error(`[CLEANUP] wipe failed (worker ${WORKER}): ${error.message}`);
   }
 }
 
@@ -216,19 +216,27 @@ async function resetTestManuscript() {
 
     // Sync runs async in a goroutine; poll for a completed migration.
     TEST_MANUSCRIPT_ID = resolveManuscriptId();
-    for (let i = 0; i < 80; i++) {
+    let done = false;
+    for (let i = 0; i < 80 && !done; i++) {
       if (TEST_MANUSCRIPT_ID > 0) {
         const out = psql(`SELECT COUNT(*) FROM migration WHERE manuscript_id = ${TEST_MANUSCRIPT_ID} AND status = 'done';`);
-        if (/\b[1-9]\d*\b/.test(out)) break;
+        done = /\b[1-9]\d*\b/.test(out);
       } else {
         TEST_MANUSCRIPT_ID = resolveManuscriptId();
       }
-      await new Promise(r => setTimeout(r, 250));
+      if (!done) await new Promise(r => setTimeout(r, 250));
+    }
+    if (!done) {
+      const status = TEST_MANUSCRIPT_ID > 0
+        ? psql(`SELECT string_agg(status || coalesce(': ' || error, ''), ', ') FROM migration WHERE manuscript_id = ${TEST_MANUSCRIPT_ID};`).trim()
+        : 'no manuscript row';
+      throw new Error(`no done migration 20 s after the sync (worker ${WORKER}, manuscript_id=${TEST_MANUSCRIPT_ID}): ${status}`);
     }
     TEST_URL = `${BASE_URL}/?manuscript_id=${TEST_MANUSCRIPT_ID}`;
     console.log(`[RESET] manuscript re-bootstrapped (worker ${WORKER}, manuscript_id=${TEST_MANUSCRIPT_ID})`);
   } catch (error) {
-    console.warn('[RESET] Warning:', error.message);
+    // A broken fixture turns into a hundred unrelated red tests: fail here.
+    throw new Error(`[RESET] ${error.message}`);
   }
 }
 

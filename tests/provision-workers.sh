@@ -45,12 +45,18 @@ for i in $(seq 2 "$K"); do
     fi
   fi
 
-  # Existing user/grant → non-2xx; that's fine (idempotent).
-  curl -s -o /dev/null -X POST "$API/admin/users" \
-    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d "{\"username\":\"$user\",\"password\":\"test\"}"
-  curl -s -o /dev/null -X POST "$API/admin/grants" \
-    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d "{\"username\":\"$user\",\"manuscript_name\":\"$name\"}"
+  # Both are upserts (201 every time); anything else — a wrong token, a
+  # worker manuscript missing from the config — stops the suite here.
+  for call in "users:{\"username\":\"$user\",\"password\":\"test\"}" \
+              "grants:{\"username\":\"$user\",\"manuscript_name\":\"$name\"}"; do
+    path=${call%%:*}; body=${call#*:}
+    out=$(curl -s -w '\n%{http_code}' -X POST "$API/admin/$path" \
+      -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$body")
+    code=${out##*$'\n'}
+    if [ "$code" != "201" ]; then
+      echo "❌ provisioning worker $i: POST /admin/$path → $code: ${out%$'\n'*}" >&2
+      exit 1
+    fi
+  done
 done
 echo "  workers provisioned (1..$K)"

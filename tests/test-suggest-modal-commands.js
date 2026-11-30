@@ -202,7 +202,15 @@ const check = (name, ok, detail = '') => {
     const opened4 = await page.waitForSelector(LEFT, { timeout: 1500 }).catch(() => null);
     if (!opened4) await page.click(HOST4);
     await page.waitForSelector(LEFT, { timeout: 10000 });
-    const inPane = await paneUntil(LEFT, (p) => !!p, 6000).then(() => page.evaluate((sel) => {
+    await paneUntil(LEFT, (p) => !!p, 6000);
+    // The pane's shadow tree links book.css; until that sheet has loaded the
+    // placeholder inherits the <del>'s red. Measure once it applies.
+    await page.waitForFunction((sel) => {
+      const h = document.querySelector(sel); const r = h && h.shadowRoot;
+      const link = r && r.querySelector('link[rel="stylesheet"]');
+      return !!(link && link.sheet && r.querySelector('del .ph'));
+    }, LEFT, { timeout: 6000, polling: 100 }).catch(() => {});
+    const inPane = await Promise.resolve().then(() => page.evaluate((sel) => {
       const h = document.querySelector(sel); const r = h && h.shadowRoot;
       const ph = r && r.querySelector('del .ph');
       if (!ph) return null;

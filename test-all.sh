@@ -277,7 +277,7 @@ done < <(ls tests/*.js | grep -v test-utils)
 
 echo "2. Preparing fixtures + shared browser..."
 echo "-----------------------------"
-bash tests/provision-workers.sh "$WORKERS"
+bash tests/provision-workers.sh "$WORKERS" || { echo "❌ worker provisioning failed"; exit 1; }
 
 WS_FILE=$(mktemp)
 node tests/pw-server.js > "$WS_FILE" &
@@ -294,12 +294,19 @@ if [ -z "$MS_TEST_WS" ]; then
 fi
 
 # Nuclear reset once per worker, in parallel.
+RESET_LOGS=$(mktemp -d)
 reset_pids=()
 for w in $(seq 1 "$WORKERS"); do
-  MS_TEST_WORKER=$w node tests/reset-fixture.js > /dev/null 2>&1 &
+  MS_TEST_WORKER=$w node tests/reset-fixture.js > "$RESET_LOGS/w$w.log" 2>&1 &
   reset_pids+=($!)
 done
-for p in "${reset_pids[@]}"; do wait "$p" || { echo "❌ fixture reset failed (worker)"; exit 1; }; done
+for i in "${!reset_pids[@]}"; do
+  if ! wait "${reset_pids[$i]}"; then
+    echo "❌ fixture reset failed (worker $((i + 1))):"
+    sed 's/^/    /' "$RESET_LOGS/w$((i + 1)).log"
+    exit 1
+  fi
+done
 echo "  fixtures reset (${WORKERS} workers)"
 echo ""
 
