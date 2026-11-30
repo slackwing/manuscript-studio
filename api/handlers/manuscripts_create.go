@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -97,57 +98,58 @@ func (h *ManuscriptCreateHandlers) HandleCreateManuscript(w http.ResponseWriter,
 		return
 	}
 
-	row, err := h.DB.CreateLocalManuscript(ctx, name, "book.manuscript", body.DisplayName)
-	if errors.Is(err, database.ErrDuplicateManuscriptName) {
-		http.Error(w, fmt.Sprintf("a manuscript named %q already exists", name), http.StatusConflict)
-		return
-	}
-	if err != nil {
-		serverError(w, r, "Failed to create manuscript", err)
-		return
-	}
-
-	// Row exists; now the git side. Any failure past here rolls the row back
-	// so a retry isn't blocked by a half-created name.
-	fail := func(step string, err error) {
-		log.Printf("create manuscript %q: %s: %v", name, step, err)
-		if dErr := h.DB.DeleteManuscriptRow(ctx, row.ManuscriptID); dErr != nil {
-			log.Printf("create manuscript %q: rollback failed: %v", name, dErr)
+	// One transaction for the rows (manuscript, meta, the creator's roles)
+	// with the git side inside it: a failure anywhere rolls the rows back
+	// and removes the repo directory this request made — a retry is never
+	// blocked by a half-created name or a leftover repo. (A directory that
+	// was already there is never removed.)
+	var row *models.Manuscript
+	var seedSHA, madeDir string
+	err = h.DB.InTx(ctx, func(tx *database.DB) error {
+		var err error
+		if row, err = tx.CreateLocalManuscript(ctx, name, "book.manuscript", body.DisplayName); err != nil {
+			return err
 		}
-		serverError(w, r, "Failed to create manuscript", err)
-	}
-
-	gitRepo, err := gitRepoForManuscript(h.Config, row)
+		if birthday != nil || body.WordGoal != nil {
+			if row, err = tx.UpdateManuscriptMeta(ctx, row.ManuscriptID, birthday, body.WordGoal, nil); err != nil {
+				return fmt.Errorf("meta: %w", err)
+			}
+		}
+		// The creator gets ADMIN + AUTHOR (v3.2): admin to manage the book,
+		// author because whoever mints a manuscript is presumed to be
+		// writing it — reassign in settings when that's not the case.
+		for _, role := range []string{"admin", "author"} {
+			if err := tx.GrantRole(ctx, session.Username, row.ManuscriptID, role); err != nil {
+				return fmt.Errorf("grant %s: %w", role, err)
+			}
+		}
+		gitRepo, err := gitRepoForManuscript(h.Config, row)
+		if err != nil {
+			return fmt.Errorf("resolve repo: %w", err)
+		}
+		if _, statErr := os.Stat(gitRepo.Path); os.IsNotExist(statErr) {
+			madeDir = gitRepo.Path
+		}
+		if err := gitRepo.InitLocal(ctx); err != nil {
+			return fmt.Errorf("init repo: %w", err)
+		}
+		if seedSHA, err = gitRepo.CommitSeedFile(ctx, seedContent(body.DisplayName), "Initial manuscript", serverGitAuthor, serverGitEmail); err != nil {
+			return fmt.Errorf("seed: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		fail("resolve", err)
-		return
-	}
-	if err := gitRepo.InitLocal(ctx); err != nil {
-		fail("init", err)
-		return
-	}
-	seedSHA, err := gitRepo.CommitSeedFile(ctx, seedContent(body.DisplayName), "Initial manuscript", serverGitAuthor, serverGitEmail)
-	if err != nil {
-		fail("seed", err)
-		return
-	}
-
-	if birthday != nil || body.WordGoal != nil {
-		if row, err = h.DB.UpdateManuscriptMeta(ctx, row.ManuscriptID, birthday, body.WordGoal, nil); err != nil {
-			fail("meta", err)
+		if madeDir != "" {
+			if rmErr := os.RemoveAll(madeDir); rmErr != nil {
+				log.Printf("create manuscript %q: removing %s: %v", name, madeDir, rmErr)
+			}
+		}
+		if errors.Is(err, database.ErrDuplicateManuscriptName) {
+			http.Error(w, fmt.Sprintf("a manuscript named %q already exists", name), http.StatusConflict)
 			return
 		}
-	}
-
-	// The creator gets ADMIN + AUTHOR (v3.2): admin to manage the book,
-	// author because whoever mints a manuscript is presumed to be writing
-	// it — reassign in settings when that's not the case (e.g. creating a
-	// book you'll only edit).
-	for _, role := range []string{"admin", "author"} {
-		if err := h.DB.GrantRole(ctx, session.Username, row.ManuscriptID, role); err != nil {
-			fail("grant "+role, err)
-			return
-		}
+		serverError(w, r, "Failed to create manuscript", err)
+		return
 	}
 
 	migrationID, err := h.Admin.enqueueMigration(ctx, row, seedSHA)

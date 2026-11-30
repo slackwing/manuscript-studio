@@ -84,12 +84,6 @@ func (db *DB) CreateLocalManuscript(ctx context.Context, name, fileName, display
 	return m, nil
 }
 
-// DeleteManuscriptRow removes a row by id — only used to roll back a
-// creation whose git-side setup failed (no migrations exist yet).
-func (db *DB) DeleteManuscriptRow(ctx context.Context, manuscriptID int) error {
-	_, err := db.Pool.Exec(ctx, `DELETE FROM manuscript WHERE manuscript_id = $1`, manuscriptID)
-	return err
-}
 
 // GrantManuscriptAccess is the idempotent manuscript_access upsert.
 func (db *DB) GrantManuscriptAccess(ctx context.Context, username, manuscriptName string) error {

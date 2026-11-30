@@ -292,11 +292,17 @@ func (h *AdminHandlers) HandleCreateGrant(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Manuscript not found", http.StatusNotFound)
 		return
 	}
-	for _, role := range req.Roles {
-		if err := h.DB.GrantRole(r.Context(), req.Username, m.ManuscriptID, role); err != nil {
-			serverError(w, r, "Failed to grant access", err)
-			return
+	// All the roles or none: a half-granted user is a state nobody asked for.
+	if err := h.DB.InTx(r.Context(), func(tx *database.DB) error {
+		for _, role := range req.Roles {
+			if err := tx.GrantRole(r.Context(), req.Username, m.ManuscriptID, role); err != nil {
+				return fmt.Errorf("grant %s: %w", role, err)
+			}
 		}
+		return nil
+	}); err != nil {
+		serverError(w, r, "Failed to grant access", err)
+		return
 	}
 
 	writeJSON(w, r, http.StatusCreated, map[string]interface{}{

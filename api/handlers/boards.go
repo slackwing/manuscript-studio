@@ -6,6 +6,7 @@ package handlers
 // plus a manuscript picker (none picked = all).
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -466,15 +467,21 @@ func (h *BoardHandlers) HandleCreateBoardNote(w http.ResponseWriter, r *http.Req
 		}
 		note.ManuscriptID = p.ManuscriptID
 	}
-	if err := h.DB.CreateFreeNote(ctx, note); err != nil {
+	// The note and the tags the board asks for land together: a note that
+	// failed to get its tags would not be on the board it was made for.
+	if err := h.DB.InTx(ctx, func(tx *database.DB) error {
+		if err := tx.CreateFreeNote(ctx, note); err != nil {
+			return fmt.Errorf("create: %w", err)
+		}
+		for _, tag := range p.Tags {
+			if err := tx.AddTagToNote(ctx, note.NoteID, tag, username); err != nil {
+				return fmt.Errorf("tag %q: %w", tag, err)
+			}
+		}
+		return nil
+	}); err != nil {
 		serverError(w, r, "Failed to create note", err)
 		return
-	}
-	for _, tag := range p.Tags {
-		if err := h.DB.AddTagToNote(ctx, note.NoteID, tag, username); err != nil {
-			serverError(w, r, "Failed to tag the note", err)
-			return
-		}
 	}
 	// Self-check through the same vocabulary the board filters with, then
 	// the truth: is the newcomer on the board now? (A capped rule admits the

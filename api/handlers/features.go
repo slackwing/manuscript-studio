@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -84,21 +85,23 @@ func (h *FeatureHandlers) HandleSet(w http.ResponseWriter, r *http.Request) {
 	if req.On {
 		value = "1"
 	}
-	if err := h.DB.SetUserPref(r.Context(), username, featureKey(name), value); err != nil {
+	// The flag and what it brings (the Mantras system board) change
+	// together: never a flag on with no board, or a board with the flag off.
+	if err := h.DB.InTx(r.Context(), func(tx *database.DB) error {
+		if err := tx.SetUserPref(r.Context(), username, featureKey(name), value); err != nil {
+			return fmt.Errorf("save flag: %w", err)
+		}
+		if name != "mantras" {
+			return nil
+		}
+		if req.On {
+			_, err := tx.EnsureSystemBoard(r.Context(), username, "mantras")
+			return err
+		}
+		return tx.DeleteSystemBoard(r.Context(), username, "mantras")
+	}); err != nil {
 		serverError(w, r, "Failed to save", err)
 		return
-	}
-	if name == "mantras" {
-		var err error
-		if req.On {
-			_, err = h.DB.EnsureSystemBoard(r.Context(), username, "mantras")
-		} else {
-			err = h.DB.DeleteSystemBoard(r.Context(), username, "mantras")
-		}
-		if err != nil {
-			serverError(w, r, "Failed to update the Mantras board", err)
-			return
-		}
 	}
 	writeJSON(w, r, 0, FeaturesOf(r, h.DB, username))
 }
