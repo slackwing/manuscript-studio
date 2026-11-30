@@ -15,6 +15,17 @@ const { TEST_URL, TEST_USERNAME, cleanupTestNotes, loginAsTestUser, waitForPadSe
 const SETTINGS_URL = new URL('settings.html', TEST_URL).href;
 const HOME_URL = new URL('home.html', TEST_URL).href;
 const psql = require('./test-utils').sql; // the tests' one SQL helper
+// Wait until a condition holds (a row written, a value saved) — the state a
+// fixed sleep used to stand for (principle 12). Returns false at the
+// deadline; the check that follows then reports what it found.
+async function until(fn, ms = 5000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { if (await fn()) return true; } catch (e) { /* not yet */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
+}
 // This test's own custom types; hard-wiped both ends (they're test-only).
 const TT = 'zz-test-color';
 const TDEL = 'zz-test-del';
@@ -141,7 +152,8 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   check('armed chip hides the dot', !(await delChip.locator('.color-dot-solo').isVisible()));
   check('armed chip shows the ×', await delChip.locator('.tt-del').isVisible());
   await delChip.locator('.tt-del').click();
-  await page.waitForTimeout(600);
+  await until(() => psql(`SELECT deleted || '|' || is_task FROM task_type WHERE name = '${TDEL}'`).trim() === 'true|true');
+  await page.locator('.tt-chip', { hasText: TDEL }).waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   check('deleted chip is gone from settings', await page.locator('.tt-chip', { hasText: TDEL }).count() === 0);
   const delRow = psql(`SELECT deleted || '|' || is_task FROM task_type WHERE name = '${TDEL}'`).trim();
   check('soft delete: row survives, deleted=true', delRow === 'true|true', delRow);
@@ -180,7 +192,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await chip.locator('.color-dot-solo').hover();
   await chip.locator('.dot-palette.visible').waitFor({ timeout: 3000 });
   await chip.locator('.dot-option[data-color="blue"]').click();
-  await page.waitForTimeout(600);
+  await until(() => psql(`SELECT color FROM task_type WHERE name = '${TT}'`).trim() === 'blue');
   const stored = psql(`SELECT color FROM task_type WHERE name = '${TT}'`).trim();
   check('clicking blue stores blue', stored === 'blue', `stored=${stored}`);
   const painted = await chip.locator('.color-dot-current').evaluate((el) => el.style.background);
@@ -210,7 +222,8 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
     await pm.click(); await selectAll(); await waitForPadSelection(page);
   }
   await page.locator('.sn-note-colorbar .sn-note-colorbtn').first().click(); // yellow
-  await page.waitForTimeout(600);
+  await page.locator('.sn-note-ref[data-note-id]').first().waitFor({ timeout: 5000 });
+  await page.locator('.sn-note-float .sticky-note').first().waitFor({ timeout: 5000 });
   const noteId = await page.locator('.sn-note-ref').first().getAttribute('data-note-id');
   const float = page.locator('.sn-note-float .sticky-note');
   check('new note is n/a', (await float.locator('.dim-type .dim-label').innerText()).trim() === 'n/a');
@@ -228,7 +241,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   check('non-tasks come before tasks in the dropdown',
     trimmed.indexOf('reminder') < trimmed.indexOf('write'), trimmed.join(','));
   await popup.locator(`button[data-v="${TT}"]`).click();
-  await page.waitForTimeout(800);
+  await until(() => psql(`SELECT color FROM note WHERE note_id = ${noteId}`).trim() === 'blue');
   const noteColor = psql(`SELECT color FROM note WHERE note_id = ${noteId}`).trim();
   check('note recolored to the type’s stored color (blue)', noteColor === 'blue', `color=${noteColor}`);
   const hasBlueClass = await float.evaluate((el) => el.classList.contains('color-blue'));
@@ -238,7 +251,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await float.locator('.dim-type').click();
   await popup.waitFor({ timeout: 4000 });
   await popup.locator('button[data-v=""]').click();
-  await page.waitForTimeout(800);
+  await until(() => psql(`SELECT COALESCE(task_type,'<null>') FROM note WHERE note_id = ${noteId}`).trim() === '<null>');
   check('picking n/a clears the type (NULL)', psql(`SELECT COALESCE(task_type,'<null>') FROM note WHERE note_id = ${noteId}`).trim() === '<null>');
   check('n/a retracts priority chip', await float.locator('.dim-priority').count() === 0);
 
@@ -246,7 +259,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await float.locator('.dim-type').click();
   await popup.waitFor({ timeout: 4000 });
   await popup.locator(`button[data-v="${TKEEP}"]`).click();
-  await page.waitForTimeout(800);
+  await until(() => psql(`SELECT COALESCE(task_type,'') FROM note WHERE note_id = ${noteId}`).trim() === TKEEP);
   psql(`UPDATE task_type SET deleted = true WHERE name = '${TKEEP}'`);
   await page.reload();
   // The modal deep-links — reload usually reopens the same pad by itself;
@@ -269,7 +282,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await popup2.waitFor({ timeout: 4000 });
   check('dropdown no longer offers the deleted type', await popup2.locator(`button[data-v="${TKEEP}"]`).count() === 0);
   await popup2.locator('button[data-v="write"]').click();
-  await page.waitForTimeout(800);
+  await until(() => psql(`SELECT task_type FROM note WHERE note_id = ${noteId}`).trim() === 'write');
   const changed = psql(`SELECT task_type FROM note WHERE note_id = ${noteId}`).trim();
   check('changing away from a deleted type sticks', changed === 'write', changed);
 
@@ -293,12 +306,12 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await page.locator('#dr-editor .rules-builder .dim-priority').click();
   await page.waitForSelector('.dim-pop button[data-v="must"]');
   await page.locator('.dim-pop button[data-v="must"]').click();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !document.querySelector('.dim-pop'), null, { timeout: 3000, polling: 100 });
   // The cap is a chip dropdown (∞ / ≤ N) since 2026-11-25.
   await page.locator('#dr-editor .rules-builder .dim-cap').click();
   await page.waitForSelector('.dim-pop button[data-v="≤ 2"]');
   await page.locator('.dim-pop button[data-v="≤ 2"]').click();
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => !document.querySelector('.dim-pop'), null, { timeout: 3000, polling: 100 });
   await page.locator('#dr-editor .dr-add').click();
   await page.waitForSelector('.dr-rule', { timeout: 5000 });
   const ruleRow = await page.locator('.dr-rule').first().innerText();
@@ -355,16 +368,16 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await dateInp.waitFor({ timeout: 4000 });
   await dateInp.fill(yesterday);
   await dateInp.dispatchEvent('change');
-  await page.waitForTimeout(700);
+  await until(() => psql(`SELECT to_char(scored_at AT TIME ZONE 'America/New_York', 'YYYY-MM-DD') FROM point_event WHERE note_id=${noteId}`).trim() === yesterday);
   const movedDate = psql(`SELECT to_char(scored_at AT TIME ZONE 'America/New_York', 'YYYY-MM-DD') FROM point_event WHERE note_id=${noteId}`).trim();
   check('points award moved to yesterday (date edit)', movedDate === yesterday, `moved=${movedDate} want=${yesterday}`);
   const shownWhen = await page.locator('.na-row.na-points .na-when').innerText();
   check('row re-renders with the new date', new RegExp(String(new Date(yesterday + 'T12:00:00').getDate())).test(shownWhen), shownWhen);
   await page.locator('.na-row.na-deleted .na-undo').first().click();
-  await page.waitForTimeout(700);
+  await until(() => psql(`SELECT deleted_at IS NULL FROM note WHERE note_id=${delNoteId}`).trim() === 't');
   check('undo delete restores the note', psql(`SELECT deleted_at IS NULL FROM note WHERE note_id=${delNoteId}`).trim() === 't');
   await page.locator('.na-row.na-completed .na-undo').first().click();
-  await page.waitForTimeout(700);
+  await until(() => psql(`SELECT completed_at IS NULL FROM note WHERE note_id=${noteId}`).trim() === 't');
   check('undo complete restores the note', psql(`SELECT completed_at IS NULL FROM note WHERE note_id=${noteId}`).trim() === 't');
   // --- Markers: display toggle (off by default) + slug → symbol rows ---
   psql(`DELETE FROM user_pref WHERE user_id='${TEST_USERNAME}' AND key='marker_display'`);
@@ -404,7 +417,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await page.locator('.mk-row[data-slug="weird"] .mk-att').dispatchEvent('change');
   await page.waitForFunction(() =>
     document.querySelector('.mk-row[data-slug="weird"] .mk-att').value === '-15', null, { timeout: 5000 });
-  await page.waitForTimeout(300);
+  await until(() => psql(`SELECT attention FROM marker_symbol WHERE user_id='${TEST_USERNAME}' AND slug='weird'`).trim() === '-15');
   check('attention value persists (negative ok)',
     psql(`SELECT attention FROM marker_symbol WHERE user_id='${TEST_USERNAME}' AND slug='weird'`).trim() === '-15');
   check('attention edit leaves the shape alone (partial PUT)',
@@ -439,7 +452,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   check('handwriting face loaded in settings (no silent fallback)',
     await page.evaluate(() => document.fonts.check('18px Caveat')));
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
+  await noteOverlay.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
   check('Escape closes the note modal', await noteOverlay.count() === 0);
   check('settings page did NOT navigate away',
     await page.locator('#na-rows').count() === 1);
@@ -451,7 +464,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   check('click swaps in a number input', await ptsInp.count() === 1);
   await ptsInp.fill('3');
   await ptsInp.press('Enter');
-  await page.waitForTimeout(700);
+  await until(() => psql(`SELECT points FROM point_event WHERE note_id=${noteId}`).trim() === '3');
   check('nonzero edit updates the event in place',
     psql(`SELECT points FROM point_event WHERE note_id=${noteId}`).trim() === '3');
   check('button relabels after the edit',
@@ -460,7 +473,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await page.locator('.na-row.na-points .na-undo').first().click();
   await page.locator('.na-row.na-points .na-points-input').fill('0');
   await page.locator('.na-row.na-points .na-points-input').press('Enter');
-  await page.waitForTimeout(700);
+  await until(() => psql(`SELECT count(*) FROM point_event WHERE note_id=${noteId}`).trim() === '0');
   check('zero unawards (event hard-deleted)', psql(`SELECT count(*) FROM point_event WHERE note_id=${noteId}`).trim() === '0');
   check('all three rows undone (table empty)', await page.locator('#na-rows .na-row').count() === 0);
 
@@ -477,7 +490,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   // --- Sketch notes: untyped too (no default anywhere) ---
   await page.evaluate(() => window.WriteSysScratchpad.insertSketch());
   await page.waitForSelector('.sn-widget .sn-note-solo', { timeout: 10000 });
-  await page.waitForTimeout(600);
+  await until(() => psql(`SELECT count(*) FROM note WHERE user_id = '${TEST_USERNAME}' AND sketch_id IS NOT NULL`).trim() !== '0');
   const sketchType = psql(`SELECT COALESCE(task_type,'<null>') FROM note WHERE user_id = '${TEST_USERNAME}' AND sketch_id IS NOT NULL ORDER BY note_id DESC LIMIT 1`).trim();
   check('sketch note starts untyped (NULL)', sketchType === '<null>', sketchType);
   await page.locator('.sn-widget .sn-note-solo').first().dispatchEvent('mousedown');
