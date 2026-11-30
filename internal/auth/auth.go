@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -40,8 +41,9 @@ type Session struct {
 // SessionStore persists sessions in the `session` table so they survive process
 // restarts and can be shared across replicas.
 type SessionStore struct {
-	pool *pgxpool.Pool
-	stop chan struct{}
+	pool      *pgxpool.Pool
+	stop      chan struct{}
+	closeOnce sync.Once
 }
 
 // NewSessionStore returns a store backed by pool and starts a background
@@ -54,9 +56,10 @@ func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
 	return s
 }
 
-// Close stops the background cleanup goroutine. Safe to call once.
+// Close stops the background cleanup goroutine. Safe to call more than
+// once (Server.Shutdown calls it; tests may too).
 func (s *SessionStore) Close() {
-	close(s.stop)
+	s.closeOnce.Do(func() { close(s.stop) })
 }
 
 // Create inserts a session row and returns the cookie token. Sessions no

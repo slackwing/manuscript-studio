@@ -123,6 +123,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.boot.cancel != nil {
 		s.boot.cancel()
 	}
+	// The session store's expiry sweep stops with the rest (it ran on past
+	// the database pool's close).
+	if s.sessionStore != nil {
+		s.sessionStore.Close()
+	}
 	done := make(chan struct{})
 	go func() { s.boot.wg.Wait(); close(done) }()
 	select {
