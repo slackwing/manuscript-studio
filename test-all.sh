@@ -19,6 +19,7 @@ set -u
 # slow = >15s, typically because of multi-stage browser flows or layouts that
 #        require waiting on hover-out timeouts and animation settles.
 FAST_TESTS=(
+  test-one-csrf-source
   test-api-tokens
   test-chrome-rows
   test-pad-block-notes

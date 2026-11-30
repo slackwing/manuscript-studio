@@ -11,7 +11,7 @@
  * it, fix the conversion by hand or improve the normalizer, iterate.
  */
 const WriteSysImportDocx = {
-  csrf() { return window.getCSRFToken ? (window.getCSRFToken() || '') : ((localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || ''); },
+  csrf() { return getCSRFToken() || ''; },
 
   esc(t) {
     return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')

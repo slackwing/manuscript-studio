@@ -32,7 +32,7 @@
     const r = h.getBoundingClientRect();
     return { left: r.left, top: r.top, width: r.width, height: r.height };
   };
-  const csrf = () => (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || '';
+  const csrf = () => getCSRFToken() || '';
 
   function close() {
     if (!overlay) return;

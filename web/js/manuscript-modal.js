@@ -33,7 +33,7 @@ const WriteSysManuscriptModal = {
   _manuscript: null,  // settings mode: the row from GET meta
   _nameTouched: false,
 
-  csrf() { return window.getCSRFToken ? (window.getCSRFToken() || '') : ((localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || ''); },
+  csrf() { return getCSRFToken() || ''; },
 
   esc(t) {
     return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')

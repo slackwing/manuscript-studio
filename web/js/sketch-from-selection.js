@@ -14,7 +14,7 @@
  * navigates to the group's home widget.
  */
 const WriteSysSketchFromSelection = {
-  csrf() { return (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || ''; },
+  csrf() { return getCSRFToken() || ''; },
 
   init() {
     if (!document.getElementById('manuscript-content')) return; // book page only

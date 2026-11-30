@@ -530,7 +530,7 @@ const WriteSysHome = {
         if (!window.confirm(`Delete scratchpad "${title}"? (Soft-deleted — recoverable from the database.)`)) return;
         await fetch(`api/scratchpads/${id}`, {
           method: 'DELETE',
-          headers: { 'X-CSRF-Token': (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || '' },
+          headers: { 'X-CSRF-Token': getCSRFToken() || '' },
         });
         this.reload();
       });
@@ -538,7 +538,7 @@ const WriteSysHome = {
   },
 
   api(url, opts = {}) {
-    const csrf = (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || '';
+    const csrf = getCSRFToken() || '';
     return fetch(url, Object.assign({ credentials: 'same-origin' }, opts, {
       headers: Object.assign({ 'X-CSRF-Token': csrf }, opts.body ? { 'Content-Type': 'application/json' } : {}, opts.headers || {}),
     })).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.status === 204 ? null : r.json(); });
@@ -709,7 +709,7 @@ const WriteSysHome = {
     const now = new Date();
     const r = await fetch('api/scratchpads', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || '' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCSRFToken() || '' },
       body: JSON.stringify({ title: `Untitled ${now.getMonth() + 1}/${now.getDate()}` }),
     });
     if (!r.ok) return;

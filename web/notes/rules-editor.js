@@ -19,7 +19,7 @@
  *   })  → { reload() }
  */
 (function () {
-  const csrf = () => (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token')) || '';
+  const csrf = () => getCSRFToken() || '';
 
   function mount(host, cfg) {
     const W = window.WriteSysNoteWidget;

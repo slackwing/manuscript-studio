@@ -55,6 +55,10 @@ async function getSession() {
   }
 }
 
+// THE CSRF token getter — every request reads it through here (the server
+// rotates the token on re-login; session-guard.js writes the new one to
+// localStorage first, so that store wins). tests/test-one-csrf-source.js
+// keeps it the only reader.
 function getCSRFToken() {
   return (localStorage.getItem('csrf_token') || sessionStorage.getItem('csrf_token'));
 }
@@ -66,7 +70,7 @@ function getCSRFToken() {
 async function authenticatedFetch(url, options = {}) {
   options.credentials = 'include';
 
-  if (options.method && ['POST', 'PUT', 'DELETE'].includes(options.method.toUpperCase())) {
+  if (options.method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(options.method.toUpperCase())) {
     const csrfToken = getCSRFToken();
     if (csrfToken) {
       options.headers = options.headers || {};
