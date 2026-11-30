@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -384,172 +386,130 @@ func (h *VariationHandlers) HandleLinkSketch(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, r, 0, map[string]interface{}{"manuscript_id": req.ManuscriptID, "manuscript_name": name})
 }
 
-// HandlePlacePlan: POST /api/sketches/{sketch_id}/place-plan
-// {manuscript_id, text} — the smart per-sentence placement plan. Aligns the
-// region's EFFECTIVE sentences (committed + this user's suggestions) against
-// the new text with the migration pipeline's marker-aware segmentation, and
-// returns one suggestion per changed sentence (unchanged omitted, removed as
-// "", additions attached in order). Replaces the old whole-text-on-opener +
-// blanket-delete plan that made region reviews unreadable and left delete
-// artifacts behind (2026-08-16). Layouts the planner can't handle (inline
-// legacy anchors) return a non-ok status and the client falls back.
-func (h *VariationHandlers) HandlePlacePlan(w http.ResponseWriter, r *http.Request) {
+var errNoMigration = errors.New("manuscript has no migration")
+
+// regionPlan loads the manuscript's newest sentences as user sees them
+// (committed + user's suggestions) and plans placing text into sketchID's
+// region (sentence.RegionPlacePlan).
+func regionPlan(ctx context.Context, db *database.DB, user string, manuscriptID int, sketchID, text string) (string, []sentence.PlaceEdit, error) {
+	mig, err := db.GetLatestMigration(ctx, manuscriptID)
+	if err != nil {
+		return "", nil, fmt.Errorf("load migration: %w", err)
+	}
+	if mig == nil {
+		return "", nil, errNoMigration
+	}
+	sentences, err := db.GetSentencesByMigration(ctx, mig.MigrationID)
+	if err != nil {
+		return "", nil, fmt.Errorf("load sentences: %w", err)
+	}
+	sugs, err := db.GetSuggestionsForMigration(ctx, mig.MigrationID, user)
+	if err != nil {
+		return "", nil, fmt.Errorf("load suggestions: %w", err)
+	}
+	sugMap := make(map[string]string, len(sugs))
+	for _, s := range sugs {
+		sugMap[s.SentenceID] = s.Text
+	}
+	eff := make([]sentence.EffSentence, len(sentences))
+	for i, s := range sentences {
+		eff[i] = sentence.EffSentence{ID: s.SentenceID, Text: s.Text}
+		if t, has := sugMap[s.SentenceID]; has {
+			eff[i].Text = t
+		}
+	}
+	status, plan := sentence.RegionPlacePlan(eff, sketchID, text)
+	return status, plan, nil
+}
+
+// HandlePlaceVariation: POST /api/variations/{variation_id}/place
+// {manuscript_id} — re-place a variation into its sketch's region in ONE
+// transaction: the plan (from the variation's text as stored, never a copy
+// the client holds), one suggestion per changed sentence, and the canonize.
+// A failure anywhere leaves the book as it was (pad review F4: the client
+// used to send N suggestion PUTs, then the canonize — a failure at k left k
+// sentences replaced). "unsupported-layout" answers 409 with the status: the
+// client plans those legacy shapes itself.
+func (h *VariationHandlers) HandlePlaceVariation(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
-	sketchID := chi.URLParam(r, "sketch_id")
-	var req struct {
-		ManuscriptID int    `json:"manuscript_id"`
-		Text         string `json:"text"`
+	id, ok := h.variationID(w, r)
+	if !ok {
+		return
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ManuscriptID <= 0 || strings.TrimSpace(req.Text) == "" {
-		http.Error(w, "manuscript_id and text required", http.StatusBadRequest)
+	var req struct {
+		ManuscriptID int `json:"manuscript_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ManuscriptID <= 0 {
+		http.Error(w, "manuscript_id required", http.StatusBadRequest)
 		return
 	}
 	if !requireAction(w, r, h.DB, req.ManuscriptID, perm.SeeManuscript) {
 		return
 	}
 	ctx := r.Context()
-	mig, err := h.DB.GetLatestMigration(ctx, req.ManuscriptID)
+	vc, err := h.DB.GetVariationContext(ctx, session.Username, id)
 	if err != nil {
-		serverError(w, r, "Failed to load no migration for manuscript", err)
+		writeVariationError(w, r, err)
 		return
 	}
-	if mig == nil {
+	text := strings.TrimRight(vc.Variation.Text, " \t\n")
+	if strings.TrimSpace(text) == "" {
+		http.Error(w, "the variation is empty", http.StatusBadRequest)
+		return
+	}
+	name := h.manuscriptDisplayName(r, req.ManuscriptID)
+	var out *database.VariationContext
+	var edits int
+	var touched []string
+	status := ""
+	err = h.DB.InTx(ctx, func(tx *database.DB) error {
+		st, plan, err := regionPlan(ctx, tx, session.Username, req.ManuscriptID, vc.Variation.SketchID, text)
+		if err != nil {
+			return err
+		}
+		if status = st; st != "ok" {
+			return nil
+		}
+		for _, e := range plan {
+			_, target, err := writeSuggestion(ctx, tx, session.Username, e.SentenceID, e.Text)
+			if err != nil {
+				return fmt.Errorf("suggestion on %s: %w", e.SentenceID, err)
+			}
+			touched = append(touched, target)
+		}
+		edits = len(plan)
+		out, err = tx.CanonizeVariation(ctx, session.Username, id, req.ManuscriptID, name)
+		return err
+	})
+	var stale staleWriteError
+	switch {
+	case errors.Is(err, errNoMigration):
 		http.Error(w, "No migration for manuscript", http.StatusNotFound)
 		return
-	}
-	sentences, err := h.DB.GetSentencesByMigration(ctx, mig.MigrationID)
-	if err != nil {
-		serverError(w, r, "Failed to load sentences", err)
+	case errors.As(err, &stale):
+		writeJSON(w, r, http.StatusConflict, stale.body())
+		return
+	case errors.Is(err, errSentenceNotFound):
+		writeJSON(w, r, http.StatusConflict, map[string]interface{}{"error": "stale", "hint": "the manuscript changed — please refresh"})
+		return
+	case err != nil:
+		writeVariationError(w, r, err)
 		return
 	}
-	sugs, err := h.DB.GetSuggestionsForMigration(ctx, mig.MigrationID, session.Username)
-	if err != nil {
-		serverError(w, r, "Failed to load suggestions", err)
+	if status != "ok" {
+		writeJSON(w, r, http.StatusConflict, map[string]interface{}{"status": status})
 		return
 	}
-	sugMap := make(map[string]string, len(sugs))
-	for _, s := range sugs {
-		sugMap[s.SentenceID] = s.Text
-	}
-	eff := func(i int) string {
-		if t, has := sugMap[sentences[i].SentenceID]; has {
-			return t
-		}
-		return sentences[i].Text
-	}
-	// Locate the region anchors in effective text. An opener/end may be a
-	// WHOLE sentence (block form — anchors on their own lines, the
-	// post-push shape) or ride INLINE inside a prose sentence: a
-	// mid-paragraph region start ("&sketch#x{} prose…", 2026-08-22 inline
-	// starts) or a pre-push composed suggestion carrying prose + "\n&end".
-	isAnchor := func(text string, wantEnd bool) bool {
-		trimmed := strings.TrimSpace(text)
-		cmd, ok := sentence.ParseCommand(trimmed)
-		if !ok || cmd.Raw != trimmed || cmd.Slug != sketchID {
-			return false
-		}
-		if wantEnd {
-			return cmd.Kind == sentence.CmdEnd
-		}
-		return cmd.Kind == sentence.CmdAnchor || cmd.Kind == sentence.CmdSketch
-	}
-	// joinOf normalizes the whitespace between a region command and its
-	// neighboring prose — the join must survive re-placement byte-shape
-	// intact (an inline " " start stays inline; an own-line "\n"/"\n\t"
-	// stays its own line).
-	joinOf := func(ws string) string {
-		switch {
-		case strings.Contains(ws, "\n\t"):
-			return "\n\t"
-		case strings.Contains(ws, "\n\n"):
-			return "\n\n"
-		case strings.Contains(ws, "\n"):
-			return "\n"
-		default:
-			return " "
+	// Derived, best-effort (as after any suggestion write): note defaults.
+	if len(touched) > 0 {
+		if err := h.DB.RefreshSentenceNoteDefaults(ctx, touched); err != nil {
+			log.Printf("place variation %d: note defaults: %v", id, err)
 		}
 	}
-	// leadingOpener: text begins with this region's opener command followed
-	// by more content → (rest-after-opener, opener raw, original join, true).
-	leadingOpener := func(text string) (string, string, string, bool) {
-		trimmed := strings.TrimSpace(text)
-		cmd, ok := sentence.ParseCommand(trimmed)
-		if !ok || cmd.Slug != sketchID || (cmd.Kind != sentence.CmdAnchor && cmd.Kind != sentence.CmdSketch) {
-			return "", "", "", false
-		}
-		if len(trimmed) <= len(cmd.Raw) {
-			return "", "", "", false
-		}
-		after := trimmed[len(cmd.Raw):]
-		rest := strings.TrimLeft(after, " \t\n")
-		join := joinOf(after[:len(after)-len(rest)])
-		if join != " " {
-			// Newline-joined composed forms (pre-push from-selection
-			// suggestions) keep falling back to the client's replacePlan,
-			// which attaches the new text tight after the opener — the
-			// shape this endpoint's matcher does not guarantee.
-			return "", "", "", false
-		}
-		return rest, cmd.Raw, join, true
-	}
-	openIdx, endIdx := -1, -1
-	openInline := false
-	openCmdRaw, openRest, openJoin := "", "", " "
-	for i := range sentences {
-		text := eff(i)
-		if openIdx < 0 {
-			if isAnchor(text, false) {
-				openIdx = i
-				continue
-			}
-			if rest, raw, join, ok := leadingOpener(text); ok {
-				openIdx, openInline, openCmdRaw, openRest, openJoin = i, true, raw, rest, join
-			}
-			continue
-		}
-		if isAnchor(text, true) {
-			endIdx = i
-			break
-		}
-	}
-	respond := func(status string, plan []sentence.PlaceEdit) {
-		writeJSON(w, r, 0, map[string]interface{}{"status": status, "plan": plan})
-	}
-	if openIdx < 0 || endIdx < 0 {
-		respond("unsupported-layout", nil)
-		return
-	}
-	var interior []sentence.PlaceOld
-	if openInline && openRest != "" {
-		interior = append(interior, sentence.PlaceOld{ID: sentences[openIdx].SentenceID, Text: openRest})
-	}
-	for i := openIdx + 1; i < endIdx; i++ {
-		interior = append(interior, sentence.PlaceOld{ID: sentences[i].SentenceID, Text: eff(i)})
-	}
-	if len(interior) == 0 {
-		respond("unsupported-layout", nil)
-		return
-	}
-	plan := sentence.PlacePlan(interior, req.Text)
-	// Re-attach an inline opener to its planned text: the region command is
-	// structure, not content — a plan must never eat it.
-	if openInline {
-		openID := sentences[openIdx].SentenceID
-		for k := range plan {
-			if plan[k].SentenceID == openID {
-				t := strings.TrimSpace(plan[k].Text)
-				if t == "" {
-					plan[k].Text = openCmdRaw
-				} else {
-					plan[k].Text = openCmdRaw + openJoin + t
-				}
-			}
-		}
-	}
-	respond("ok", plan)
+	writeJSON(w, r, 0, map[string]interface{}{"status": "ok", "edits": edits, "context": out})
 }
 
 // HandleSketchHome: GET /api/sketches/{sketch_id}/home — where the GROUP
@@ -603,8 +563,8 @@ func (h *VariationHandlers) manuscriptDisplayName(r *http.Request, manuscriptID 
 
 // manuscriptDisplayName resolves a manuscript's human name the way the whole app
 // does: the DB display_name if set, else the config NAME (title-cased), never
-// the repo basename (the-rainfall lives in slackwing/darkfeather, so
-// filepath.Base would wrongly show "darkfeather.git"). Shared by every handler
+// the repo basename (a manuscript can live in a repo named for something
+// else, so filepath.Base would show that repo's name). Shared by every handler
 // that surfaces a manuscript label (variation link, note link, landing context).
 func manuscriptDisplayName(ctx context.Context, db *database.DB, cfg *config.Config, manuscriptID int) string {
 	m, err := db.GetManuscriptByID(ctx, manuscriptID)

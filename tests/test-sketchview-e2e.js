@@ -10,7 +10,7 @@
 // import modal makes, without driving the book UI.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const { TEST_URL, TEST_MANUSCRIPT_ID, cleanupTestNotes, loginAsTestUser } = require('./test-utils');
+const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, cleanupTestNotes, loginAsTestUser } = require('./test-utils');
 const HOME_URL = new URL('home.html', TEST_URL).href;
 function psql(sql) {
   return execSync(
@@ -326,7 +326,7 @@ function psql(sql) {
       await page.unroute('**/api/migrations/latest*');
     }
 
-    // ---- place-fallback-plan (on a fresh sibling D) -----------------------
+    // ---- a failed placement changes nothing (on a fresh sibling D) --------
     const ctxD = await api((src) => window.WriteSysScratchpad.insertVariationOf(src), varA);
     const varD = ctxD.variation.variation_id;
     await api(async (a) => window.WriteSysScratchpad.variationApi.saveText(a.vid, a.text),
@@ -335,19 +335,29 @@ function psql(sql) {
     await w(varD).locator('.sn-place').waitFor({ timeout: 10000 });
     check('canonized+linked group offers ❦ place on variations', true);
     {
-      let planCalls = 0;
-      await page.route('**/place-plan', (route) => { planCalls++; return route.fulfill({ status: 500, body: 'no plan for you' }); });
+      // Placement is ONE server transaction (POST …/place): when it fails,
+      // nothing was written — the client says so and does not improvise.
+      const sugsBefore = psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);
+      const dialogsBefore = dialogs.length;
+      let placeCalls = 0;
+      await page.route('**/api/variations/*/place', (route) => { placeCalls++; return route.fulfill({ status: 500, body: '{}' }); });
+      await w(varD).locator('.sn-place').click();
+      for (let i = 0; i < 40 && dialogs.length === dialogsBefore; i++) await page.waitForTimeout(100);
+      check('a failed placement says so', dialogs.length > dialogsBefore && /Could not place/.test(dialogs[dialogs.length - 1] || ''), dialogs.slice(dialogsBefore).join(' | '));
+      check('…and changed nothing (no suggestion, D not placed)', placeCalls === 1
+        && psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`) === sugsBefore
+        && psql(`SELECT coalesce(placed_from_variation_id::text, '') FROM sketch WHERE sketch_id='${sketchId}'`) !== String(varD));
+      await page.unroute('**/api/variations/*/place');
       await w(varD).locator('.sn-place').click();
       let placed = false;
       for (let i = 0; i < 60; i++) {
         if (psql(`SELECT placed_from_variation_id FROM sketch WHERE sketch_id='${sketchId}'`) === String(varD)) { placed = true; break; }
         await page.waitForTimeout(250);
       }
-      check('place-plan 500 → client replacePlan fallback still places (D placed)', placed);
-      check('the failing plan endpoint WAS consulted first', planCalls >= 1, `calls=${planCalls}`);
+      check('once the server answers, the same click places D', placed);
       check('canon pointer repointed to D',
         psql(`SELECT canon_variation_id FROM sketch WHERE sketch_id='${sketchId}'`) === String(varD));
-      await page.unroute('**/place-plan');
+
     }
 
     // ---- bookdata-invalidation-on-place ----------------------------------

@@ -769,53 +769,49 @@ export class SketchView {
   async placeVariationNow(variationId) {
     const sn = this.ctx.sketch;
     try {
-      // Always a FRESH context: the widget's cached text can lag behind
-      // API-side edits, and placing stale text would be silent data loss.
-      const varCtx = await variationApi.context(variationId);
-      const text = varCtx.variation.text.replace(/\s+$/, '');
-      // SMART per-sentence plan (server-side, the migration pipeline's own
-      // aligner): unchanged sentences untouched, changed ones get real
-      // reviewable diffs, removals/additions in order — instead of the old
-      // whole-text-on-opener + blanket-delete plan.
-      let planEdits = null;
-      try {
-        const r = await fetch(`api/sketches/${encodeURIComponent(sn.sketch_id)}/place-plan`, {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-          body: JSON.stringify({ manuscript_id: sn.linked_manuscript_id, text }),
-        });
-        if (r.ok) {
-          const d = await r.json();
-          if (d.status === 'ok') planEdits = (d.plan || []).map((p) => ({ id: p.sentence_id, text: p.text }));
-        }
-      } catch (e) { /* legacy fallback below */ }
-      if (!planEdits) {
-        // Same one-forced-retry discipline as renderCanon: a transient
-        // book-data failure (the suggestions fetch is tolerated-but-required
-        // here — the region often exists only as a suggestion) resolves the
-        // region against incomplete data and reports missing-anchor. Retry
-        // once fully fresh before declaring the region gone.
-        let plan = null;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const data = await bookData.load(sn.linked_manuscript_id, true);
-          plan = window.WriteSysRegion.replacePlan(
-            data.sentences, data.sugMap, sn.sketch_id, window.WriteSysCommand, text);
-          if (plan.status === 'ok') break;
-        }
-        if (plan.status !== 'ok') {
-          alert(`Could not find the placed region #${sn.sketch_id} in the manuscript (${plan.status}).`);
-          return;
-        }
-        planEdits = plan.plan;
+      // ONE request: the server plans from the variation's stored text,
+      // writes every suggestion and canonizes in one transaction — a
+      // failure leaves the book as it was.
+      const r = await fetch(`api/variations/${variationId}/place`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+        body: JSON.stringify({ manuscript_id: sn.linked_manuscript_id }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 409 && d.status === 'unsupported-layout') {
+        await this.placeLegacyLayout(variationId);
+      } else if (!r.ok) {
+        throw new Error(d.hint || d.error || `HTTP ${r.status}`);
       }
-      for (const p of planEdits) await variationApi.putSuggestion(p.id, p.text);
-      await variationApi.canonize(variationId, sn.linked_manuscript_id);
       delete bookData.cache[sn.linked_manuscript_id]; // region content changed
       await this.refresh();
       await refreshSketchSiblings(sn.sketch_id, this.variationId);
     } catch (e) {
       alert('Could not place the variation: ' + e.message);
     }
+  }
+
+  // Region shapes the server's planner does not handle (inline legacy
+  // anchors, newline-joined composed openers): planned here, then written
+  // one suggestion at a time — not atomic, so kept to those shapes only.
+  async placeLegacyLayout(variationId) {
+    const sn = this.ctx.sketch;
+    const varCtx = await variationApi.context(variationId);
+    const text = varCtx.variation.text.replace(/\s+$/, '');
+    // One forced retry, as renderCanon: a transient book-data failure
+    // resolves the region against incomplete data (missing-anchor).
+    let plan = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const data = await bookData.load(sn.linked_manuscript_id, true);
+      plan = window.WriteSysRegion.replacePlan(
+        data.sentences, data.sugMap, sn.sketch_id, window.WriteSysCommand, text);
+      if (plan.status === 'ok') break;
+    }
+    if (plan.status !== 'ok') {
+      throw new Error(`could not find the placed region #${sn.sketch_id} in the manuscript (${plan.status})`);
+    }
+    for (const p of plan.plan) await variationApi.putSuggestion(p.id, p.text);
+    await variationApi.canonize(variationId, sn.linked_manuscript_id);
   }
 
   // Navigate to a variation's home widget: ask the server which scratchpad hosts

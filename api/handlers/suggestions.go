@@ -238,48 +238,64 @@ func (h *SuggestionHandlers) HandlePutSuggestion(w http.ResponseWriter, r *http.
 		return
 	}
 
-	target, forwarded, ok := h.writableSentence(ctx, w, sentenceID)
-	if !ok {
-		return
-	}
-
-	orig, err := h.DB.GetSentenceTextsByIDs(ctx, []string{target, sentenceID})
-	if err != nil {
-		serverError(w, r, "Failed to load sentence", err)
-		return
-	}
-	row, ok := orig[target]
-	if !ok {
+	saved, target, err := writeSuggestion(ctx, h.DB, session.Username, sentenceID, req.Text)
+	var stale staleWriteError
+	switch {
+	case errors.Is(err, errSentenceNotFound):
 		http.Error(w, "Sentence not found", http.StatusNotFound)
 		return
-	}
-
-	if req.Text == row.Text {
-		if _, err := h.DB.DeleteSuggestion(ctx, target, session.Username); err != nil {
-			serverError(w, r, "Failed to delete suggestion", err)
-			return
-		}
-		h.refreshNoteDefaults(ctx, target)
-		w.WriteHeader(http.StatusNoContent)
+	case errors.As(err, &stale):
+		writeJSON(w, r, http.StatusConflict, stale.body())
 		return
-	}
-
-	var saved *models.SuggestedChange
-	if forwarded {
-		// Written against the OLD sentence: that's its base, and if the
-		// commit changed the sentence it waits for a look before a push.
-		base := orig[sentenceID].Text
-		saved, err = h.DB.UpsertForwardedSuggestion(ctx, target, session.Username, req.Text, base, base != row.Text)
-	} else {
-		saved, err = h.DB.UpsertSuggestion(ctx, target, session.Username, req.Text)
-	}
-	if err != nil {
+	case errors.Is(err, context.Canceled):
+		return
+	case err != nil:
 		serverError(w, r, "Failed to save suggestion", err)
 		return
 	}
 	h.refreshNoteDefaults(ctx, target)
-
+	if saved == nil { // the text is the sentence's own: no suggestion
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	writeJSON(w, r, 0, saved)
+}
+
+// writeSuggestion is how a suggested edit is written — the PUT and a
+// sketch's placement alike: forwarded to the newest migration, text equal
+// to the sentence's own deletes the suggestion (saved == nil), a forwarded
+// write keeps the old sentence as its base. target is the sentence written.
+func writeSuggestion(ctx context.Context, db *database.DB, user, sentenceID, text string) (saved *models.SuggestedChange, target string, err error) {
+	target, forwarded, err := resolveWritable(ctx, db, sentenceID)
+	if err != nil {
+		return nil, "", err
+	}
+	orig, err := db.GetSentenceTextsByIDs(ctx, []string{target, sentenceID})
+	if err != nil {
+		return nil, "", fmt.Errorf("load sentence: %w", err)
+	}
+	row, ok := orig[target]
+	if !ok {
+		return nil, "", errSentenceNotFound
+	}
+	if text == row.Text {
+		if _, err := db.DeleteSuggestion(ctx, target, user); err != nil {
+			return nil, "", fmt.Errorf("delete suggestion: %w", err)
+		}
+		return nil, target, nil
+	}
+	if forwarded {
+		// Written against the OLD sentence: that's its base, and if the
+		// commit changed the sentence it waits for a look before a push.
+		base := orig[sentenceID].Text
+		saved, err = db.UpsertForwardedSuggestion(ctx, target, user, text, base, base != row.Text)
+	} else {
+		saved, err = db.UpsertSuggestion(ctx, target, user, text)
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("save suggestion: %w", err)
+	}
+	return saved, target, nil
 }
 
 // HandleDeleteSuggestion is idempotent: missing rows return 204 just the same.
@@ -335,63 +351,94 @@ var forwardWait = 60 * time.Second
 // ok=false: the response is written — 409 stale when the sentence has no
 // counterpart (the commit deleted it); the client's banner asks for a reload.
 func (h *SuggestionHandlers) writableSentence(ctx context.Context, w http.ResponseWriter, sentenceID string) (target string, forwarded bool, ok bool) {
-	migrationID, err := h.DB.GetMigrationIDForSentence(ctx, sentenceID)
+	target, forwarded, err := resolveWritable(ctx, h.DB, sentenceID)
+	var stale staleWriteError
+	switch {
+	case err == nil:
+		return target, forwarded, true
+	case errors.Is(err, errSentenceNotFound):
+		http.Error(w, "Sentence not found", http.StatusNotFound)
+	case errors.As(err, &stale):
+		writeJSONCtx(ctx, w, http.StatusConflict, stale.body())
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		// the client went away while the write waited out a migration
+	default:
+		serverErrorCtx(ctx, w, "Failed to resolve the sentence", err)
+	}
+	return "", false, false
+}
+
+// errSentenceNotFound: the sentence (or its migration) does not exist.
+var errSentenceNotFound = errors.New("sentence not found")
+
+// staleWriteError: the sentence has no counterpart in the newest migration
+// (the commit deleted it) — the client's banner asks for a reload.
+type staleWriteError struct {
+	sentenceID string
+	latestID   int
+}
+
+func (e staleWriteError) Error() string {
+	return fmt.Sprintf("sentence %s is gone from migration %d", e.sentenceID, e.latestID)
+}
+
+func (e staleWriteError) body() map[string]interface{} {
+	return map[string]interface{}{
+		"error":       "stale",
+		"latest_id":   e.latestID,
+		"sentence_id": e.sentenceID,
+		"hint":        "this sentence is gone from the updated manuscript — please refresh",
+	}
+}
+
+// resolveWritable is the write-forwarding protocol without HTTP (see
+// writableSentence): wait out a running migration, then the newest
+// migration's counterpart of sentenceID.
+func resolveWritable(ctx context.Context, db *database.DB, sentenceID string) (target string, forwarded bool, err error) {
+	migrationID, err := db.GetMigrationIDForSentence(ctx, sentenceID)
 	if err != nil {
-		serverErrorCtx(ctx, w, "Failed to resolve sentence migration", err)
-		return "", false, false
+		return "", false, fmt.Errorf("resolve sentence migration: %w", err)
 	}
 	if migrationID == 0 {
-		http.Error(w, "Sentence not found", http.StatusNotFound)
-		return "", false, false
+		return "", false, errSentenceNotFound
 	}
-	m, err := h.DB.GetMigrationByID(ctx, migrationID)
+	m, err := db.GetMigrationByID(ctx, migrationID)
 	if err != nil {
-		serverErrorCtx(ctx, w, "Failed to load migration", err)
-		return "", false, false
+		return "", false, fmt.Errorf("load migration: %w", err)
 	}
 	if m == nil {
-		http.Error(w, "Migration not found", http.StatusNotFound)
-		return "", false, false
+		return "", false, errSentenceNotFound
 	}
 	deadline := time.Now().Add(forwardWait)
 	for {
-		active, err := h.DB.HasActiveMigration(ctx, m.ManuscriptID)
+		active, err := db.HasActiveMigration(ctx, m.ManuscriptID)
 		if err != nil {
-			serverErrorCtx(ctx, w, "Failed to check migrations", err)
-			return "", false, false
+			return "", false, fmt.Errorf("check migrations: %w", err)
 		}
 		if !active || time.Now().After(deadline) {
 			break
 		}
 		select {
 		case <-ctx.Done():
-			return "", false, false
+			return "", false, ctx.Err()
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	latest, err := h.DB.GetLatestMigration(ctx, m.ManuscriptID)
+	latest, err := db.GetLatestMigration(ctx, m.ManuscriptID)
 	if err != nil {
-		serverErrorCtx(ctx, w, "Failed to load latest migration", err)
-		return "", false, false
+		return "", false, fmt.Errorf("load latest migration: %w", err)
 	}
 	if latest == nil || latest.MigrationID == migrationID {
-		return sentenceID, false, true
+		return sentenceID, false, nil
 	}
-	to, err := h.DB.ForwardSentenceID(ctx, sentenceID, latest.MigrationID)
+	to, err := db.ForwardSentenceID(ctx, sentenceID, latest.MigrationID)
 	if err != nil {
-		serverErrorCtx(ctx, w, "Failed to forward the write", err)
-		return "", false, false
+		return "", false, fmt.Errorf("forward the write: %w", err)
 	}
 	if to == "" {
-		writeJSONCtx(ctx, w, http.StatusConflict, map[string]interface{}{
-			"error":       "stale",
-			"latest_id":   latest.MigrationID,
-			"sentence_id": sentenceID,
-			"hint":        "this sentence is gone from the updated manuscript — please refresh",
-		})
-		return "", false, false
+		return "", false, staleWriteError{sentenceID: sentenceID, latestID: latest.MigrationID}
 	}
-	return to, true, true
+	return to, true, nil
 }
 
 // HandleCurrentSentence: GET /api/sentences/{sentence_id}/current — the

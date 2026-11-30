@@ -169,8 +169,8 @@ func (h *HomeHandlers) HandleHome(w http.ResponseWriter, r *http.Request) {
 
 	// Manuscript display names come from config (displayNameFor), the single
 	// source of truth the rest of the app uses — the DB display_name column is
-	// often empty (e.g. The Rainfall), and the repo basename ("darkfeather") is
-	// wrong. Map manuscript_id → the resolved name we already built above.
+	// often empty, and the repo basename (a repo may be named for something
+	// else) is wrong. Map manuscript_id → the resolved name we already built above.
 	manuscriptName := make(map[int]string, len(manuscripts))
 	for _, m := range manuscripts {
 		manuscriptName[m.ManuscriptID] = m.DisplayName

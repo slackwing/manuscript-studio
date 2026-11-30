@@ -59,7 +59,8 @@ function setupBareRemote() {
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  page.on('dialog', async (d) => { console.log('[dialog]', d.message().slice(0, 80)); await d.accept(); });
+  const dialogs = [];
+  page.on('dialog', async (d) => { dialogs.push(d.message()); console.log('[dialog]', d.message().slice(0, 80)); await d.accept().catch(() => {}); });
   await loginAsTestUser(page);
   await page.goto(TEST_URL);
   await waitForPagination(page);
@@ -140,7 +141,7 @@ function setupBareRemote() {
   // Place variation B (the widget button — real replacePlan path).
   // canonize is the LAST write of placeVariation (after all suggestion PUTs).
   const placeBtn = page.locator('.sn-widget .sn-place');
-  const canonized1 = page.waitForResponse((r) => r.url().includes('/canonize') && r.ok(), { timeout: 30000 });
+  const canonized1 = page.waitForResponse((r) => /\/(canonize|place)$/.test(new URL(r.url()).pathname) && r.ok(), { timeout: 30000 });
   await placeBtn.last().click();
   await canonized1; // suggestions PUT + canonize done
   const sugCount = psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);
@@ -210,7 +211,7 @@ function setupBareRemote() {
   check('second push does not duplicate anchors',
     pushed2 && pushed2.text === f);
 
-  // --- SMART RE-PLACE (place-plan endpoint): a ONE-WORD edit must yield a
+  // --- SMART RE-PLACE (the server's place transaction): a ONE-WORD edit must yield a
   //     surgical per-sentence plan — no whole-region rewrite, no blanket
   //     deletes (the 2026-08-16 review-unreadability root cause). ---
   const sugsBefore = parseInt(psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`), 10);
@@ -239,7 +240,7 @@ function setupBareRemote() {
   await page.keyboard.press('Tab');
   await page.keyboard.type('PLACEDMARK beta second paragraph keeping its indent marker.');
   await saved2; // autosave settled server-side
-  const canonized2 = page.waitForResponse((r) => r.url().includes('/canonize') && r.ok(), { timeout: 30000 });
+  const canonized2 = page.waitForResponse((r) => /\/(canonize|place)$/.test(new URL(r.url()).pathname) && r.ok(), { timeout: 30000 });
   await page.locator('.sn-widget .sn-place').last().click();
   await canonized2; // re-place plan applied + canonize done
   const sugsAfter = parseInt(psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}'`), 10);
@@ -264,11 +265,44 @@ function setupBareRemote() {
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   await page.keyboard.type('PLACEDMARK beta second paragraph keeping its indent marker.');
-  const canonized3 = page.waitForResponse((r) => r.url().includes('/canonize') && r.ok(), { timeout: 30000 });
+  const canonized3 = page.waitForResponse((r) => /\/(canonize|place)$/.test(new URL(r.url()).pathname) && r.ok(), { timeout: 30000 });
   await page.locator('.sn-widget .sn-place').last().click();
   await canonized3;
   check('Place right after typing places the text just typed',
     psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}' AND text LIKE '%IMMEDIATELY%'`) === '1');
+
+  // --- A FAILURE INSIDE THE SERVER'S PLACEMENT (the canonize, after the
+  // suggestions were written) rolls the suggestions back: one transaction.
+  {
+    const fn = `ms2_fail_canon_${String(slug).replace(/[^a-z0-9]/gi, '')}`;
+    // A single-quoted body: the shell would expand a $$ dollar-quote.
+    psql(`CREATE FUNCTION ${fn}() RETURNS trigger AS 'BEGIN IF NEW.sketch_id = ''${slug}'' THEN RAISE EXCEPTION ''injected''; END IF; RETURN NEW; END' LANGUAGE plpgsql;`);
+    psql(`CREATE TRIGGER ${fn} BEFORE UPDATE ON sketch FOR EACH ROW EXECUTE FUNCTION ${fn}();`);
+    try {
+      await page.waitForFunction(() => {
+        const ws = document.querySelectorAll('.sn-widget');
+        return ws.length && ws[ws.length - 1].querySelector('.sn-render.sn-clickable');
+      }, null, { timeout: 15000 });
+      await page.locator('.sn-widget .sn-render.sn-clickable').last().click();
+      await page.waitForSelector('.sn-widget textarea.sn-text', { timeout: 15000 });
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('PLACEDMARK alpha paragraph replacing the original region text ROLLEDBACK.');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('PLACEDMARK beta second paragraph keeping its indent marker.');
+      const failedPlace = page.waitForResponse((r) => /\/place$/.test(new URL(r.url()).pathname), { timeout: 30000 });
+      await page.locator('.sn-widget .sn-place').last().click();
+      const d0 = dialogs.length;
+      const resp = await failedPlace;
+      check('a placement failing at the canonize fails as a whole', resp.status() >= 500, String(resp.status()));
+      for (let i = 0; i < 50 && dialogs.length === d0; i++) await page.waitForTimeout(100);
+      check('…and says so', dialogs.length > d0 && /Could not place/.test(dialogs[dialogs.length - 1]), dialogs.slice(d0).join(' | '));
+      check('…and none of its suggestions were written',
+        psql(`SELECT count(*) FROM suggested_change WHERE user_id='${TEST_USERNAME}' AND text LIKE '%ROLLEDBACK%'`) === '0');
+    } finally {
+      psql(`DROP TRIGGER IF EXISTS ${fn} ON sketch; DROP FUNCTION IF EXISTS ${fn}();`);
+    }
+  }
 
   // Cleanup.
   psql(`DELETE FROM suggested_change WHERE user_id='${TEST_USERNAME}'`);
