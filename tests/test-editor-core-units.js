@@ -24,8 +24,13 @@
 const { chromium } = require('playwright');
 const { BASE_URL, loginAsTestUser } = require('./test-utils');
 
-// Keep in lockstep with web/scratchpad/modal.mjs's `./editor-core.mjs?v=N`.
-const EDITOR_CORE_V = 89;
+// The module instance under test must be the one the app loads: the same
+// ?v= that web/scratchpad/modal.mjs imports (read from it, not copied here —
+// a copied pin had to be bumped by hand with every editor-core change).
+const fs = require('fs');
+const path = require('path');
+const EDITOR_CORE_V = parseInt((/editor-core\.mjs\?v=(\d+)/.exec(
+  fs.readFileSync(path.join(__dirname, '..', 'web', 'scratchpad', 'modal.mjs'), 'utf8')) || [])[1], 10);
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -60,7 +65,7 @@ const EDITOR_CORE_V = 89;
     const m = /editor-core\.mjs\?v=(\d+)/.exec(src);
     return m ? parseInt(m[1], 10) === v : false;
   }, EDITOR_CORE_V);
-  check(`modal.mjs pins editor-core.mjs?v=${EDITOR_CORE_V} (test in lockstep)`, pinnedMatches);
+  check(`the served modal.mjs pins editor-core.mjs?v=${EDITOR_CORE_V} (the checkout's pin)`, pinnedMatches);
 
   const setup = await page.evaluate(async (v) => {
     const vendorURL = new URL('scratchpad/vendor/prosemirror.mjs', document.baseURI).href;

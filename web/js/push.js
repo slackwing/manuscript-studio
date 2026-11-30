@@ -162,9 +162,7 @@ const WriteSysPush = {
     if (this._review) this._review.innerHTML = review;
     if (window.WriteSysLayerToggles) window.WriteSysLayerToggles.refresh(); // row 3 re-gates with the session
 
-    const splits = [...this._container.querySelectorAll('.mc-split'),
-      ...(this._review ? this._review.querySelectorAll('.mc-split') : [])];
-    splits.forEach(split => {
+    this._all('.mc-split').forEach(split => {
       const id = split.id.replace('-split', '');
       const act = (variant) => id === 'first' ? this._gotoFirst(variant)
         : id === 'accept' ? this._accept(variant) : this._push(variant);
@@ -189,9 +187,19 @@ const WriteSysPush = {
     });
   },
 
+  // Every element this controller renders into: row 1 (push) and row 2
+  // (first-edit split, accept pair).
+  _rows() {
+    return [this._container, this._review].filter(Boolean);
+  },
+
+  _all(selector) {
+    return this._rows().flatMap((row) => [...row.querySelectorAll(selector)]);
+  },
+
   _closeMenus() {
-    this._container.querySelectorAll('.mc-menu').forEach(m => { m.hidden = true; });
-    this._container.querySelectorAll('.mc-caret').forEach(c => c.setAttribute('aria-expanded', 'false'));
+    this._all('.mc-menu').forEach(m => { m.hidden = true; });
+    this._all('.mc-caret').forEach(c => c.setAttribute('aria-expanded', 'false'));
     this._openMenu = null;
   },
 
@@ -290,8 +298,8 @@ const WriteSysPush = {
   // Disable everything; spin the acting pair's primary.
   _setBusy(which) {
     if (!this._container) return;
-    this._container.querySelectorAll('button, a').forEach(b => { b.disabled = true; });
-    const btn = this._container.querySelector(`#${which}-btn`);
+    this._all('button, a').forEach(b => { b.disabled = true; });
+    const btn = this._all(`#${which}-btn`)[0];
     if (btn) btn.innerHTML = ICON_SPINNER;
   },
 };

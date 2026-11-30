@@ -32,27 +32,27 @@ import {
 } from './vendor/prosemirror.mjs';
 import { schema, modernizeDoc } from './schema.mjs?v=3';
 import { csrf, bookData, variationApi, uploadImage } from './api.mjs?v=2';
-import { scrollDiag } from './scroll.mjs?v=10';
+import { scrollDiag } from './scroll.mjs?v=11';
 import {
   SketchView, variationFlushers, dirtyVariations, refreshSketchSiblings,
-} from './sketch-view.mjs?v=13';
+} from './sketch-view.mjs?v=14';
 import {
   NoteRefView, NoteBlockView, buildNoteColorBar, noteColorGroups, noteCache, closeNoteFloat,
-  setActiveView, getActiveView, setEditorTearingDown,
-} from './pad-notes.mjs?v=10';
+  setActiveView, getActiveView, setEditorTearingDown, mapHeldRanges,
+} from './pad-notes.mjs?v=11';
 import {
   insertBlockSafely, markActive, headingActive, inTable, inBlockquote,
   toggleBlockquote, buildTablePicker, buildSketchMenu,
-} from './menus.mjs?v=11';
+} from './menus.mjs?v=12';
 
 // Re-exports: the one public surface (modal.mjs and the unit tests import
 // ONLY from this module; the sibling modules are an internal layout).
 export { schema, modernizeDoc } from './schema.mjs?v=3';
 export { apiCall, bookData, variationApi, setCurrentScratchpadId } from './api.mjs?v=2';
-export { suspendScrollHolds } from './scroll.mjs?v=10';
-export { letterOf, parseVariationRef } from './sketch-view.mjs?v=13';
-export { findNormalized } from './pad-notes.mjs?v=10';
-export { fmtDeleted, insertBlockSafely } from './menus.mjs?v=11';
+export { suspendScrollHolds } from './scroll.mjs?v=11';
+export { letterOf, parseVariationRef } from './sketch-view.mjs?v=14';
+export { findNormalized } from './pad-notes.mjs?v=11';
+export { fmtDeleted, insertBlockSafely } from './menus.mjs?v=12';
 
 // ---------------------------------------------------------------- helpers
 
@@ -341,6 +341,7 @@ export async function createScratchpadEditor(els, scratchpadId) {
       if (destroyed) return;
       const newState = view.state.apply(tr);
       view.updateState(newState);
+      mapHeldRanges(tr);
       // docSaver is null only during the open-time normalization dispatch —
       // that change is not an edit (it's re-derived on every open).
       if (tr.docChanged && docSaver) docSaver.poke();

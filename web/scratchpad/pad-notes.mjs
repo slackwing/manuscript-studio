@@ -21,7 +21,7 @@
  */
 import { TextSelection } from './vendor/prosemirror.mjs';
 import { getCurrentScratchpadId } from './api.mjs?v=2';
-import { holdScroll } from './scroll.mjs?v=10';
+import { holdScroll } from './scroll.mjs?v=11';
 
 // ---- Scratchpad notes (NOTES_PLAN.md Phase 2, atomic) --------------------
 // Creating a note from a selection replaces the selected text with ONE atomic
@@ -39,6 +39,24 @@ let activeView = null;
 // semantics identical to the old module-global assignment.
 export function getActiveView() { return activeView; }
 export function setActiveView(v) { activeView = v; }
+
+// A selection held across an await (a network round trip, an open picker)
+// is carried through every transaction dispatched meanwhile: editor-core's
+// dispatchTransaction calls mapHeldRanges. Without it, text typed during the
+// wait shifted the doc and the stale positions replaced the wrong words.
+const heldRanges = new Set();
+export function mapHeldRanges(tr) {
+  if (!tr.docChanged) return;
+  heldRanges.forEach((h) => {
+    h.from = tr.mapping.map(h.from, 1);
+    h.to = tr.mapping.map(h.to, -1);
+  });
+}
+function holdRange(from, to) {
+  const h = { from, to };
+  heldRanges.add(h);
+  return h;
+}
 
 // LOCK the scratchpad's scroll position for a short window while `fn` runs. The
 // note-float open is ASYNC (awaits a fetch) and ProseMirror may re-anchor the
@@ -235,9 +253,12 @@ function placeExistingNote(note, sel) {
     blocked: !!note.blocked, tags: note.tags || [], manuscript_id: note.manuscript_id || null,
     owner: note.owner || null,
   }));
+  // sel is held (holdRange): its positions follow edits made while the
+  // picker was open.
+  heldRanges.delete(sel);
   const size = view.state.doc.content.size;
   const from = Math.min(sel.from, size), to = Math.min(sel.to, size);
-  if (sel.empty) {
+  if (sel.empty || from >= to) {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from)));
     insertNoteBlock(noteId);
   } else {
@@ -264,8 +285,13 @@ export function openExistingNotePicker(anchorEl) {
   view.state.doc.descendants((node) => {
     if (node.type === sc.nodes.noteRef || node.type === sc.nodes.noteBlock) exclude.add(node.attrs.noteId);
   });
-  window.WriteSysNotePicker.open(anchorEl, { exclude, onPick: (note) => placeExistingNote(note, { from, to, empty }) });
+  // One picker at a time: a newer open releases the older hold.
+  if (pickerHold) heldRanges.delete(pickerHold);
+  pickerHold = Object.assign(holdRange(from, to), { empty });
+  const sel = pickerHold;
+  window.WriteSysNotePicker.open(anchorEl, { exclude, onPick: (note) => placeExistingNote(note, sel) });
 }
+let pickerHold = null;
 
 // Create a scratchpad note from the current selection in `color` — or, with
 // nothing selected, a block note at the caret.
@@ -280,10 +306,12 @@ async function createNoteFromSelection(color) {
   const snapshot = view.state.doc.textBetween(from, to, ' ');
   const trimmed = snapshot.trim();
   const body = trimmed || null;
+  const held = holdRange(from, to);
   let created;
   try {
     created = await window.WriteSysNoteAPI.create({ color, body, ctx: { scratchpad_id: getCurrentScratchpadId() } });
   } catch (e) { console.error('create scratchpad note failed', e); return; }
+  finally { heldRanges.delete(held); }
   const noteId = created && created.note_id;
   if (!noteId) return;
   // Seed the cache incl. any manuscript INHERITED from a linked pad (the server
@@ -295,9 +323,16 @@ async function createNoteFromSelection(color) {
     manuscript_name: created.manuscript_name || '',
   });
   const sc = view.state.schema;
+  // The selected words, wherever edits made meanwhile moved them. If they
+  // were edited themselves, replacing them would lose that typing: the note
+  // goes in as a block at the caret instead.
+  if (held.from >= held.to || view.state.doc.textBetween(held.from, held.to, ' ') !== snapshot) {
+    insertNoteBlock(noteId);
+    return;
+  }
   // Replace the selected text with ONE atomic noteRef holding the snapshot text.
   const ref = sc.nodes.noteRef.create({ noteId, text: snapshot });
-  const tr = view.state.tr.replaceRangeWith(from, to, ref);
+  const tr = view.state.tr.replaceRangeWith(held.from, held.to, ref);
   view.dispatch(tr);
   view.focus();
   // Open the float on the just-inserted ref.

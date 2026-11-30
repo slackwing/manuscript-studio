@@ -4,7 +4,7 @@
  * open at a time — by construction. The open pad rides the URL
  * (#scratchpad=N) so a reload restores it. Close flushes autosave.
  */
-import { createScratchpadEditor, setCurrentScratchpadId, suspendScrollHolds } from './editor-core.mjs?v=89';
+import { createScratchpadEditor, setCurrentScratchpadId, suspendScrollHolds } from './editor-core.mjs?v=90';
 
 function ensureCSS() {
   if (document.getElementById('scratchpad-css')) return;
@@ -97,8 +97,10 @@ export const ScratchpadModal = {
       document.addEventListener('keydown', this._esc);
     }
 
+    // The editor stays local until this open is still the current one.
+    let editor = null;
     try {
-      this.editor = await createScratchpadEditor({
+      editor = await createScratchpadEditor({
         titleInput: overlay.querySelector('#spm-title'),
         statusEl: overlay.querySelector('#spm-status'),
         toolbarEl: overlay.querySelector('#spm-toolbar'),
@@ -109,6 +111,13 @@ export const ScratchpadModal = {
       overlay.querySelector('#spm-editor').innerHTML =
         `<p style="color:#b33b3a;font:13px Helvetica,sans-serif;padding:20px">Failed to open scratchpad: ${String(e.message).replace(/</g, '&lt;')}</p>`;
     }
+    // Closed (or replaced by another pad) while the editor loaded: it is
+    // nobody's — tear it down instead of adopting it, its hash and its hook.
+    if (this.overlay !== overlay) {
+      if (editor) await editor.destroy();
+      return;
+    }
+    this.editor = editor;
 
     this._currentId = scratchpadId;
     // The open pad rides the URL so reload restores it (replaceState — a

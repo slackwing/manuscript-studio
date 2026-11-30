@@ -71,6 +71,26 @@ const { TEST_URL, loginAsTestUser, waitForPagination, cleanupTestAnnotations } =
     check('suggested edits wears the speech bubble, not a numeral', p.firstIsChat);
     check('footnotes wears the "1"; markers and attention wear drawn icons', p.footnotesIsOne && p.markersSvg && p.attentionSvg, JSON.stringify({ one: p.footnotesIsOne, m: p.markersSvg, a: p.attentionSvg }));
     check('the statistics pane no longer carries a toggle row', p.noStatsToggles);
+
+    // Row 2's caret menus close like row 1's: by their caret, and by a click
+    // elsewhere (push.js used to manage row 1 only — Reader F8).
+    const menuOpen = () => page.evaluate(() => {
+      const m = document.querySelector('#first-split .mc-menu');
+      return !!m && !m.hidden;
+    });
+    await page.click('#first-split .mc-caret');
+    check('row 2: the caret opens its menu', await menuOpen());
+    await page.click('#first-split .mc-caret');
+    check('row 2: the caret closes it again', !(await menuOpen()));
+    await page.click('#first-split .mc-caret');
+    await page.mouse.click(5, 990);
+    check('row 2: a click elsewhere closes it', !(await menuOpen()));
+    const busy = await page.evaluate(() => {
+      window.WriteSysPush._setBusy('accept');
+      return [...document.querySelectorAll('#review-button-container button')].every((b) => b.disabled);
+    });
+    check('row 2: busy disables the accept pair too (no double submit)', busy);
+    await page.evaluate(() => window.WriteSysPush.refresh());
   } finally {
     try {
       if (suggested) await page.evaluate(async (id) => { await fetch(`api/sentences/${id}/suggestion`, { method: 'DELETE', headers: { 'X-CSRF-Token': sessionStorage.getItem('csrf_token') } }); }, suggested);

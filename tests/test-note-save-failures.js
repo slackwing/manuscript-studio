@@ -113,7 +113,7 @@ const bodyOf = (id) => psql(`SELECT coalesce(body, '') FROM note WHERE note_id =
     });
     check('a chip menu opened from the note modal on a board is above the modal (clickable)', onTop);
     await page.keyboard.press('Escape');
-    await page.evaluate(async (id) => { await window.WriteSysHome.api(`api/boards/${id}`, { method: 'DELETE' }); window.WriteSysTabs.unpin('board', id); }, board.board_id);
+    await page.evaluate(async (id) => { await window.WriteSysHome.api(`api/boards/${id}`, { method: 'DELETE' }); await window.WriteSysTabs.close('board', id); }, board.board_id);
     await page.evaluate(() => { try { localStorage.removeItem('ms_pinned_tabs'); localStorage.removeItem('ms_split'); sessionStorage.removeItem('ms_split_session'); } catch (e) {} });
 
     // ---- the book margin: a failed save is shown and retried; a recolour sends only the colour ----

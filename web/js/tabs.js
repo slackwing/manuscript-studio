@@ -900,6 +900,14 @@ window.WriteSysTabs = (function () {
   });
   render();
 
-  return { pin, unpin, toggle, rename, isPinned, render, openManuscript, openPad, openSettings, openCheatsheet, openBoard, activate, rememberAt,
+  // Close a tab from outside (a deleted board): the same full path as its ×
+  // — panel destroyed, layout, hash. (A bare unpin left the panel alive and
+  // the split open with no tab to close it.)
+  const close = (type, id) => {
+    const p = read().find((x) => x.type === type && x.id === id);
+    return p ? closeTab(p) : undefined;
+  };
+
+  return { pin, close, rename, isPinned, render, openManuscript, openPad, openSettings, openCheatsheet, openBoard, activate, rememberAt,
     route, paneRoot, _classify: classify };
 })();

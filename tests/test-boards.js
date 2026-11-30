@@ -158,6 +158,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await f2.click('.board-delete');
   await page.waitForFunction(() => !document.querySelector('#ms-tabs .ms-tab-board'), null, { timeout: 10000 }).catch(() => {});
   check('Delete soft-deletes the board and closes its tab', psql(`SELECT deleted_at IS NOT NULL FROM board WHERE board_id=${boardId}`) === 't' && (await page.locator('#ms-tabs .ms-tab-board').count()) === 0);
+  // …and its panel goes with it (a bare unpin left the iframe alive and
+  // .active over Home — Shell F6).
+  check('…its panel is destroyed and Home shows', await page.evaluate(() =>
+    !document.querySelector('#ms-tab-panels iframe[src*="view=board"]')
+    && document.getElementById('ms-tab-panels').hidden === true
+    && !/[#&]tab=b/.test(location.hash)), await page.evaluate(() => location.hash));
 
   // ---- settings: the same editor, picker OFF ----
   await page.goto(new URL('settings.html', TEST_URL).href);

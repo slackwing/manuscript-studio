@@ -222,7 +222,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await frame.evaluate((id) => document.querySelector(`.board-page .note-tile[data-note-id="${id}"] .note-tile-ctx`).click(), seeded.noteId);
   await frame.waitForSelector('.nm-overlay .nm-note .note-input', { timeout: 10000 });
   check('on a board, a card opens the same modal', (await frame.locator('.nm-overlay .nm-card').count()) === 5);
-  await page.evaluate(async (id) => { await window.WriteSysHome.api(`api/boards/${id}`, { method: 'DELETE' }); window.WriteSysTabs.unpin('board', id); }, b.board_id);
+  await page.evaluate(async (id) => { await window.WriteSysHome.api(`api/boards/${id}`, { method: 'DELETE' }); await window.WriteSysTabs.close('board', id); }, b.board_id);
   await page.evaluate(() => { try { localStorage.removeItem('ms_pinned_tabs'); localStorage.removeItem('ms_split'); sessionStorage.removeItem('ms_split_session'); } catch (e) {} });
   await browser.close();
   console.log(failed ? `\n❌ ${failed} check(s) failed` : '\n✅ Test passed');

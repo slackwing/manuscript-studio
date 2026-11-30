@@ -509,8 +509,8 @@ const WriteSysHome = {
       if (del) del.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!window.confirm(`Delete board "${name}"?`)) return;
-        await this.api(`api/boards/${id}`, { method: 'DELETE' }).catch(() => {});
-        if (window.WriteSysTabs) window.WriteSysTabs.unpin('board', id);
+        try { await this.api(`api/boards/${id}`, { method: 'DELETE' }); } catch (err) { alert('Could not delete the board.'); return; }
+        if (window.WriteSysTabs) await window.WriteSysTabs.close('board', id);
         this.reload();
       });
     });
@@ -700,7 +700,7 @@ const WriteSysHome = {
   closeBoardTab(id) {
     try {
       const T = (window.top && window.top.WriteSysTabs) || window.WriteSysTabs;
-      if (T && T.unpin) { T.unpin('board', id); return; }
+      if (T && T.close) { T.close('board', id); return; }
     } catch (e) { /* standalone */ }
     window.location.href = 'home.html';
   },
