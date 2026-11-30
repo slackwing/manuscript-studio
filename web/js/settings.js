@@ -495,7 +495,7 @@ if (typeof window !== 'undefined') {
 
 // ---- Suggested-edit history: recent accept/reject verdicts across the
 // user's manuscripts. A row opens the read-only two-pane dialog
-// (suggestions.js openHistoryDialog — the manuscript modal's components)
+// (suggestion-modal.js openHistory — the manuscript modal's components)
 // so the edit is reviewable without opening the manuscript.
 WriteSysSettings.SE_ICONS = {
   accepted: '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M3 8.5l3.5 3.5L13 4.5"/></svg>',
@@ -541,7 +541,7 @@ WriteSysSettings.reloadSuggestionHistory = async function () {
     prev.className = 'na-prev';
     prev.textContent = ev.suggested_text || '(deletion)';
     tr.appendChild(prev);
-    tr.addEventListener('click', () => window.WriteSysSuggestions.openHistoryDialog(ev));
+    tr.addEventListener('click', () => window.WriteSysSuggestionModal.openHistory(ev));
     rows.appendChild(tr);
   });
 };

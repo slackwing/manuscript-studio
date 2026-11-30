@@ -55,12 +55,12 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
     && /Shift/.test(await page.locator('label:has(#pl-mantras)').getAttribute('title')));
 
   // --- Suggested-edit history: section loads; read-only dialog reuses the
-  // manuscript modal's shell + diff (suggestions.js openHistoryDialog) ---
+  // manuscript modal's shell + diff (suggestion-modal.js openHistory) ---
   check('suggested-edit history loads', await page.evaluate(() => {
     const st = document.getElementById('se-status');
     return !!st && !/Failed/.test(st.textContent);
   }));
-  await page.evaluate(() => window.WriteSysSuggestions.openHistoryDialog({
+  await page.evaluate(() => window.WriteSysSuggestionModal.openHistory({
     owner_id: 'alice', reviewer_id: 'bob', status: 'rejected',
     committed_text: 'The quick brown fox.', suggested_text: 'The slow brown fox.',
     created_at: new Date().toISOString(),
@@ -89,7 +89,7 @@ const wipeTypes = () => psql(`DELETE FROM task_type WHERE name IN ('${TT}','${TD
   await page.waitForSelector('#suggestion-modal', { state: 'detached', timeout: 3000 });
   check('Escape closes the history dialog', true);
   // 'unaccepted' (migration reset): amber rail, NO verdict wash.
-  await page.evaluate(() => window.WriteSysSuggestions.openHistoryDialog({
+  await page.evaluate(() => window.WriteSysSuggestionModal.openHistory({
     owner_id: 'alice', reviewer_id: 'migration', status: 'unaccepted',
     committed_text: 'New external text.', suggested_text: 'What was accepted.',
     created_at: new Date().toISOString(),

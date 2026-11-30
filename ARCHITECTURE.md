@@ -189,8 +189,9 @@ standalone fallback.
   book's HTML (fragments share their sentence's id — M4; commands render
   structurally). Pure enough to run in Node; pinned by a golden corpus.
 - `suggestion-diff.js` — the word-diff engine; `suggestions.js` — the
-  suggestion store, the edit modal, the review history dialog, scroll restore;
-  `edit-pane.js` — the shared autosaver.
+  suggestion store (rows, counts, writes); `suggestion-modal.js` — the edit
+  modal and the review history dialog; `position-restore.js` — where-you-were
+  on load; `edit-pane.js` — the shared autosaver.
 - Alongside: `outline.js`, `stats.js` (word counts, the attention envelope —
   `attention.js`), `footnotes.js`, `history.js` (history bars), `push.js`,
   `range-delete.js`, `copy-selection.js`, `import-scratchpad.js` /

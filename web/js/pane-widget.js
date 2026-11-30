@@ -1,7 +1,7 @@
 /**
  * WriteSysPaneWidget — the ONE two-pane widget shell, shared by the sketch
  * widget (sketch-view.mjs, via window.*) and the suggest-edit modal
- * (suggestions.js). Classic script on purpose: both module worlds can
+ * (suggestion-modal.js). Classic script on purpose: both module worlds can
  * reach it.
  *
  * The unified geometry (2026-08-22 design round):

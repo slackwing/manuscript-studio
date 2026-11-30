@@ -65,7 +65,7 @@ const WriteSysHistory = {
   // Word-diff counts between two texts: green = words added in newer,
   // red = words removed. Uses d-m-p's word mode (the same
   // diff_linesToWords_ the suggestion diff renders with — it's a prototype
-  // extension from suggestions.js, probed lazily so load order is moot).
+  // extension from suggestion-diff.js, probed lazily so load order is moot).
   wordDelta(older, newer) {
     const D = window.diff_match_patch;
     if (!D || !D.prototype.diff_linesToWords_) return null;

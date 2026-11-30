@@ -1774,7 +1774,7 @@ p.section-break {
    for prose, blue for a changed command/header — so no separate underline is
    needed. (Removed: the old .has-suggestion dashed underline was redundant.) */
 
-/* Inline diff inside a suggested-edit span (rendered by suggestions.js). */
+/* Inline diff inside a suggested-edit span (rendered by suggestion-diff.js). */
 .sentence del {
   color: #b33b3a;
   text-decoration: line-through;
@@ -2557,8 +2557,8 @@ body.home-page main.cheatsheet-main {
        (the column rarely overflows at all, so every flick used to). */
     overscroll-behavior: contain;
   }
-  /* While the phone modal is up the BOOK is pinned (suggestions.js
-     lockPage: the iOS-proof lock — fixed at -scrollY, restored on close).
+  /* While the phone modal is up the BOOK is pinned (suggestion-modal.js
+     createPagePin: the iOS-proof lock — fixed at -scrollY, restored on close).
      Without it a flick in the modal, or iOS revealing a focused textarea,
      scrolled the page underneath, and the post-edit re-render then kept
      that drifted position: "sent somewhere way above my sentence". */
@@ -3181,7 +3181,7 @@ body[data-footnote-marks="symbols"] .pagedjs_pages [data-footnote-marker][data-f
 /* A footnote is its host sentence: the body highlights with it. */
 .pagedjs_footnote_area .fn-body.hover,
 .pagedjs_footnote_area .fn-body.selected { border-radius: 2px; }
-/* A note added/removed WHOLE by a suggestion (suggestions.js emits both a
+/* A note added/removed WHOLE by a suggestion (suggestion-diff.js emits both a
    body and a diff-colored command icon): the page shows the body in the
    footnote area — Paged's call marks the spot — and hides the icon; the
    modal's diff pane, unpaginated, shows the icon and hides the body. */

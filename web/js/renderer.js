@@ -279,7 +279,7 @@ const WriteSysRenderer = {
 
   // Reload onto the new version WHERE YOU ARE: ?scroll_to= names the
   // selected sentence, else the one mid-screen. It's an id of the OLD
-  // version — restoreScrollFromURL (suggestions.js) forwards it to its
+  // version — restoreScrollFromURL (position-restore.js) forwards it to its
   // counterpart in the new one. A plain reload kept whatever stale
   // scroll_to the URL had (a sentence id the new version doesn't have),
   // landing somewhere else entirely.
@@ -370,7 +370,7 @@ const WriteSysRenderer = {
   // are superseded — last writer wins). Every caller's promise resolves only
   // after a render that started at-or-after its call completed, which
   // preserves the "await renderManuscript() ⇒ the page reflects my change"
-  // contract that suggestions.js close() and range-delete rely on.
+  // contract that the suggestion modal's close() and range-delete rely on.
   async renderManuscript(opts = {}) {
     if (this._renderInFlight) {
       this._renderQueuedOpts = opts; // latest wins
@@ -695,7 +695,7 @@ const WriteSysRenderer = {
   // localStorage per manuscript (the tabbed shell reloads this page from
   // its own URL, so the hash alone would not survive a refresh there), and
   // into the shell's hash (#tab=m1&at=<id> — a copyable link to the spot).
-  // restoreScrollFromURL (suggestions.js) reads them back on load.
+  // restoreScrollFromURL (position-restore.js) reads them back on load.
   rememberPosition(sentenceId) {
     if (!sentenceId) return;
     try {

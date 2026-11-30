@@ -649,7 +649,7 @@ const WriteSysRenderHTML = {
   },
 
   // stampNoteHosts: every footnote body in a sentence's rendered HTML —
-  // committed (renderInlineCommand) or diffed (suggestions.js renderDiffHTML)
+  // committed (renderInlineCommand) or diffed (suggestion-diff.js renderDiffHTML)
   // — becomes a fragment of the host sentence: same class, same
   // data-sentence-id, so hover / selection / notes pane / the edit modal
   // treat it as the sentence (FOOTNOTES_PLAN.md §5). data-fn-ordinal

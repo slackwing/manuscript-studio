@@ -233,7 +233,7 @@ const check = (name, ok, detail = '') => {
   // ---- history dialog (settings audit table): same panes, same rule -------
   await page.evaluate(() => { window.WriteSysMarkerSymbols.display = true; });
   const openHistory = (suggested) => page.evaluate(({ TEXT, suggested }) => {
-    window.WriteSysSuggestions.openHistoryDialog({
+    window.WriteSysSuggestionModal.openHistory({
       status: 'accepted', owner_id: 'alice', reviewer_id: 'bob',
       committed_text: TEXT, suggested_text: suggested,
     });

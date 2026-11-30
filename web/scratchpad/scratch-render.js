@@ -74,7 +74,7 @@ const WriteSysScratchRender = {
       /* Footnotes (FOOTNOTES_PLAN.md): nothing paginates in here, so a
          note body shows inline, bracketed; a note ADDED or REMOVED whole by
          a suggestion shows as the diff-colored command icon instead
-         (suggestions.js emits both; the page does the opposite). */
+         (suggestion-diff.js emits both; the page does the opposite). */
       .scratch-book .fn-body { font-size: 0.85em; color: #57503f; }
       .scratch-book .fn-body::before { content: " ⟦"; color: #a8a08c; }
       .scratch-book .fn-body::after { content: "⟧ "; color: #a8a08c; }
