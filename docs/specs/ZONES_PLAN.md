@@ -87,7 +87,7 @@ The band's inner edge is a mild sine wave (amplitude 2.5px, wavelength 36px)
 — decoration only. Its phase runs down the whole book, so the wave stays in
 step between zones and across page breaks.
 
-Colour by tier — red (0–1), orange (2), yellow (3), yellow-green (4), green
+Colour by tier — red (0–1), orange (2), yellow (3–4 — no yellow-green), green
 (5–7). Green and red are Attention's own fills (`WriteSysAttention.FILLS`,
 held equal by `test-zone-units`); the steps between are at the same
 translucency. A glyph's ink is its tier's hue, solid. Width carries the

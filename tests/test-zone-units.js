@@ -44,8 +44,8 @@ check('three groups are unscored', sp('1,1,1', 'notes', 'more').valid === false)
 
 // ---- tiers ----
 const tiers = [0, 1, 2, 3, 4, 5, 6, 7].map((t) => Q.tierFor(t).name);
-check('tiers: 0–1 red, 2 orange, 3 yellow, 4 lime, 5–7 green',
-  eq(tiers, ['red', 'red', 'orange', 'yellow', 'lime', 'green', 'green', 'green']), tiers.join(','));
+check('tiers: 0–1 red, 2 orange, 3–4 yellow, 5–7 green',
+  eq(tiers, ['red', 'red', 'orange', 'yellow', 'yellow', 'green', 'green', 'green']), tiers.join(','));
 const A = W.WriteSysAttention;
 check('green and red are Attention\'s own fills',
   Q.band(Q.tierFor(5)) === A.FILLS.positive && Q.band(Q.tierFor(0)) === A.FILLS.negative,

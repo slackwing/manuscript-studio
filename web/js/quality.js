@@ -32,9 +32,9 @@ const WriteSysQuality = {
   // (attention.js FILLS — test-zone-units holds them equal); the steps
   // between are at the same translucency. A tier's `rgb` is its hue: the
   // band is it at `alpha` behind the text, the glyph's ink is it solid.
+  // 4 is yellow too (2026-12-03: no yellow-green).
   TIERS: [
     { min: 5, name: 'green', rgb: '40,150,60', alpha: 0.24 },
-    { min: 4, name: 'lime', rgb: '125,160,45', alpha: 0.24 },
     { min: 3, name: 'yellow', rgb: '205,165,30', alpha: 0.24 },
     { min: 2, name: 'orange', rgb: '200,105,35', alpha: 0.24 },
     { min: 0, name: 'red', rgb: '180,45,42', alpha: 0.22 },
