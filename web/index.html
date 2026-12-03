@@ -57,7 +57,7 @@
 
   <!-- Manuscript chrome (HOME_PLAN.md): title + info line left, GitHub
        push right — above the outline in the left margin. The pane tabs
-       (OUTLINE / STATISTICS) sit just above the chrome's bottom rule and
+       (OUTLINE / ZONES / STATISTICS / PEOPLE) sit just above the chrome's bottom rule and
        switch what the band below shows (STATS_PLAN). -->
   <div id="manuscript-chrome" class="pagedjs_ignore">
     <div class="mc-top">
@@ -80,6 +80,7 @@
     </div>
     <nav id="pane-tabs" class="pane-tabs">
       <a class="pane-tab active" data-pane="outline">Outline</a>
+      <a class="pane-tab" data-pane="zones">Zones</a>
       <a class="pane-tab" data-pane="stats">Statistics</a>
       <a class="pane-tab" data-pane="people">People</a>
     </nav>
@@ -87,6 +88,10 @@
 
   <!-- Left-margin document outline (floating in left grey margin) -->
   <div id="outline-margin" class="pagedjs_ignore"></div>
+
+  <!-- Zones tab: the same outline with zones for leaves (outline.js
+       WriteSysZoneIndex). -->
+  <div id="zones-margin" class="pagedjs_ignore"></div>
 
   <!-- Left-margin statistics pane — the outline's sibling; the pane tabs
        above pick which one shows. -->

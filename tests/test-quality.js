@@ -35,14 +35,14 @@ const SENTENCES = [
   ...P('p5', 30), ...P('p6', 30),
 ];
 
-const render = async (page) => {
+const render = async (page, sentences = SENTENCES) => {
   const prev = await paginationStamp(page);
   await page.evaluate(async (sentences) => {
     const R = window.WriteSysRenderer;
     R.currentSentences = sentences.map((s) => ({ ...s, sentence_id: s.id }));
     R.sentenceMap = Object.fromEntries(sentences.map((s) => [s.id, s.text]));
     await R.renderManuscript();
-  }, SENTENCES);
+  }, sentences);
   await waitForRepagination(page, prev);
 };
 
@@ -150,7 +150,59 @@ const state = (page) => page.evaluate(() => ({
     p4first && g3.page === p4first.page && g3.box.top >= p4first.top - 6 && g3.box.top <= p4first.bottom,
     JSON.stringify({ glyph: g3.box, line: p4first }));
   check('the outline does not list zones',
-    await page.evaluate(() => !/zone/i.test((document.querySelector('#outline-container, .outline') || {}).textContent || '')));
+    await page.evaluate(() => {
+      const nav = document.querySelector('#outline-margin .outline-nav');
+      return !!nav && /One/.test(nav.textContent) && !/zone/i.test(nav.textContent);
+    }));
+
+  // ---- the Zones tab: the outline by zone ----
+  const tabs = await page.evaluate(() => [...document.querySelectorAll('#pane-tabs .pane-tab')]
+    .filter((t) => t.style.display !== 'none').map((t) => t.dataset.pane));
+  check('the Zones tab sits between Outline and Statistics',
+    tabs.indexOf('zones') === tabs.indexOf('outline') + 1 && tabs.indexOf('stats') === tabs.indexOf('zones') + 1, JSON.stringify(tabs));
+  await page.click('#pane-tabs .pane-tab[data-pane="zones"]');
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('zones-margin')).display === 'block'
+    && document.querySelector('#zones-margin .outline-zone .outline-page'), null, { polling: 100, timeout: 10000 });
+  const zi = await page.evaluate(() => {
+    const pages = [...document.querySelectorAll('.pagedjs_pages .pagedjs_page')];
+    const pageNo = (el) => String(pages.indexOf(el.closest('.pagedjs_page')) + 1);
+    const rows = [...document.querySelectorAll('#zones-margin .outline-item')];
+    const zoneRows = rows.filter((r) => r.classList.contains('outline-zone'));
+    const glyphs = [...document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph')];
+    return {
+      texts: rows.map((r) => r.querySelector('.outline-text').textContent),
+      zonePages: zoneRows.map((r) => r.querySelector('.outline-page').textContent),
+      glyphPages: glyphs.map(pageNo),
+      zoneTitles: zoneRows.map((r) => r.title),
+      glyphTitles: glyphs.map((g) => g.title),
+      outline: getComputedStyle(document.getElementById('outline-margin')).display,
+      stats: getComputedStyle(document.getElementById('stats-margin')).display,
+    };
+  });
+  check('it lists the chapters with their zones, numbered in reading order',
+    JSON.stringify(zi.texts) === JSON.stringify(['1 — One', 'Zone 1', 'Zone 2', 'Zone 3', '2 — Two', 'Zone 4']), JSON.stringify(zi.texts));
+  check('each zone row shows the page its glyph is on',
+    zi.zonePages.length === 4 && JSON.stringify(zi.zonePages) === JSON.stringify(zi.glyphPages), JSON.stringify(zi));
+  check('a zone row\'s tooltip is its glyph\'s (numbers and notes)',
+    JSON.stringify(zi.zoneTitles) === JSON.stringify(zi.glyphTitles), JSON.stringify(zi.zoneTitles));
+  check('one pane at a time: the outline and statistics step aside', zi.outline === 'none' && zi.stats === 'none', JSON.stringify(zi));
+  await page.click('#zones-margin .outline-zone[data-zone="4"]');
+  const scrolled = await page.waitForFunction(() => {
+    const r = document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph')[3].getBoundingClientRect();
+    return r.top > 0 && r.bottom < innerHeight;
+  }, null, { polling: 100, timeout: 5000 }).then(() => true, () => false);
+  check('clicking a zone row brings its glyph into view', scrolled);
+  await page.evaluate(() => document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph')[2].scrollIntoView({ block: 'center' }));
+  const follows = await page.waitForFunction(() => {
+    const a = document.querySelector('#zones-margin .outline-item.active .outline-text');
+    return a && a.textContent === 'Zone 3' ? true : null;
+  }, null, { polling: 100, timeout: 5000 }).then(() => true, () => false);
+  check('the reading-position caret follows the scroll (its own, not the outline\'s)', follows,
+    await page.evaluate(() => (document.querySelector('#zones-margin .outline-item.active') || {}).textContent));
+  await page.click('#pane-tabs .pane-tab[data-pane="outline"]');
+  check('back on Outline the Zones pane hides',
+    await page.evaluate(() => getComputedStyle(document.getElementById('zones-margin')).display === 'none'
+      && getComputedStyle(document.getElementById('outline-margin')).display === 'block'));
 
   // ---- the toggle ----
   const order = await page.evaluate(() => [...document.querySelectorAll('#mc-row-3 .mc-toggle')].map((b) => b.id));
@@ -247,6 +299,65 @@ const state = (page) => page.evaluate(() => ({
   st = await state(page);
   check('both views can be off', !st.held && !st.attnHeld && st.quality === 'false' && st.attention === 'false', JSON.stringify(st));
 
+  // ---- a zone typed inside its sentence's own text ----
+  // (a suggested edit: "&zone{…} He walked…") — its glyph renders INSIDE
+  // the sentence's span, which document order visits first. The band
+  // must still start at that sentence, even when it runs across a page
+  // break (2026-12-03: it began after the sentence / on the next page).
+  const LONG = (tag, n, first = '\n\t') => Array.from({ length: n }, (_, i) => ({
+    id: `${tag}-${i}`,
+    text: `${i === 0 ? first : ''}Sentence ${tag} ${i} walks the reader a little further down the long lane, past the hedges and the gate and the old stone wall that leans.`,
+  }));
+  const base = [...S('k1', '&chapter#k{1}{K}'), ...S('kz', '\n\n&zone{1,1,0}'), ...LONG('q', 40, '\n\n')];
+  await render(page, base);
+  const straddler = await page.evaluate(() => {
+    const pages = [...document.querySelectorAll('.pagedjs_pages .pagedjs_page')];
+    const by = {};
+    for (const el of document.querySelectorAll('.pagedjs_pages .sentence[data-sentence-id^="q-"]')) {
+      (by[el.dataset.sentenceId] ||= new Set()).add(pages.indexOf(el.closest('.pagedjs_page')));
+    }
+    const hit = Object.entries(by).find(([, ps]) => ps.size > 1);
+    return hit && hit[0];
+  });
+  check('fixture: a sentence runs across a page break', !!straddler);
+  const inside = async (id, prefix) => {
+    const ss = base.map((x) => (x.id === id ? { ...x, text: prefix + '&zone{2,2,1} ' + x.text.replace(/^\n[\n\t]/, '') } : x));
+    await render(page, ss);
+    await page.waitForFunction(() => document.querySelectorAll('.quality-overlay path[data-zone="2"]').length > 0, null, { timeout: 30000, polling: 100 });
+    return page.evaluate((sid) => {
+      const pages = [...document.querySelectorAll('.pagedjs_pages .pagedjs_page')];
+      const local = (el, r) => { const p = el.closest('.pagedjs_page'); const pr = p.getBoundingClientRect(); return (r.top - pr.top) / (pr.width / p.offsetWidth); };
+      const first = document.querySelector(`.pagedjs_pages .sentence[data-sentence-id="${sid}"]:not(.cmd-zone-glyph)`);
+      const glyph = document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph')[1];
+      const bands = [...document.querySelectorAll('.quality-overlay path')].map((p) => ({
+        zone: +p.dataset.zone, page: pages.indexOf(p.closest('.pagedjs_page')),
+        top: Math.min(...[...p.getAttribute('d').matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => +m[2])),
+        bottom: Math.max(...[...p.getAttribute('d').matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => +m[2])),
+      }));
+      return {
+        nested: !!(glyph && glyph.parentElement.closest(`.sentence[data-sentence-id="${sid}"]`)),
+        sentence: { page: pages.indexOf(first.closest('.pagedjs_page')), top: local(first, first.getClientRects()[0]) },
+        z1: bands.filter((b) => b.zone === 1), z2: bands.filter((b) => b.zone === 2),
+      };
+    }, id);
+  };
+  if (straddler) {
+    const x = await inside(straddler, '');
+    const z2 = x.z2[0];
+    check('a zone inside a sentence that crosses a page: the band starts at the sentence, on the earlier page',
+      x.nested && z2 && z2.page === x.sentence.page && near(z2.top, x.sentence.top, 1), JSON.stringify(x));
+    const z1last = x.z1[x.z1.length - 1];
+    check('…and the zone before it ends there', z1last && z1last.page === x.sentence.page && z1last.bottom <= z2.top + 0.5, JSON.stringify(x));
+  }
+  const y = await inside('q-20', '\n\n');
+  // (A zone that follows another meets it halfway across the paragraph
+  // gap, so its band starts just above the sentence — never below.)
+  const yz2 = y.z2[0];
+  const yz1 = y.z1[y.z1.length - 1];
+  check('a zone inside the sentence that opens a paragraph: the band covers that sentence\'s first line',
+    y.nested && yz2 && yz2.page === y.sentence.page && yz2.top <= y.sentence.top + 1 && yz2.top >= y.sentence.top - 30
+    && yz1 && near(yz1.bottom, yz2.top, 0.2), JSON.stringify(y));
+
   // ---- the gate ----
   await page.evaluate(() => {
     window.__saved = window.currentSession;
@@ -261,6 +372,9 @@ const state = (page) => page.evaluate(() => ({
   }));
   check('without see-attention: no glyphs, no bands, no Quality button',
     gated.glyphs === 0 && gated.spans === 4 && gated.overlays === 0 && !gated.button, JSON.stringify(gated));
+  await page.evaluate(() => window.WriteSysActions.applyBookPageGates());
+  check('…and no Zones tab', await page.evaluate(() =>
+    document.querySelector('#pane-tabs .pane-tab[data-pane="zones"]').style.display === 'none'));
   await page.evaluate(() => { window.currentSession = window.__saved; });
 
   await browser.close();

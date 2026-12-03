@@ -25,7 +25,7 @@ const WriteSysRenderer = {
     const idStr = urlParams.get('manuscript_id');
     this.manuscriptId = idStr ? parseInt(idStr, 10) : null;
 
-    if (window.WriteSysOutline) window.WriteSysOutline.init();
+    for (const nav of [window.WriteSysOutline, window.WriteSysZoneIndex]) if (nav) nav.init();
     // Marker shapes + the session's action list before first render — a
     // mapped slug must never flash the default diamond, and the marker/
     // glyph gates read actions synchronously. Bounded wait (4s), then
@@ -404,7 +404,7 @@ const WriteSysRenderer = {
     this.applyEffectiveSettings();
     // Rebuild the outline from effective fragments so suggested structure
     // (a suggested &part/&chapter) shows in the nav.
-    if (window.WriteSysOutline) window.WriteSysOutline.refresh();
+    for (const nav of [window.WriteSysOutline, window.WriteSysZoneIndex]) if (nav) nav.refresh();
 
     // Capture the anchor's viewport offset BEFORE we touch the DOM. We'll
     // re-locate the same sentence after re-render and adjust scroll so the
@@ -520,7 +520,7 @@ const WriteSysRenderer = {
     // Pagination is now COMPLETE (paged.preview resolved above), so page
     // numbers/counts and the caret are accurate for ALL pages — not a subset
     // that happened to exist when a fixed timer fired. Recompute now.
-    if (window.WriteSysOutline) window.WriteSysOutline.updatePageInfo();
+    for (const nav of [window.WriteSysOutline, window.WriteSysZoneIndex]) if (nav) nav.updatePageInfo();
   },
 
   // Optimistic in-place patch (suggest-edit modal close): swap the edited

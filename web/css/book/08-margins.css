@@ -11,8 +11,10 @@
 /* Left-margin document outline navigator. The MIRROR of the right note
    margin: same band width, same gap from the page edge. `left` is set in JS
    (notes.js positionGutters) so it tracks the centered page — don't pin
-   it here. Only shown when there's structure. */
-#outline-margin {
+   it here. Only shown when there's structure. The Zones tab's pane is the
+   same outline (zones for leaves) in the same band, shown while its tab
+   is on. */
+#outline-margin, #zones-margin {
   position: fixed;
   top: calc(142px + var(--tabs-h, 0px)); /* below #manuscript-chrome (HOME_PLAN.md) */
   /* left: set by JS (mirrors the sticky-note gutter). */
@@ -28,8 +30,8 @@
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-#outline-margin::-webkit-scrollbar { width: 0; height: 0; display: none; }
-#outline-margin.has-outline {
+#outline-margin::-webkit-scrollbar, #zones-margin::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#outline-margin.has-outline, #zones-margin.has-outline.pane-on {
   display: block;
 }
 .outline-nav {
@@ -110,7 +112,7 @@
 .outline-chapter .outline-text {
   padding-left: 10px;
 }
-.outline-anchor .outline-text {
+.outline-anchor .outline-text, .outline-zone .outline-text {
   padding-left: 22px;
   font-size: 11px;
   color: #999;

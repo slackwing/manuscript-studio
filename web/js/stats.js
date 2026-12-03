@@ -19,7 +19,8 @@ const WriteSysStats = {
   apiBaseUrl: 'api',
   el: null,
   data: null,       // {enabled, rows, birthday, word_goal} from the API
-  pane: 'outline',  // 'outline' | 'stats'
+  pane: 'outline',  // one of PANES
+  PANES: ['outline', 'zones', 'stats', 'people'],
 
   DAY: 86400000,
   SEASON_MS: 365.25 / 4 * 86400000,
@@ -55,15 +56,17 @@ const WriteSysStats = {
     document.addEventListener('visibilitychange', () => this.onVisible());
 
     const saved = localStorage.getItem('ms_pane');
-    this.setPane(saved === 'stats' || saved === 'people' ? saved : 'outline');
+    this.setPane(this.PANES.includes(saved) ? saved : 'outline');
     this.load();
   },
 
   setPane(pane) {
-    this.pane = (pane === 'stats' || pane === 'people') ? pane : 'outline';
+    this.pane = this.PANES.includes(pane) ? pane : 'outline';
     localStorage.setItem('ms_pane', this.pane);
     const outline = document.getElementById('outline-margin');
     if (outline) outline.classList.toggle('pane-off', this.pane !== 'outline');
+    const zones = document.getElementById('zones-margin');
+    if (zones) zones.classList.toggle('pane-on', this.pane === 'zones');
     this.el.classList.toggle('pane-on', this.pane === 'stats');
     const people = document.getElementById('people-margin');
     if (people) people.classList.toggle('pane-on', this.pane === 'people');
@@ -71,6 +74,10 @@ const WriteSysStats = {
       t.classList.toggle('active', t.dataset.pane === this.pane);
     });
     if (this.pane === 'stats') this.render();
+    // A hidden outline measured nothing while its sibling showed: re-place
+    // its reading-position caret now that it is visible.
+    const nav = { outline: window.WriteSysOutline, zones: window.WriteSysZoneIndex }[this.pane];
+    if (nav && nav.updateCaret) nav.updateCaret();
     if (this.pane === 'people' && window.WriteSysPeople) window.WriteSysPeople.load();
   },
 

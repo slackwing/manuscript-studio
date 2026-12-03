@@ -31,7 +31,7 @@ const WriteSysActions = {
   },
 
   // applyBookPageGates hides book-page chrome the session's actions don't
-  // cover: pane tabs (outline/statistics/people), the settings gear, the
+  // cover: pane tabs (outline/zones/statistics/people), the settings gear, the
   // push container. Re-runs safely; waits for the session bootstrap.
   applyBookPageGates() {
     const id = this.currentManuscriptId();
@@ -44,6 +44,8 @@ const WriteSysActions = {
       if (el) el.style.display = this.has(id, action) ? '' : 'none';
     };
     gate(document.querySelector('#pane-tabs .pane-tab[data-pane="outline"]'), 'see-outline');
+    // Zones are the Quality view's, which is Attention's gate.
+    gate(document.querySelector('#pane-tabs .pane-tab[data-pane="zones"]'), 'see-attention');
     gate(document.querySelector('#pane-tabs .pane-tab[data-pane="stats"]'), 'see-statistics');
     gate(document.querySelector('#pane-tabs .pane-tab[data-pane="people"]'), 'see-others-edits');
     gate(document.getElementById('mc-settings'), 'manage-manuscript');

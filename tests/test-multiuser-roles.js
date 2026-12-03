@@ -201,13 +201,14 @@ async function loginAs(browser, username, password) {
       { timeout: 15000 });
     const gates = await r3Page.evaluate(() => ({
       outline: document.querySelector('#pane-tabs .pane-tab[data-pane="outline"]').style.display,
+      zones: document.querySelector('#pane-tabs .pane-tab[data-pane="zones"]').style.display,
       stats: document.querySelector('#pane-tabs .pane-tab[data-pane="stats"]').style.display,
       people: document.querySelector('#pane-tabs .pane-tab[data-pane="people"]').style.display,
       gear: document.getElementById('mc-settings').style.display,
       push: document.getElementById('push-button-container').style.display,
     }));
-    check('reader UI hides outline/stats/people/gear/push',
-      gates.outline === 'none' && gates.stats === 'none' && gates.people === 'none'
+    check('reader UI hides outline/zones/stats/people/gear/push',
+      gates.outline === 'none' && gates.zones === 'none' && gates.stats === 'none' && gates.people === 'none'
       && gates.gear === 'none' && gates.push === 'none', JSON.stringify(gates));
 
     // ---- modal: revert/redo is OWNERSHIP-gated, review power or not ------

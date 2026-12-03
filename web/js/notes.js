@@ -132,6 +132,7 @@ const WriteSysNotes = {
     const outline = document.getElementById('outline-margin');
     const stats = document.getElementById('stats-margin');
     const people = document.getElementById('people-margin');
+    const zones = document.getElementById('zones-margin');
     const chrome = document.getElementById('manuscript-chrome');
     const positionGutters = () => {
       const gutter = (window.innerWidth - this.SPACING.PAGE_WIDTH) / 2;
@@ -145,6 +146,7 @@ const WriteSysNotes = {
       if (outline) outline.style.left = `${leftBand}px`;
       if (stats) stats.style.left = `${leftBand}px`;
       if (people) people.style.left = `${leftBand}px`;
+      if (zones) zones.style.left = `${leftBand}px`;
       if (chrome) chrome.style.left = `${leftBand}px`;
       // Panes start where the chrome ACTUALLY ends — its height varies (name
       // wraps, push button loads async, tab row), so the old fixed top:142px
@@ -153,13 +155,13 @@ const WriteSysNotes = {
       // inline top would beat it.
       if (window.innerWidth >= this.DESKTOP_MIN_WIDTH && chrome) {
         const bottom = Math.ceil(chrome.getBoundingClientRect().bottom);
-        for (const el of [outline, stats, people]) {
+        for (const el of [outline, zones, stats, people]) {
           if (!el) continue;
           el.style.top = `${bottom}px`;
           el.style.maxHeight = `calc(100vh - ${bottom + 20}px)`;
         }
       } else {
-        for (const el of [outline, stats, people]) {
+        for (const el of [outline, zones, stats, people]) {
           if (!el) continue;
           el.style.top = '';
           el.style.maxHeight = '';

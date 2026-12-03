@@ -97,10 +97,16 @@
     pointer-events: auto;
     z-index: calc(var(--z-raised) + 1);
   }
+  /* Four tabs share the strip (Zones joined 2026-12-03): each takes its
+     share of the width, the tracking tightened so all four fit a 360px
+     phone. */
   #manuscript-chrome .pane-tab {
     display: inline-flex;
     align-items: center;
-    padding: 0 12px;
+    justify-content: center;
+    flex: 1 1 auto;
+    padding: 0 4px;
+    letter-spacing: 0.08em;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;         /* the active rule sits ON the strip's rule */
   }
@@ -109,7 +115,7 @@
 
   /* --- second bar, right two-thirds: the outline (only when there's real
          structure — an outline-less manuscript shows no empty bar) --- */
-  #outline-margin.has-outline {
+  #outline-margin.has-outline, #zones-margin.has-outline {
     display: block !important;
     top: calc(78px + var(--tabs-h, 0px));  /* 52 top bar + 26 tab strip */
     left: 33.333% !important;    /* beat the inline left JS sets for desktop */
@@ -124,12 +130,12 @@
   }
   /* Compact the outline to fit the short bar. The reading-position caret stays
      (outline.js updateActive scrolls the active row into view on overflow). */
-  #outline-margin .outline-nav { font-size: 11px; line-height: 1.35; }
+  :is(#outline-margin, #zones-margin) .outline-nav { font-size: 11px; line-height: 1.35; }
 
-  #outline-margin .outline-part { margin-top: 0.3em; }
+  :is(#outline-margin, #zones-margin) .outline-part { margin-top: 0.3em; }
   /* The caret inherits the nav font-size (now 11px) — too small to spot on a
      phone. Bump it so the reading-position marker is easy to see. */
-  #outline-margin .outline-caret { font-size: 16px; }
+  :is(#outline-margin, #zones-margin) .outline-caret { font-size: 16px; }
 
   /* Stats pane takes the outline's second-bar slot when its tab is active
      (visibility itself is decided by the .pane-on/.pane-off rules at the

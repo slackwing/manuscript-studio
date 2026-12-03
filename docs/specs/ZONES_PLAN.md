@@ -68,7 +68,13 @@ inward (attention grows from the left):
 `edgeX(total) = x0 + (x5 − x0) · total / 5`, with `x0 = W − mR/2` and
 `x5 = mL/2` measured per page.
 
-Vertically a band covers its zone's lines on that page. A zone meets the
+Vertically a band covers its zone's lines on that page, from the sentence its
+glyph opens. A zone typed inside a sentence's own text (a suggested edit:
+`&zone{…} He walked…`) renders its glyph inside that sentence's span, which
+the reading-order walk meets first — so such a sentence is measured in
+pieces: up to the glyph for the zone before, from the glyph on for its own
+(before this, the band began after that sentence, or on the next page when
+it ran across a break). A zone meets the
 zone that closed it at the middle of the gap between them (a line both share
 belongs to the later one, where its glyph is). Across a page break a band
 connects: a zone that runs on to the next page — or meets the next zone
@@ -87,6 +93,20 @@ translucency. A glyph's ink is its tier's hue, solid. Width carries the
 exact total, so colour is a second cue: pale tints behind text cannot be
 told apart reliably on their own, and the tooltip has the numbers.
 
+## The Zones tab
+
+The margin's pane tabs: Outline · **Zones** · Statistics · People. Zones is
+the outline by zone instead of by anchor — parts and chapters as in the
+Outline, and under them "Zone 1", "Zone 2"… in reading order, filed the way
+their glyphs are (a zone written just before a heading lists under it). A
+zone row shows the page its glyph is on (no page count: a zone can end
+mid-page); its tooltip is the glyph's. Clicking a row scrolls to the glyph;
+the reading-position caret follows the scroll like the Outline's.
+
+One implementation: `WriteSysZoneIndex` is an instance of `WriteSysOutline`
+(`outline.js`) with `leaf: 'zone'` and its own element (`#zones-margin`)
+and state. Gated like the glyphs (`see-attention`).
+
 ## Gate
 
 The same as Attention: `see-attention`. Without it the zone renders as the
@@ -101,5 +121,8 @@ the affordance.
   the toggle. Built from `WriteSysPostPagination` after attention.
 - `web/js/render-html.js` — routes zones like anchors; `canSeeZones`.
 - `web/js/layer-toggles.js` — the Quality button; `web/js/icons.js` `quality`.
-- `tests/test-zone-units.js` (Node), `tests/test-quality.js` (page), the
-  golden render corpus's zone cases, `internal/sentence/zone_test.go`.
+- `web/js/outline.js` — the Zones tab (`buildOutline(…, 'zone')`,
+  `WriteSysZoneIndex`); `stats.js` `setPane` switches the panes.
+- `tests/test-zone-units.js` (Node), `tests/test-outline-units.js` (the
+  zone outline), `tests/test-quality.js` (page), the golden render
+  corpus's zone cases, `internal/sentence/zone_test.go`.

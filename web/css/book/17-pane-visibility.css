@@ -5,6 +5,7 @@
    `#stats-margin.pane-on { … }` by source order (equal specificity).
    ============================================================ */
 #outline-margin.pane-off { display: none !important; }
+#zones-margin:not(.pane-on) { display: none !important; }
 #stats-margin.pane-on { display: block !important; }
 
 /* Manuscript create/settings modal (MANUSCRIPT_LIFECYCLE_PLAN §2, §4) —

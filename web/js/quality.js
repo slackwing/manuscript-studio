@@ -209,6 +209,38 @@ const WriteSysQuality = {
     const HEADING = '.cmd-chapter, .cmd-part, .cmd-title';
     const zones = [];
     let open = null;
+    const add = (zone, rects) => {
+      for (const r of rects) {
+        if (r.width <= 1 || r.height <= 1) continue;
+        const pi = pageOf(r.left + r.width / 2, r.top + r.height / 2);
+        if (pi < 0) continue;
+        const s = scaleOf(pi);
+        const top = (r.top - pageRects[pi].top) / s;
+        const bottom = top + r.height / s;
+        const box = zone.boxes.get(pi);
+        if (box) {
+          box.top = Math.min(box.top, top);
+          box.bottom = Math.max(box.bottom, bottom);
+        } else {
+          zone.boxes.set(pi, { top, bottom });
+        }
+      }
+    };
+    // A zone typed INSIDE a sentence's text (a suggested edit: "&zone{…}
+    // He walked…") puts its glyph inside that sentence's span, and
+    // document order visits the span first — so such a sentence is
+    // measured in pieces: up to its first zone glyph for the zone already
+    // open, and from each glyph to the next (or the end) for the zone that
+    // glyph opens (2026-12-03: the band began after the sentence, or on
+    // the next page when the sentence ran across a break).
+    const piece = (host, from, to) => {
+      const range = document.createRange();
+      if (from) range.setStartAfter(from); else range.setStart(host, 0);
+      if (to) range.setEndBefore(to); else range.setEnd(host, host.childNodes.length);
+      return range.getClientRects();
+    };
+    const nextGlyphIn = (host, after) => [...host.querySelectorAll('.cmd-zone-glyph')]
+      .find((g) => after.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) || null;
     const sel = ['.cmd-zone-glyph', '.sentence', ...HEADING.split(', ')]
       .map((s) => `.pagedjs_pages ${s}`).join(', ');
     for (const el of document.querySelectorAll(sel)) {
@@ -217,6 +249,8 @@ const WriteSysQuality = {
         const spec = this.spec([el.dataset.scores || '', ...(el.dataset.notes ? [el.dataset.notes] : [])]);
         open = { el, spec, boxes: new Map(), closedBy: 'end' };
         zones.push(open);
+        const host = el.parentElement && el.parentElement.closest('.sentence');
+        if (host && !host.closest(HEADING)) add(open, piece(host, el, nextGlyphIn(host, el)));
         continue;
       }
       if (el.matches(HEADING)) {
@@ -225,21 +259,8 @@ const WriteSysQuality = {
         continue;
       }
       if (!open || el.closest(HEADING) || el.matches('.fn-body, .fn-call, .cmd-anchor-glyph')) continue;
-      for (const r of el.getClientRects()) {
-        if (r.width <= 1 || r.height <= 1) continue;
-        const pi = pageOf(r.left + r.width / 2, r.top + r.height / 2);
-        if (pi < 0) continue;
-        const s = scaleOf(pi);
-        const top = (r.top - pageRects[pi].top) / s;
-        const bottom = top + r.height / s;
-        const box = open.boxes.get(pi);
-        if (box) {
-          box.top = Math.min(box.top, top);
-          box.bottom = Math.max(box.bottom, bottom);
-        } else {
-          open.boxes.set(pi, { top, bottom });
-        }
-      }
+      const inner = el.querySelector('.cmd-zone-glyph');
+      add(open, inner ? piece(el, null, inner) : el.getClientRects());
     }
     return { pages, pageRects, scaleOf, zones };
   },

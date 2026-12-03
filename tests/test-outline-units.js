@@ -67,5 +67,39 @@ check('one sentence carrying two headings: each row knows which heading it is',
 check('the outline is of the book as you see it: a suggestion replaces its sentence',
   tree(build(['&chapter{Old}', 'Prose.'], { s0: '&chapter{New}' })).chapters, [{ New: [] }]);
 
+// ---- the Zones tab: the same outline, zones for leaves ----
+const zbuild = (texts, sug) => JSON.parse(JSON.stringify(O.buildOutline(texts.map((text, i) => ({ id: 's' + i, text })), sug || {}, cmd, 'zone')));
+const ztree = (o) => ({
+  parts: o.parts.map((p) => ({ [p.label]: { chapters: p.chapters.map((c) => ({ [c.label]: c.anchors.map((a) => a.description) })), zones: p.anchors.map((a) => a.description) } })),
+  chapters: o.top_chapters.map((c) => ({ [c.label]: c.anchors.map((a) => a.description) })),
+  zones: o.top_anchors.map((a) => a.description),
+});
+
+check('zones number in reading order and file under their chapters; anchors stay out',
+  ztree(zbuild(['&chapter{One}', 'Prose.', '&zone{2,2,1}', 'Prose.', '&anchor{Here}', 'Prose.', '&zone{1,1,0}{notes}', 'Prose.', '&chapter{Two}', '\n\n&zone{3,3,1}', 'Prose.'])).chapters,
+  [{ One: ['Zone 1', 'Zone 2'] }, { Two: ['Zone 3'] }]);
+
+check('a zone right before a heading belongs to THAT heading, as its glyph does',
+  ztree(zbuild(['&chapter{One}', 'Prose.', '&zone{2,2,1}', '&chapter{Two}', 'Prose.'])).chapters,
+  [{ One: [] }, { Two: ['Zone 1'] }]);
+
+check('an inline zone (mid-paragraph) lists like its own-line twin',
+  ztree(zbuild(['&chapter{One}', 'Before. &zone{3,3,1} After.'])).chapters, [{ One: ['Zone 1'] }]);
+
+check('parts, top-level chapters and zones before any heading',
+  ztree(zbuild(['&zone{1}', 'Prose.', '&chapter{Prologue}', '&part{One}', '&zone{2}', 'Prose.', '&chapter{A}', '&zone{3}', 'Prose.'])),
+  { parts: [{ One: { chapters: [{ A: ['Zone 3'] }], zones: ['Zone 2'] } }], chapters: [{ Prologue: [] }], zones: ['Zone 1'] });
+
+check('a zone row carries its number, its scores and its sentence',
+  zbuild(['&chapter{One}', '&zone{2,3,1}{the rhythm}', 'Prose.']).top_chapters[0].anchors,
+  [{ description: 'Zone 1', zone: 1, args: ['2,3,1', 'the rhythm'], sentence_id: 's1' }]);
+
+check('a suggested zone counts; a suggested removal drops it',
+  ztree(zbuild(['&chapter{One}', 'Prose.', '&zone{1}', 'Prose.'], { s1: 'Prose. &zone{2} More.', s2: '' })).chapters, [{ One: ['Zone 1'] }]);
+
+check('a zone alone on its line is not prose: an anchor before it still crosses the heading',
+  tree(build(['&chapter{One}', 'Prose.', '&anchor{Night}', '&zone{2,2,1}', '&chapter{Two}', 'Prose.'])).chapters,
+  [{ One: [] }, { Two: ['Night'] }]);
+
 console.log(failed ? '\n❌ Test failed' : '\n✅ Test passed');
 process.exit(failed ? 1 : 0);
