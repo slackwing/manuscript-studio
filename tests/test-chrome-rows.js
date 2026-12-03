@@ -62,7 +62,7 @@ const { TEST_URL, loginAsTestUser, waitForPagination, cleanupTestAnnotations } =
       const p = await probe();
       check(`${label}: row 1 = settings · daily · push · view`, JSON.stringify(p.rows[0]) === JSON.stringify(['mc-settings', 'mc-daily', 'push-btn', 'view-btn']), JSON.stringify(p.rows[0]));
       check(`${label}: row 2 = first suggested edit · accept`, JSON.stringify(p.rows[1]) === JSON.stringify(['first-edit-btn', 'accept-btn']), JSON.stringify(p.rows[1]));
-      check(`${label}: row 3 = markers · attention · footnotes`, JSON.stringify(p.rows[2]) === JSON.stringify(['mc-markers', 'mc-attention', 'mc-footnotes']), JSON.stringify(p.rows[2]));
+      check(`${label}: row 3 = markers · attention · quality · footnotes`, JSON.stringify(p.rows[2]) === JSON.stringify(['mc-markers', 'mc-attention', 'mc-quality', 'mc-footnotes']), JSON.stringify(p.rows[2]));
       check(`${label}: rows stack top to bottom inside the chrome`, p.stacked && p.rowsInsideChrome, JSON.stringify({ stacked: p.stacked, inside: p.rowsInsideChrome }));
       check(`${label}: every row is centered`, p.centered.every((c) => c.ok), JSON.stringify(p.centered));
       check(`${label}: layout mode as expected`, p.mobile === (width <= 1239));

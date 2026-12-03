@@ -94,6 +94,13 @@
         '<path class="ic-fill" d="M1.5 13.2C4.3 13.2 5.9 3.2 8 3.2s3.7 10 6.5 10z" fill="currentColor" fill-opacity=".22" stroke="none"/>'
         + '<path d="M1.5 13.2C4.3 13.2 5.9 3.2 8 3.2s3.7 10 6.5 10"/><path d="M1.5 13.5h13"/>');
     },
+    // Quality — one bar per zone, grown in from the right edge (the Quality
+    // view toggle; quality.js draws the real bands).
+    quality(size) {
+      const bar = (x, y) => `<rect class="ic-fill" x="${x}" y="${y}" width="${14.5 - x}" height="2.2" rx=".6" fill="currentColor" fill-opacity=".22"/>`;
+      return svg(size, '0 0 16 16', 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"',
+        bar(2.5, 2.2) + bar(8.5, 6.9) + bar(5, 11.6) + '<path d="M14.5 1v14"/>');
+    },
     // Diamond — the beacon / marker glyph (marker-symbols' default shape,
     // same 9:13 proportion), as the markers view toggle.
     diamond(size) {

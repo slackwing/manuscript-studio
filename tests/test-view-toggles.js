@@ -1,4 +1,4 @@
-// View toggles e2e: markers · attention · footnotes — the chrome's third
+// View toggles e2e: markers · attention · quality · footnotes — the chrome's third
 // row (layer-toggles.js; the statistics pane until 2026-11-25). Every load starts with markers OFF and footnotes on; a
 // released layer is stripped from the page HTML and Paged.js re-paginates
 // without it (renderer.setLayerHidden) — notes give their space back to
@@ -97,8 +97,8 @@ const check = (name, ok, detail = '') => {
 
   // Every load starts with markers OFF and footnotes on.
   const start = await state();
-  check('three toggles in order: markers · attention · footnotes',
-    JSON.stringify(start.order) === JSON.stringify(['mc-markers', 'mc-attention', 'mc-footnotes']),
+  check('four toggles in order: markers · attention · quality · footnotes',
+    JSON.stringify(start.order) === JSON.stringify(['mc-markers', 'mc-attention', 'mc-quality', 'mc-footnotes']),
     JSON.stringify(start.order));
   check('the toggle row is centered in the chrome', start.centered.ok === true, JSON.stringify(start.centered));
   check('defaults: markers released, footnotes pressed',

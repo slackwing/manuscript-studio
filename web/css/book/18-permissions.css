@@ -157,4 +157,9 @@
    documented there. */
 .attention-overlay { display: none; }
 html.attention-held .attention-overlay { display: block; }
+/* Zone bands (quality.js): shown while the Quality toggle is pinned. Holding
+   Tab peeks at attention, so attention wins while it is held. */
+.quality-overlay { display: none; }
+html.quality-held .quality-overlay { display: block; }
+html.attention-held .quality-overlay { display: none; }
 

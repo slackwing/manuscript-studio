@@ -112,6 +112,7 @@ p.has-anchor-margin {
      guess for final position. */
   left: calc(-0.5in - 22px);
   width: max-content; /* the box hugs the ⚓ so pinning its edge is exact */
+  text-indent: 0; /* an indented paragraph's indent would widen the box */
   top: 0;
   font-size: 0.9em;
   line-height: inherit;
@@ -139,6 +140,16 @@ p.has-anchor-margin {
 .sentence.cmd-anchor-glyph.cmd-anchor-margin:hover {
   background: none !important;
 }
+/* Zone glyph (quality.js): anchor family — it rides the left margin at its
+   line and stacks beside an anchor's ⚓. Grey at rest; while the Quality view
+   is on it wears its tier's ink (--zone-ink, set by quality.js). */
+.cmd-zone-glyph svg {
+  display: inline-block;
+  vertical-align: -0.12em;
+}
+html.quality-held .cmd-zone-glyph { color: var(--zone-ink, #b3b8bd); }
+.cmd-zone-glyph[data-zone-tier="unscored"] { opacity: 0.6; }
+
 /* paged.js crops each sheet (overflow: hidden) — Firefox clips the gutter
    glyphs to a sliver at the page edge. Content never reaches the sheet edge
    (0.5in page margins), so releasing the crop only frees the gutter. */

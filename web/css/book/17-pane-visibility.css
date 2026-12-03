@@ -91,6 +91,9 @@
 #mc-attention:hover:not(:disabled) .ic-fill,
 #mc-attention[aria-pressed="true"] .ic-fill { fill: #3fae4a; fill-opacity: .55; }
 #mc-attention[aria-pressed="true"] .ic-fill { fill: #8fe09a; fill-opacity: .8; }
+/* Quality: the bands go green the same way. */
+#mc-quality:hover:not(:disabled) .ic-fill { fill: #3fae4a; fill-opacity: .55; }
+#mc-quality[aria-pressed="true"] .ic-fill { fill: #8fe09a; fill-opacity: .8; }
 .mc-btn.mc-toggle:disabled { opacity: 1; color: #a8a08c; cursor: default; }
 .mc-btn.mc-toggle[aria-pressed="true"]:disabled { color: #c9c1ad; }
 .mc-btn.mc-toggle:disabled > * { visibility: hidden; }

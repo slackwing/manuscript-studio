@@ -5,11 +5,12 @@
 // the same cases against the lifted pure renderer. Synthetic text only.
 //
 // A case: { name, sentences: [{id, text}], sug: {id: text}, rows: {id:
-// {user_id}}, stale: {id: [..]}, viewer, gates: {markers, glyphs},
+// {user_id}}, stale: {id: [..]}, viewer, gates: {markers, glyphs, zones},
 // markerMap: {slug: {symbol, attention}}, slugMap: {slug: sentenceId} }.
 const s = (id, text) => ({ id, text });
 const ALL = { markers: true, glyphs: true };
 const NONE = { markers: false, glyphs: false };
+const ZONES = { markers: false, glyphs: false, zones: true };
 
 module.exports = [
   // ---- paragraphs and breaks ----
@@ -70,5 +71,14 @@ module.exports = [
   { name: 'a suggested marker leaves only its data span without the gate', sentences: [s('a', 'A plain point.')], sug: { a: 'A plain &marker#twist{strong}point.' }, gates: NONE },
   { name: 'a removed marker in a diff', sentences: [s('a', 'A &marker#twist point.')], sug: { a: 'A point.' }, gates: ALL },
   { name: 'a suggested fix displays even in a diff', sentences: [s('a', 'Draft text.')], sug: { a: 'Draft &fix{tighten} text.' }, gates: NONE },
+  // ---- zones (quality.js) ----
+  { name: 'a zone alone rides the next paragraph\'s margin', sentences: [s('a', 'One.'), s('b', '\n\n&zone{2,2,1}{The <rhythm> & "pace"}'), s('c', '\n\tTwo.')], gates: ZONES },
+  { name: 'a zone beside an anchor', sentences: [s('a', 'One.'), s('b', '\n\n&anchor#here{Here}'), s('z', '&zone{1,1,0}'), s('c', '\n\tTwo.')], gates: ZONES },
+  { name: 'a zone mid-paragraph', sentences: [s('a', 'One.'), s('z', '&zone{3,3,1}'), s('c', 'Two.')], gates: ZONES },
+  { name: 'a zone inside a sentence', sentences: [s('a', 'One &zone{0,0,0} two.')], gates: ZONES },
+  { name: 'an unscored zone', sentences: [s('z', '&zone{a,b}'), s('c', 'Two.')], gates: ZONES },
+  { name: 'a suggested zone change', sentences: [s('a', 'One.'), s('z', '&zone{1,1,0}'), s('c', 'Two.')], sug: { z: '&zone{2,2,1}' }, gates: ZONES },
+  { name: 'a zone added in a prose suggestion', sentences: [s('a', 'One two.')], sug: { a: 'One &zone{2,3,0} two.' }, gates: ZONES },
+  { name: 'zones are invisible without the gate', sentences: [s('a', 'One.'), s('b', '\n\n&zone{2,2,1}'), s('c', '\n\tTwo &zone{1,0,0} three.')], gates: NONE },
   { name: 'escaped command text in slugs and labels', sentences: [s('c', '&chapter#c-1{A "quoted" <b>name</b> & more}{Label & co}'), s('x', '\n\nProse.')] },
 ];

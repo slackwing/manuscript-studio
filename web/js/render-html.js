@@ -166,7 +166,7 @@ const WriteSysRenderHTML = {
           // starts) is ordinary prose — it collapses and diffs.
           && !(cmdLib.findInline ? cmdLib.findInline(effective) : [])
             .some((c) => {
-              if (c.kind !== 'anchor' && c.kind !== 'sketch' && c.kind !== 'end') return false;
+              if (c.kind !== 'anchor' && c.kind !== 'sketch' && c.kind !== 'end' && c.kind !== 'zone') return false;
               const chars = Array.from(effective);
               const before = chars.slice(0, c.start).join('');
               const after = chars.slice(c.end).join('');
@@ -234,6 +234,17 @@ const WriteSysRenderHTML = {
           if (html) out.push(html);
           continue;
         }
+        // A zone alone (its own sentence, or a block of one) is anchor
+        // family too: a margin glyph on the next paragraph, its break
+        // carried over (quality.js).
+        if (f.kind === 'prose' && cmdLib) {
+          const z = this.zoneOnly(f.text);
+          if (z) {
+            pendingMarginGlyphs.push({ cmd: z, id, changed });
+            pendingCarriedCls = strongestCls(pendingCarriedCls, this.markerClass(f.marker));
+            continue;
+          }
+        }
         // Prose fragment. TRAILING inline anchors/sketches (the tight
         // canonize form leaves "…prev.\n&sketch#id{label}" at a piece's end)
         // introduce what FOLLOWS — promote them to the next paragraph's
@@ -249,7 +260,7 @@ const WriteSysRenderHTML = {
             const chars = Array.from(pieceText);
             const tail = chars.slice(last.end).join('');
             if (tail.trim() !== '') break; // genuinely mid-text — leave inline
-            if (last.kind === 'anchor' || last.kind === 'sketch') {
+            if (last.kind === 'anchor' || last.kind === 'sketch' || last.kind === 'zone') {
               promotedGlyphs.push({ cmd: last, id, changed: suggestion !== undefined });
             } else if (last.kind !== 'end') {
               break; // references/placeholders stay in the flow
@@ -489,6 +500,7 @@ const WriteSysRenderHTML = {
   // its own quiet ⚓ line). The span carries the sentence id so the anchor is
   // hoverable/annotatable like any fragment.
   anchorGlyphHTML(cmd, id, changed, margin) {
+    if (cmd.kind === 'zone') return this.zoneGlyphHTML(cmd, { id, changed, inline: !margin });
     const label = (cmd.args && cmd.args[0]) || '';
     const titleAttr = label ? ` title="${escapeHTML(label)}"` : '';
     const chCls = changed ? ' cmd-suggested' : '';
@@ -501,6 +513,26 @@ const WriteSysRenderHTML = {
       return `<span class="sentence cmd-anchor-glyph cmd-sketch-glyph${marginCls}${chCls}" data-sentence-id="${escapeHTML(id)}"${slugAttr}${titleAttr} aria-label="sketch">${icon}</span>`;
     }
     return `<span class="sentence cmd-anchor-glyph${marginCls}${chCls}" data-sentence-id="${escapeHTML(id)}"${slugAttr}${titleAttr} aria-label="anchor">⚓</span>`;
+  },
+
+  // zoneOnly(text): the parsed &zone when a fragment's text is nothing but
+  // one zone command (after its leading marker), else null.
+  zoneOnly(text) {
+    const t = this.stripLeadingMarker(text).trim();
+    const cmd = window.WriteSysCommand && window.WriteSysCommand.parse(t);
+    return cmd && cmd.kind === 'zone' && cmd.raw === t ? cmd : null;
+  },
+
+  // zoneGlyphHTML: the zone's glyph (quality.js owns it) for eyes that can
+  // see quality; for anyone else the invisible span every unknown command
+  // gets.
+  zoneGlyphHTML(cmd, o = {}) {
+    const Q = window.WriteSysQuality;
+    if (!Q || !this.canSeeZones()) {
+      const args = cmd.args && cmd.args.length ? ` data-args="${escapeHTML(cmd.args.join(''))}"` : '';
+      return `<span class="inline-cmd" data-kind="zone"${args} aria-hidden="true"></span>`;
+    }
+    return Q.glyphHTML(cmd, o);
   },
 
   // HTML escaping uses the shared escapeHTML from text-markers.js (loaded
@@ -559,6 +591,12 @@ const WriteSysRenderHTML = {
       && window.WriteSysActions.has(window.WriteSysActions.currentManuscriptId(), 'see-markers')
       && window.WriteSysMarkerSymbols && window.WriteSysMarkerSymbols.display);
   },
+  // Zones are scored by the author; they show with the Quality view's gate,
+  // which is Attention's.
+  canSeeZones() {
+    return !!(window.WriteSysActions
+      && window.WriteSysActions.has(window.WriteSysActions.currentManuscriptId(), 'see-attention'));
+  },
   canSeeCommandGlyphs() {
     return !!(window.WriteSysActions
       && window.WriteSysActions.has(window.WriteSysActions.currentManuscriptId(), 'manage-suggestions'));
@@ -599,6 +637,11 @@ const WriteSysRenderHTML = {
       // fix-me the author can SEE without hunting a note.
       const content = (c.args || []).join('');
       return `<span class="cmd-fix" title="fix">${this.emphasize(escapeHTML(content))}</span>`;
+    }
+    if (c.kind === 'zone') {
+      // A zone opening mid-paragraph: its glyph rides the margin at its own
+      // line (in the prose on a surface with no margin).
+      return this.zoneGlyphHTML(c, { inline: !!opts.inline, changed: opts.diff === 'added' });
     }
     if (c.unknown) {
       // Unknown command (generic grammar, e.g. &marker{tag}): commands are
@@ -723,7 +766,9 @@ const WriteSysRenderHTML = {
       const cmd = window.WriteSysCommand && window.WriteSysCommand.parse(unescape(m));
       if (!cmd || cmd.raw !== unescape(m)) return m; // not a command → literal
       if (!cmd.unknown && !INLINE_KINDS[cmd.kind]) return m; // block kind mid-prose → literal
-      if (cmd.unknown && diffState && cmd.kind !== 'fix') { // &fix DISPLAYS, even in diffs
+      // &fix DISPLAYS, even in diffs; a suggested &zone shows as a zone.
+      const displays = cmd.kind === 'fix' || (cmd.kind === 'zone' && diffState === 'added');
+      if (cmd.unknown && diffState && !displays) {
         const isMarker = cmd.kind === 'marker' || cmd.kind === 'mark';
         // A SUGGESTED marker carries the same data-kind/data-slug/data-args
         // as a committed one, plus data-diff, so the attention envelope
@@ -757,7 +802,7 @@ const WriteSysRenderHTML = {
       return this.renderInlineCommand({
         kind: cmd.kind, slug: cmd.slug, slugs: cmd.slugs, notes: cmd.args[0] || '',
         args: cmd.args, raw: cmd.raw, unknown: !!cmd.unknown,
-      }, opts);
+      }, diffState ? { ...opts, diff: diffState } : opts);
     });
   },
 };

@@ -40,7 +40,8 @@ const update = process.env.MS_UPDATE_GOLDEN === '1';
           S.staleBySentence = c.stale || {};
           S.viewer = c.viewer || '';
           A.has = (mid, action) => (action === 'see-markers' ? gates.markers
-            : action === 'manage-suggestions' ? gates.glyphs : saved.has.call(A, mid, action));
+            : action === 'manage-suggestions' ? gates.glyphs
+              : action === 'see-attention' ? !!gates.zones : saved.has.call(A, mid, action));
           MS.display = !!gates.markers;
           MS.map = c.markerMap || {};
           if (O) O.slugMap = c.slugMap || {};

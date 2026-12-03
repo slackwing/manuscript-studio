@@ -20,6 +20,7 @@ const WriteSysCheatsheet = {
         '&anchor#<slug>{[<label>]}',
         '&placeholder[#<slug>]{sentences|paragraphs}[{xs|s|m|l|xl|xxl|xxxl}][{<label>}]',
         '&sketch#<id>{[<text>]} … &end#<id>',
+        '&zone{<n>,<n>,<n>}[{<notes>}]',
       ],
     },
     {

@@ -107,6 +107,8 @@ FAST_TESTS=(
   test-attention-units
   test-render-units
   test-attention
+  test-zone-units
+  test-quality
   test-footnotes
   test-view-toggles
   test-copy-selection

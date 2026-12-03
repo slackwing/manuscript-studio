@@ -50,6 +50,10 @@
       if (window.WriteSysAttention) {
         window.WriteSysAttention.rebuild();
       }
+      // Zone bands (quality.js), from the same final geometry.
+      if (window.WriteSysQuality) {
+        window.WriteSysQuality.rebuild();
+      }
 
       // Suppress the folio (page number) on title/part divider pages: a
       // page whose content is a &title or &part heading is a book-style

@@ -1,0 +1,228 @@
+// Zones and the Quality view e2e (docs/specs/ZONES_PLAN.md): real pagination,
+// real overlays. Injects a two-chapter manuscript with four zones — one
+// beside an anchor, one opening mid-paragraph, one running across pages —
+// and checks the margin glyphs, the numbering, the Quality toggle (and its
+// exclusivity with Attention), each band's reach, the seams between zones,
+// the chapter break that ends one, and the see-attention gate.
+const { chromium } = require('playwright');
+const { TEST_URL, loginAsTestUser, waitForPagination, paginationStamp, waitForRepagination } = require('./test-utils');
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? '✓' : '✗'} ${name}${!ok && detail !== '' ? ` (${detail})` : ''}`);
+  if (!ok) failed++;
+};
+
+// Synthetic text only (H2).
+const P = (tag, n, first = '\n\t') => Array.from({ length: n }, (_, i) => ({
+  id: `${tag}-${i}`,
+  text: `${i === 0 ? first : ''}Sentence ${tag} ${i} walks the reader a little further down the long lane.`,
+}));
+const S = (id, text) => [{ id, text }];
+const SENTENCES = [
+  ...S('c1', '&chapter#one{1}{One}'),
+  ...P('u1', 5, '\n\n'),                      // before any zone: no band
+  ...S('z1', '\n\n&zone{2,2,1}{the rhythm}'),  // 5 → middle of the left margin
+  ...P('p1', 8), ...P('p2', 6),
+  ...S('a1', '\n\n&anchor#mid{Middle}'),
+  ...S('z2', '&zone{0,0,0}'),                  // 0 → middle of the right margin
+  ...P('p3', 5),
+  ...S('z3', '&zone{3,3,1}'),                  // 7, opening mid-paragraph
+  ...P('p4', 6, ''),
+  ...S('c2', '\n\n&chapter#two{2}{Two}'),      // ends zone 3
+  ...P('u2', 4, '\n\n'),                      // after the break, before zone 4: no band
+  ...S('z4', '\n\n&zone{1,1,1}'),              // 3, long enough to cross a page
+  ...P('p5', 30), ...P('p6', 30),
+];
+
+const render = async (page) => {
+  const prev = await paginationStamp(page);
+  await page.evaluate(async (sentences) => {
+    const R = window.WriteSysRenderer;
+    R.currentSentences = sentences.map((s) => ({ ...s, sentence_id: s.id }));
+    R.sentenceMap = Object.fromEntries(sentences.map((s) => [s.id, s.text]));
+    await R.renderManuscript();
+  }, SENTENCES);
+  await waitForRepagination(page, prev);
+};
+
+// Everything measured in a page's own unscaled coordinates — the space the
+// overlay SVG draws in.
+const measure = (page) => page.evaluate(() => {
+  const pages = [...document.querySelectorAll('.pagedjs_pages .pagedjs_page')];
+  const local = (pi, r) => {
+    const pr = pages[pi].getBoundingClientRect();
+    const s = pr.width / pages[pi].offsetWidth;
+    return { top: (r.top - pr.top) / s, bottom: (r.bottom - pr.top) / s, left: (r.left - pr.left) / s, right: (r.right - pr.left) / s };
+  };
+  const pageIdx = (el) => pages.indexOf(el.closest('.pagedjs_page'));
+  const geo = pages.map((p, pi) => {
+    const area = p.querySelector('.pagedjs_area');
+    const a = local(pi, area.getBoundingClientRect());
+    return { W: p.offsetWidth, mL: a.left, mR: p.offsetWidth - a.right };
+  });
+  const bands = [...document.querySelectorAll('.quality-overlay path')].map((path) => {
+    const pts = [...path.getAttribute('d').matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+    return {
+      zone: +path.dataset.zone, total: +path.dataset.total, page: pageIdx(path),
+      fill: path.getAttribute('fill'),
+      minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])),
+      top: Math.min(...pts.map((p) => p[1])), bottom: Math.max(...pts.map((p) => p[1])),
+    };
+  });
+  const lines = (prefix) => [...document.querySelectorAll(`.pagedjs_pages .sentence[data-sentence-id^="${prefix}-"]`)]
+    .flatMap((el) => [...el.getClientRects()].filter((r) => r.height > 1).map((r) => ({ page: pageIdx(el), ...local(pageIdx(el), r) })));
+  const glyphs = [...document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph')].map((g) => {
+    const pi = pageIdx(g);
+    const sheet = pages[pi].getBoundingClientRect();
+    const r = g.getBoundingClientRect();
+    return { id: g.dataset.sentenceId, title: g.title, page: pi, box: local(pi, r), outsideSheet: r.right <= sheet.left + 0.5, color: getComputedStyle(g).color };
+  });
+  const anchor = document.querySelector('.pagedjs_pages .cmd-anchor-glyph[data-slug="mid"]');
+  const heading2 = document.querySelector('.pagedjs_pages .cmd-chapter[data-slug="two"]');
+  return {
+    geo, bands, glyphs,
+    anchor: anchor && { page: pageIdx(anchor), box: local(pageIdx(anchor), anchor.getBoundingClientRect()) },
+    heading2: heading2 && { page: pageIdx(heading2), box: local(pageIdx(heading2), heading2.getBoundingClientRect()) },
+    lines: { u1: lines('u1'), u2: lines('u2'), p1: lines('p1'), p4: lines('p4'), p5: lines('p5'), p6: lines('p6') },
+    overlayDisplay: [...document.querySelectorAll('.quality-overlay')].map((o) => getComputedStyle(o).display),
+  };
+});
+
+const state = (page) => page.evaluate(() => ({
+  held: document.documentElement.classList.contains('quality-held'),
+  attnHeld: document.documentElement.classList.contains('attention-held'),
+  quality: document.getElementById('mc-quality') && document.getElementById('mc-quality').getAttribute('aria-pressed'),
+  attention: document.getElementById('mc-attention') && document.getElementById('mc-attention').getAttribute('aria-pressed'),
+  qDisplay: (document.querySelector('.quality-overlay') && getComputedStyle(document.querySelector('.quality-overlay')).display),
+  aDisplay: (document.querySelector('.attention-overlay') && getComputedStyle(document.querySelector('.attention-overlay')).display),
+}));
+
+(async () => {
+  console.log('=== zones · Quality view e2e ===\n');
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  await loginAsTestUser(page);
+  await page.goto(TEST_URL);
+  await waitForPagination(page);
+  await render(page);
+  await page.waitForFunction(() => document.querySelectorAll('.quality-overlay').length > 0, null, { timeout: 30000, polling: 100 });
+
+  let m = await measure(page);
+
+  // ---- glyphs ----
+  check('one glyph per zone, numbered in reading order with the sum and notes',
+    JSON.stringify(m.glyphs.map((g) => g.title)) === JSON.stringify([
+      'Zone 1 · 2 + 2 + 1 = 5\nthe rhythm', 'Zone 2 · 0 + 0 + 0 = 0', 'Zone 3 · 3 + 3 + 1 = 7', 'Zone 4 · 1 + 1 + 1 = 3']),
+    JSON.stringify(m.glyphs.map((g) => g.title)));
+  check('the glyphs sit in the left gutter, off the sheet (where anchors go)',
+    m.glyphs.every((g) => g.outsideSheet), JSON.stringify(m.glyphs.map((g) => g.box)));
+  const g2 = m.glyphs[1];
+  check('a zone beside an anchor: same line, side by side, not overlapping',
+    m.anchor && m.anchor.page === g2.page && Math.abs(m.anchor.box.top - g2.box.top) < 8
+    && (m.anchor.box.right <= g2.box.left + 0.5 || g2.box.right <= m.anchor.box.left + 0.5),
+    JSON.stringify({ anchor: m.anchor && m.anchor.box, zone: g2.box }));
+  const g3 = m.glyphs[2];
+  const p4first = m.lines.p4[0];
+  check('a zone opening mid-paragraph puts its glyph at its own line',
+    p4first && g3.page === p4first.page && g3.box.top >= p4first.top - 6 && g3.box.top <= p4first.bottom,
+    JSON.stringify({ glyph: g3.box, line: p4first }));
+  check('the outline does not list zones',
+    await page.evaluate(() => !/zone/i.test((document.querySelector('#outline-container, .outline') || {}).textContent || '')));
+
+  // ---- the toggle ----
+  const order = await page.evaluate(() => [...document.querySelectorAll('#mc-row-3 .mc-toggle')].map((b) => b.id));
+  check('Quality sits between Attention and Footnotes',
+    order.indexOf('mc-quality') === order.indexOf('mc-attention') + 1
+    && order.indexOf('mc-footnotes') === order.indexOf('mc-quality') + 1, JSON.stringify(order));
+  check('ready once the bands are built', await page.evaluate(() => !document.getElementById('mc-quality').disabled));
+  check('bands hidden until Quality is on', m.overlayDisplay.length > 0 && m.overlayDisplay.every((d) => d === 'none'), JSON.stringify(m.overlayDisplay));
+
+  await page.click('#mc-quality');
+  let st = await state(page);
+  check('Quality on: bands shown, button pressed', st.held && st.qDisplay === 'block' && st.quality === 'true', JSON.stringify(st));
+  m = await measure(page);
+  check('while Quality is on each glyph wears its tier\'s ink',
+    JSON.stringify(m.glyphs.map((g) => g.color)) === JSON.stringify(['rgb(46, 139, 87)', 'rgb(192, 57, 43)', 'rgb(46, 139, 87)', 'rgb(201, 154, 6)']),
+    JSON.stringify(m.glyphs.map((g) => g.color)));
+
+  await page.click('#mc-attention');
+  st = await state(page);
+  check('Attention on releases Quality', !st.held && st.attnHeld && st.quality === 'false' && st.attention === 'true'
+    && st.qDisplay === 'none', JSON.stringify(st));
+  await page.click('#mc-quality');
+  st = await state(page);
+  check('Quality on releases Attention', st.held && !st.attnHeld && st.quality === 'true' && st.attention === 'false'
+    && st.aDisplay === 'none' && st.qDisplay === 'block', JSON.stringify(st));
+  await page.keyboard.down('Tab');
+  await page.waitForFunction(() => document.documentElement.classList.contains('attention-held'), null, { polling: 100 });
+  st = await state(page);
+  check('holding Tab peeks at attention over the bands', st.aDisplay === 'block' && st.qDisplay === 'none', JSON.stringify(st));
+  await page.keyboard.up('Tab');
+  await page.waitForFunction(() => !document.documentElement.classList.contains('attention-held'), null, { polling: 100 });
+  st = await state(page);
+  check('releasing Tab brings the bands back', st.held && st.qDisplay === 'block', JSON.stringify(st));
+
+  // ---- the bands ----
+  const near = (a, b, tol = 3) => Math.abs(a - b) <= tol;
+  const zoneBands = (z) => m.bands.filter((b) => b.zone === z);
+  const reach = (b) => { const g = m.geo[b.page]; return { W: g.W, mL: g.mL, mR: g.mR, x0: g.W - g.mR / 2, x5: g.mL / 2 }; };
+  const b1 = zoneBands(1)[0];
+  const b2 = zoneBands(2)[0];
+  const b3 = zoneBands(3);
+  const b4 = zoneBands(4);
+  check('every band grows from the sheet\'s right edge', m.bands.every((b) => near(b.maxX, m.geo[b.page].W, 0.01)));
+  check('total 5 reaches the middle of the left margin (±the wave)', b1 && near(b1.minX, reach(b1).x5), JSON.stringify({ b1, r: b1 && reach(b1) }));
+  check('total 0 is a thin strip to the middle of the right margin', b2 && near(b2.minX, reach(b2).x0), JSON.stringify({ b2, r: b2 && reach(b2) }));
+  check('total 7 runs off the sheet', b3.length && b3.every((b) => b.minX < 0), JSON.stringify(b3));
+  const r4 = b4[0] && reach(b4[0]);
+  check('total 3 lands linearly between', r4 && near(b4[0].minX, r4.x0 + (r4.x5 - r4.x0) * 3 / 5), JSON.stringify({ b4: b4[0], r4 }));
+  check('colours by tier: green, red, green, yellow',
+    b1 && b2 && b1.fill.startsWith('rgba(25,140,75') && b2.fill.startsWith('rgba(210,45,40')
+    && b3[0].fill.startsWith('rgba(25,140,75') && b4[0].fill.startsWith('rgba(245,200,10'),
+    JSON.stringify(m.bands.map((b) => [b.zone, b.fill])));
+  const p1first = m.lines.p1[0];
+  check('a zone\'s band starts at its first line', b1 && near(b1.top, p1first.top, 1), JSON.stringify({ b1, p1first }));
+  check('zones meet without a gap: zone 2 starts where zone 1 ends',
+    b1 && b2 && b1.page === b2.page && near(b1.bottom, b2.top, 0.2), JSON.stringify({ b1, b2 }));
+  const last3 = b3[b3.length - 1];
+  const p4last = m.lines.p4[m.lines.p4.length - 1];
+  check('the chapter break ends zone 3 at its last line',
+    last3 && p4last && last3.page === p4last.page && near(last3.bottom, p4last.bottom, 1), JSON.stringify({ last3, p4last }));
+  check('no band before the first zone or between the break and zone 4',
+    [...m.lines.u1, ...m.lines.u2].every((l) => !m.bands.some((b) => b.page === l.page
+      && b.top < (l.top + l.bottom) / 2 && b.bottom > (l.top + l.bottom) / 2)));
+  const pages4 = new Set(b4.map((b) => b.page));
+  check('a zone across a page break bands every page it covers', pages4.size >= 2, JSON.stringify([...pages4]));
+  check('…to the last line of the manuscript',
+    near(b4[b4.length - 1].bottom, m.lines.p6[m.lines.p6.length - 1].bottom, 1));
+
+  // ---- a re-render keeps the view ----
+  await render(page);
+  await page.waitForFunction(() => document.querySelectorAll('.quality-overlay').length > 0, null, { timeout: 30000, polling: 100 });
+  st = await state(page);
+  check('a pinned Quality view survives a re-render', st.held && st.quality === 'true' && st.qDisplay === 'block', JSON.stringify(st));
+  await page.click('#mc-quality');
+  st = await state(page);
+  check('both views can be off', !st.held && !st.attnHeld && st.quality === 'false' && st.attention === 'false', JSON.stringify(st));
+
+  // ---- the gate ----
+  await page.evaluate(() => {
+    window.__saved = window.currentSession;
+    window.currentSession = { accessible_manuscripts: [{ manuscript_id: 1, actions: ['see-manuscript'] }] };
+  });
+  await render(page);
+  const gated = await page.evaluate(() => ({
+    glyphs: document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph').length,
+    spans: document.querySelectorAll('.pagedjs_pages .inline-cmd[data-kind="zone"]').length,
+    overlays: document.querySelectorAll('.quality-overlay').length,
+    button: !!document.getElementById('mc-quality'),
+  }));
+  check('without see-attention: no glyphs, no bands, no Quality button',
+    gated.glyphs === 0 && gated.spans === 4 && gated.overlays === 0 && !gated.button, JSON.stringify(gated));
+  await page.evaluate(() => { window.currentSession = window.__saved; });
+
+  await browser.close();
+  console.log(failed ? `\n❌ ${failed} check(s) failed` : '\n✅ Test passed');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

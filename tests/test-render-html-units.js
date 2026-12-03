@@ -17,7 +17,7 @@ ctx.window.window = ctx.window;
 vm.createContext(ctx);
 for (const f of ['js/text-markers.js', 'js/icons.js', 'js/command.js', 'js/canonicalize.js',
   'js/placeholder.js', 'js/marker-symbols.js', 'js/vendor/diff-match-patch.js',
-  'js/suggestion-diff.js', 'js/render-html.js']) {
+  'js/suggestion-diff.js', 'js/quality.js', 'js/render-html.js']) {
   vm.runInContext(fs.readFileSync(path.join(web, f), 'utf-8'), ctx, { filename: f });
 }
 // Classic scripts publish through window.X; the bare globals they declare
@@ -34,7 +34,8 @@ for (const c of cases) {
   };
   W.WriteSysActions = {
     currentManuscriptId: () => 1,
-    has: (_mid, action) => (action === 'see-markers' ? gates.markers : action === 'manage-suggestions' ? gates.glyphs : false),
+    has: (_mid, action) => (action === 'see-markers' ? gates.markers : action === 'manage-suggestions' ? gates.glyphs
+      : action === 'see-attention' ? !!gates.zones : false),
   };
   W.WriteSysMarkerSymbols.display = !!gates.markers;
   W.WriteSysMarkerSymbols.map = c.markerMap || {};

@@ -746,16 +746,18 @@ const WriteSysRenderer = {
     }
   },
 
-  // layoutMarginGlyphs stacks same-line margin anchors leftward so several on
-  // one line never overlap (they may overlap the outline column — fine, rare).
+  // layoutMarginGlyphs stacks same-line margin glyphs (anchors, zones)
+  // leftward so several on one line never overlap (they may overlap the
+  // outline column — fine, rare).
   layoutMarginGlyphs() {
     // MEASURED, not computed: the CSS calc() is only a pre-layout initial —
     // it guesses the page margin and depends on font metrics, which put the
     // glyph ON the sheet in some environments (Firefox, other margins). Here
     // we measure the actual sheet edge and pin each glyph's RIGHT edge a
-    // fixed gap into the grey gutter; same-line glyphs stack further left.
-    const GAP = 6;   // px between glyph right edge and the sheet edge
-    const STACK = 20; // px per extra same-line glyph
+    // fixed gap into the grey gutter; same-line glyphs stack further left,
+    // each by its own measured width.
+    const GAP = 6;     // px between the first glyph's right edge and the sheet edge
+    const BETWEEN = 4; // px between two glyphs on one line
     document.querySelectorAll('.pagedjs_page').forEach((pageEl) => {
       const sheet = pageEl.querySelector('.pagedjs_sheet') || pageEl;
       const sheetX = sheet.getBoundingClientRect().left;
@@ -766,21 +768,28 @@ const WriteSysRenderer = {
       // content area, where the history bars already live.
       const area = pageEl.querySelector('.pagedjs_area') || pageEl.querySelector('.pagedjs_page_content');
       const areaX = area ? area.getBoundingClientRect().left : sheetX;
-      const byLine = new Map();
+      // Lines on this page that already hold a glyph, with the left edge of
+      // the leftmost one. Within 8px is the same line: an anchor pinned to
+      // its paragraph's top and a zone at its first line differ by a pixel
+      // or two, which fixed buckets split.
+      const lines = [];
       pageEl.querySelectorAll('.cmd-anchor-margin').forEach((el) => {
         el.style.left = '0px'; // known baseline in the paragraph's own space
         const host = el.offsetParent;
         if (!host) return;
         const hr = host.getBoundingClientRect();
         const scale = host.offsetWidth ? hr.width / host.offsetWidth : 1;
+        if (el.classList.contains('cmd-zone-glyph') && window.WriteSysQuality) {
+          window.WriteSysQuality.pinGlyphTop(el, hr, scale);
+        }
         const r = el.getBoundingClientRect();
-        const key = Math.round(r.top / 8);
-        const n = byLine.get(key) || 0;
-        byLine.set(key, n + 1);
+        const line = lines.find((l) => Math.abs(l.top - r.top) < 8);
         const inside = sheetX < r.width + (GAP + 4) * scale;
         const edge = inside ? areaX : sheetX;
-        const targetRight = edge - (GAP + n * STACK) * scale;
+        const targetRight = line ? line.left - BETWEEN * scale : edge - GAP * scale;
         el.style.left = `${(targetRight - r.right) / scale}px`;
+        if (line) line.left = targetRight - r.width;
+        else lines.push({ top: r.top, left: targetRight - r.width });
       });
     });
   },
