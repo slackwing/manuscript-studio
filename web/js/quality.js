@@ -42,8 +42,10 @@ const WriteSysQuality = {
   WAVE: { amplitude: 2.5, wavelength: 36, step: 2 }, // px, page-local
 
   // The glyph: a small band with a wavy inner edge — the view in miniature.
-  GLYPH_SVG: '<svg width="9" height="13" viewBox="0 0 9 13" aria-hidden="true">'
-    + '<path fill="currentColor" d="M9 0H4.5C3 1.1 3 2.15 4.5 3.25S6 5.4 4.5 6.5S3 8.65 4.5 9.75S6 11.9 4.5 13H9z"/></svg>',
+  // The wavy strip plus a bar on its right: a square, like the ⚓ beside it.
+  GLYPH_SVG: '<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true">'
+    + '<path fill="currentColor" d="M7 0H2.5C1 1.1 1 2.15 2.5 3.25S4 5.4 2.5 6.5S1 8.65 2.5 9.75S4 11.9 2.5 13H7z"/>'
+    + '<rect x="8.5" width="4.5" height="13" fill="currentColor"/></svg>',
 
   _pages: [], // [{el, svg}] — pages that received an overlay
   pinned: false,

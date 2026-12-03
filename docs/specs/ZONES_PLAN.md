@@ -33,7 +33,8 @@ zone, is in no zone.
 
 ## The glyph
 
-A small band with a wavy edge, in the left margin where anchors go. A zone
+A small square — a strip with a wavy edge and a bar beside it — in the left
+margin where anchors go. A zone
 that is its own sentence is routed exactly like an anchor
 (`render-html.js` — `zoneOnly`, the anchor family's pending margin glyphs);
 a zone inside a sentence rides the margin at its own line. Beside an anchor
