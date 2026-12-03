@@ -70,17 +70,22 @@ inward (attention grows from the left):
 
 Vertically a band covers its zone's lines on that page. A zone meets the
 zone that closed it at the middle of the gap between them (a line both share
-belongs to the later one, where its glyph is); a zone closed by a heading
-ends at its own last line.
+belongs to the later one, where its glyph is). Across a page break a band
+connects: a zone that runs on to the next page — or meets the next zone
+there — runs off the bottom of its sheet and in from the top of the next,
+each filling half the grey gap between them, so the shading reads as one
+band. A zone closed by a heading ends at its own last line.
 
-The band's inner edge is a mild sine wave (amplitude 2.5px, wavelength 36px,
-phase from the page top) — decoration only.
+The band's inner edge is a mild sine wave (amplitude 2.5px, wavelength 36px)
+— decoration only. Its phase runs down the whole book, so the wave stays in
+step between zones and across page breaks.
 
 Colour by tier — red (0–1), orange (2), yellow (3), yellow-green (4), green
-(5–7). The hues are the author's. Width carries the exact total, so colour
-is a second cue: pale tints behind text cannot be told apart reliably on
-their own (yellow and yellow-green especially), and the tooltip has the
-numbers.
+(5–7). Green and red are Attention's own fills (`WriteSysAttention.FILLS`,
+held equal by `test-zone-units`); the steps between are at the same
+translucency. A glyph's ink is its tier's hue, solid. Width carries the
+exact total, so colour is a second cue: pale tints behind text cannot be
+told apart reliably on their own, and the tooltip has the numbers.
 
 ## Gate
 

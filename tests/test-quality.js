@@ -59,7 +59,8 @@ const measure = (page) => page.evaluate(() => {
   const geo = pages.map((p, pi) => {
     const area = p.querySelector('.pagedjs_area');
     const a = local(pi, area.getBoundingClientRect());
-    return { W: p.offsetWidth, mL: a.left, mR: p.offsetWidth - a.right };
+    const pr = p.getBoundingClientRect();
+    return { W: p.offsetWidth, H: p.offsetHeight, mL: a.left, mR: p.offsetWidth - a.right, top: pr.top, s: pr.width / p.offsetWidth };
   });
   const bands = [...document.querySelectorAll('.quality-overlay path')].map((path) => {
     const pts = [...path.getAttribute('d').matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => [+m[1], +m[2]]);
@@ -67,6 +68,7 @@ const measure = (page) => page.evaluate(() => {
       zone: +path.dataset.zone, total: +path.dataset.total, page: pageIdx(path),
       fill: path.getAttribute('fill'),
       minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])),
+      firstX: pts[1][0], lastX: pts[pts.length - 2][0], // the inner edge's ends
       top: Math.min(...pts.map((p) => p[1])), bottom: Math.max(...pts.map((p) => p[1])),
     };
   });
@@ -86,6 +88,7 @@ const measure = (page) => page.evaluate(() => {
     heading2: heading2 && { page: pageIdx(heading2), box: local(pageIdx(heading2), heading2.getBoundingClientRect()) },
     lines: { u1: lines('u1'), u2: lines('u2'), p1: lines('p1'), p4: lines('p4'), p5: lines('p5'), p6: lines('p6') },
     overlayDisplay: [...document.querySelectorAll('.quality-overlay')].map((o) => getComputedStyle(o).display),
+    attentionFills: window.WriteSysAttention.FILLS,
   };
 });
 
@@ -162,7 +165,7 @@ const state = (page) => page.evaluate(() => ({
   check('Quality on: bands shown, button pressed', st.held && st.qDisplay === 'block' && st.quality === 'true', JSON.stringify(st));
   m = await measure(page);
   check('while Quality is on each glyph wears its tier\'s ink',
-    JSON.stringify(m.glyphs.map((g) => g.color)) === JSON.stringify(['rgb(46, 139, 87)', 'rgb(192, 57, 43)', 'rgb(46, 139, 87)', 'rgb(201, 154, 6)']),
+    JSON.stringify(m.glyphs.map((g) => g.color)) === JSON.stringify(['rgb(40, 150, 60)', 'rgb(180, 45, 42)', 'rgb(40, 150, 60)', 'rgb(205, 165, 30)']),
     JSON.stringify(m.glyphs.map((g) => g.color)));
 
   await page.click('#mc-attention');
@@ -196,10 +199,10 @@ const state = (page) => page.evaluate(() => ({
   check('total 7 runs off the sheet', b3.length && b3.every((b) => b.minX < 0), JSON.stringify(b3));
   const r4 = b4[0] && reach(b4[0]);
   check('total 3 lands linearly between', r4 && near(b4[0].minX, r4.x0 + (r4.x5 - r4.x0) * 3 / 5), JSON.stringify({ b4: b4[0], r4 }));
-  check('colours by tier: green, red, green, yellow',
-    b1 && b2 && b1.fill.startsWith('rgba(25,140,75') && b2.fill.startsWith('rgba(210,45,40')
-    && b3[0].fill.startsWith('rgba(25,140,75') && b4[0].fill.startsWith('rgba(245,200,10'),
-    JSON.stringify(m.bands.map((b) => [b.zone, b.fill])));
+  check('colours by tier: Attention\'s green and red, yellow at the same shade',
+    b1 && b2 && b1.fill === m.attentionFills.positive && b2.fill === m.attentionFills.negative
+    && b3[0].fill === m.attentionFills.positive && b4[0].fill === 'rgba(205,165,30,0.24)',
+    JSON.stringify({ fills: m.bands.map((b) => [b.zone, b.fill]), attention: m.attentionFills }));
   const p1first = m.lines.p1[0];
   check('a zone\'s band starts at its first line', b1 && near(b1.top, p1first.top, 1), JSON.stringify({ b1, p1first }));
   check('zones meet without a gap: zone 2 starts where zone 1 ends',
@@ -215,6 +218,25 @@ const state = (page) => page.evaluate(() => ({
   check('a zone across a page break bands every page it covers', pages4.size >= 2, JSON.stringify([...pages4]));
   check('…to the last line of the manuscript',
     near(b4[b4.length - 1].bottom, m.lines.p6[m.lines.p6.length - 1].bottom, 1));
+  // Across each break the band runs off one sheet and in from the next,
+  // meeting itself in the gap between them, the wave in step.
+  const joins = b4.slice(1).map((cur, k) => {
+    const prev = b4[k];
+    const gp = m.geo[prev.page];
+    const gc = m.geo[cur.page];
+    return {
+      offBottom: prev.bottom > gp.H, offTop: cur.top < 0,
+      meet: Math.abs((gp.top + prev.bottom * gp.s) - (gc.top + cur.top * gc.s)),
+      sameMargins: gp.mL === gc.mL && gp.mR === gc.mR,
+      wave: Math.abs(prev.lastX - cur.firstX),
+    };
+  });
+  check('a zone crossing a page break shades across it: off one sheet, into the next, meeting in the gap',
+    joins.length >= 1 && joins.every((j) => j.offBottom && j.offTop && j.meet < 1), JSON.stringify(joins));
+  check('…with its wavy edge in step across the break',
+    joins.every((j) => !j.sameMargins || j.wave < 0.6), JSON.stringify(joins));
+  check('a zone a chapter ends does not run off its sheet',
+    last3.bottom <= m.geo[last3.page].H, JSON.stringify(last3));
 
   // ---- a re-render keeps the view ----
   await render(page);

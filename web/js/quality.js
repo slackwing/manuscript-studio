@@ -12,9 +12,12 @@
  *   total TARGET  → the middle of the left margin
  *   linear between, and past it: 6 and 7 run off the sheet.
  *
- * The band's inner edge is a mild sine wave — decoration, no data. Its
- * colour steps red → green by tier; the WIDTH carries the exact total, so
- * colour is only a second cue (and the glyph's tooltip has the numbers).
+ * The band's inner edge is a mild sine wave — decoration, no data. A zone
+ * that runs on to the next page runs off the bottom of the sheet and in
+ * from the top of the next, the wave in step, so it reads as one band (as
+ * do two zones meeting at a page break). Its colour steps red → green by
+ * tier in Attention's own green and red; the WIDTH carries the exact total,
+ * so colour is only a second cue (and the glyph's tooltip has the numbers).
  *
  * The zone's glyph rides the left margin where anchors go: render-html.js
  * routes it exactly like an anchor and layoutMarginGlyphs stacks the two
@@ -25,14 +28,16 @@
  */
 const WriteSysQuality = {
   TARGET: 5,
-  // Tiers by total, highest first. Hues are the author's; `band` is the
-  // translucent fill behind the text, `ink` the glyph while Quality is on.
+  // Tiers by total, highest first. Green and red are Attention's own fills
+  // (attention.js FILLS — test-zone-units holds them equal); the steps
+  // between are at the same translucency. A tier's `rgb` is its hue: the
+  // band is it at `alpha` behind the text, the glyph's ink is it solid.
   TIERS: [
-    { min: 5, name: 'green', band: 'rgba(25,140,75,0.36)', ink: '#2e8b57' },
-    { min: 4, name: 'lime', band: 'rgba(120,185,45,0.40)', ink: '#6f9e2a' },
-    { min: 3, name: 'yellow', band: 'rgba(245,200,10,0.50)', ink: '#c99a06' },
-    { min: 2, name: 'orange', band: 'rgba(245,125,25,0.40)', ink: '#e07018' },
-    { min: 0, name: 'red', band: 'rgba(210,45,40,0.32)', ink: '#c0392b' },
+    { min: 5, name: 'green', rgb: '40,150,60', alpha: 0.24 },
+    { min: 4, name: 'lime', rgb: '125,160,45', alpha: 0.24 },
+    { min: 3, name: 'yellow', rgb: '205,165,30', alpha: 0.24 },
+    { min: 2, name: 'orange', rgb: '200,105,35', alpha: 0.24 },
+    { min: 0, name: 'red', rgb: '180,45,42', alpha: 0.22 },
   ],
   WAVE: { amplitude: 2.5, wavelength: 36, step: 2 }, // px, page-local
 
@@ -67,6 +72,8 @@ const WriteSysQuality = {
   tierFor(total) {
     return this.TIERS.find((t) => total >= t.min) || this.TIERS[this.TIERS.length - 1];
   },
+  band(tier) { return `rgba(${tier.rgb},${tier.alpha})`; },
+  ink(tier) { return `rgb(${tier.rgb})`; },
 
   // title(spec, n): the glyph's tooltip — "Zone 3 · 2 + 3 + 1 = 6", notes
   // on the next line. n is unknown until the page is laid out.
@@ -87,40 +94,51 @@ const WriteSysQuality = {
 
   // bands(zones): zones in reading order, each {boxes: Map(pageIdx →
   // {top, bottom}), closedBy: 'zone' | 'break' | 'end'} → Map(pageIdx →
-  // [{zi, top, bottom}]). A zone that closed the one before it on the same
-  // page meets it at the middle of the gap between them, so a zone runs
-  // unbroken; a line both share belongs to the later zone (its glyph is
-  // there). A zone closed by a heading ends at its own last line.
+  // [{zi, page, top, bottom, toEdge, fromEdge}]). A zone runs unbroken into
+  // the zone that closed it: on one page they meet at the middle of the gap
+  // between them (a line both share belongs to the later zone — its glyph
+  // is there); across a page break the earlier runs to the sheet's bottom
+  // (toEdge) and the later in from the next sheet's top (fromEdge). A zone
+  // running on to the next page does the same. A zone closed by a heading
+  // ends at its own last line.
   bands(zones) {
-    const byPage = new Map();
+    const segs = [];
     zones.forEach((z, zi) => {
-      for (const [pi, box] of z.boxes) {
-        if (!byPage.has(pi)) byPage.set(pi, []);
-        byPage.get(pi).push({ zi, top: box.top, bottom: box.bottom });
-      }
+      [...z.boxes.keys()].sort((a, b) => a - b).forEach((page) => {
+        const { top, bottom } = z.boxes.get(page);
+        segs.push({ zi, page, top, bottom, toEdge: false, fromEdge: false });
+      });
     });
-    for (const list of byPage.values()) {
-      list.sort((a, b) => a.zi - b.zi);
-      for (let k = 1; k < list.length; k++) {
-        const prev = list[k - 1];
-        const cur = list[k];
-        const adjacent = cur.zi === prev.zi + 1 && zones[prev.zi].closedBy === 'zone';
+    for (let k = 1; k < segs.length; k++) {
+      const prev = segs[k - 1];
+      const cur = segs[k];
+      const joined = cur.zi === prev.zi || (cur.zi === prev.zi + 1 && zones[prev.zi].closedBy === 'zone');
+      if (cur.page === prev.page) {
         if (prev.bottom > cur.top) prev.bottom = cur.top;
-        else if (adjacent) {
+        else if (joined) {
           const seam = (prev.bottom + cur.top) / 2;
           prev.bottom = seam;
           cur.top = seam;
         }
+      } else if (joined && cur.page === prev.page + 1) {
+        prev.toEdge = true;
+        cur.fromEdge = true;
       }
+    }
+    const byPage = new Map();
+    for (const seg of segs) {
+      if (!byPage.has(seg.page)) byPage.set(seg.page, []);
+      byPage.get(seg.page).push(seg);
     }
     return byPage;
   },
 
   // bandPath: from the sheet's right edge W in to x, the inner edge waving
-  // with y (phase from the page top, so neighbouring zones stay in step).
-  bandPath(x, top, bottom, W) {
+  // with y. `phase` is the page's offset down the book, so the wave stays in
+  // step between zones and across page breaks.
+  bandPath(x, top, bottom, W, phase = 0) {
     const { amplitude, wavelength, step } = this.WAVE;
-    const at = (y) => x + amplitude * Math.sin((2 * Math.PI * y) / wavelength);
+    const at = (y) => x + amplitude * Math.sin((2 * Math.PI * (y + phase)) / wavelength);
     const pts = [];
     for (let y = top; y < bottom; y += step) pts.push([at(y), y]);
     pts.push([at(bottom), bottom]);
@@ -140,7 +158,7 @@ const WriteSysQuality = {
     if (o.id) cls.unshift('sentence');
     if (o.changed) cls.push('cmd-suggested');
     const idAttr = o.id ? ` data-sentence-id="${escapeHTML(o.id)}"` : '';
-    const ink = tier ? ` style="--zone-ink:${tier.ink}"` : '';
+    const ink = tier ? ` style="--zone-ink:${this.ink(tier)}"` : '';
     return `<span class="${cls.join(' ')}"${idAttr} data-zone-tier="${tier ? tier.name : 'unscored'}"`
       + ` data-scores="${escapeHTML(String((cmd.args || [])[0] || ''))}" data-notes="${escapeHTML(spec.notes)}"`
       + `${ink} title="${escapeHTML(this.title(spec))}" aria-label="zone">${this.GLYPH_SVG}</span>`;
@@ -238,30 +256,45 @@ const WriteSysQuality = {
     if (!this._gate()) { this.pinned = false; return; }
     const { pages, pageRects, scaleOf, zones } = this._harvest();
     zones.forEach((z, i) => { z.el.title = this.title(z.spec, i + 1); });
+    // Page-local measures: the gap to the neighbouring sheet (a band that
+    // runs across the break fills half of it, the next sheet's the other
+    // half) and the page's offset down the book (the wave's phase).
+    const local = (pi, px) => px / scaleOf(pi);
+    const gapAbove = (pi) => (pi > 0 ? local(pi, pageRects[pi].top - pageRects[pi - 1].bottom) : 0);
+    const gapBelow = (pi) => (pi + 1 < pages.length ? local(pi, pageRects[pi + 1].top - pageRects[pi].bottom) : 0);
     for (const [pi, list] of this.bands(zones)) {
-      const drawn = list.filter((b) => zones[b.zi].spec.valid && b.bottom > b.top);
+      const drawn = list.filter((b) => zones[b.zi].spec.valid);
       if (!drawn.length) continue;
       const page = pages[pi];
       const W = page.offsetWidth;
       const H = page.offsetHeight;
       const area = page.querySelector('.pagedjs_area') || page.querySelector('.pagedjs_page_content');
-      const s = scaleOf(pi);
       const ar = area ? area.getBoundingClientRect() : pageRects[pi];
-      const mL = (ar.left - pageRects[pi].left) / s;
-      const mR = (pageRects[pi].right - ar.right) / s;
+      const mL = local(pi, ar.left - pageRects[pi].left);
+      const mR = local(pi, pageRects[pi].right - ar.right);
+      const padTop = Math.max(0, gapAbove(pi) / 2);
+      const padBottom = Math.max(0, gapBelow(pi) / 2);
+      const phase = local(pi, pageRects[pi].top - pageRects[0].top);
+      const paths = drawn.map((b) => {
+        const top = b.fromEdge ? -padTop : b.top;
+        const bottom = b.toEdge ? H + padBottom : b.bottom;
+        if (bottom <= top) return '';
+        const { total } = zones[b.zi].spec;
+        const d = this.bandPath(this.edgeX(total, W, mL, mR), top, bottom, W, phase);
+        return `<path d="${d}" fill="${this.band(this.tierFor(total))}" data-zone="${b.zi + 1}" data-total="${total}"/>`;
+      }).join('');
+      if (!paths) continue;
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'quality-overlay');
-      // The canvas reaches a sheet-width left of the sheet: totals past
-      // TARGET run off the page into the gutter.
-      svg.setAttribute('viewBox', `${-W} 0 ${2 * W} ${H}`);
+      // The canvas reaches a sheet-width left of the sheet (totals past
+      // TARGET run off the page into the gutter) and half a gap above and
+      // below it (bands crossing a page break).
+      const h = H + padTop + padBottom;
+      svg.setAttribute('viewBox', `${-W} ${-padTop} ${2 * W} ${h}`);
       svg.setAttribute('preserveAspectRatio', 'none');
-      svg.style.cssText = `position:absolute;top:0;left:${-W}px;width:${2 * W}px;height:${H}px;`
+      svg.style.cssText = `position:absolute;top:${-padTop}px;left:${-W}px;width:${2 * W}px;height:${h}px;`
         + 'z-index:-1;pointer-events:none;';
-      svg.innerHTML = drawn.map((b) => {
-        const { total } = zones[b.zi].spec;
-        const d = this.bandPath(this.edgeX(total, W, mL, mR), b.top, b.bottom, W);
-        return `<path d="${d}" fill="${this.tierFor(total).band}" data-zone="${b.zi + 1}" data-total="${total}"/>`;
-      }).join('');
+      svg.innerHTML = paths;
       // Behind the text, as attention does: the page is its own stacking
       // context and the negative-z child paints above the sheet, below
       // the prose.

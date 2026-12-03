@@ -13,7 +13,7 @@ ctx.window.window = ctx.window;
 vm.createContext(ctx);
 for (const f of ['js/text-markers.js', 'js/icons.js', 'js/command.js', 'js/canonicalize.js',
   'js/placeholder.js', 'js/marker-symbols.js', 'js/vendor/diff-match-patch.js',
-  'js/suggestion-diff.js', 'js/quality.js', 'js/render-html.js']) {
+  'js/suggestion-diff.js', 'js/attention.js', 'js/quality.js', 'js/render-html.js']) {
   vm.runInContext(fs.readFileSync(path.join(web, f), 'utf-8'), ctx, { filename: f });
 }
 const W = ctx.window;
@@ -46,6 +46,12 @@ check('three groups are unscored', sp('1,1,1', 'notes', 'more').valid === false)
 const tiers = [0, 1, 2, 3, 4, 5, 6, 7].map((t) => Q.tierFor(t).name);
 check('tiers: 0–1 red, 2 orange, 3 yellow, 4 lime, 5–7 green',
   eq(tiers, ['red', 'red', 'orange', 'yellow', 'lime', 'green', 'green', 'green']), tiers.join(','));
+const A = W.WriteSysAttention;
+check('green and red are Attention\'s own fills',
+  Q.band(Q.tierFor(5)) === A.FILLS.positive && Q.band(Q.tierFor(0)) === A.FILLS.negative,
+  `${Q.band(Q.tierFor(5))} / ${Q.band(Q.tierFor(0))} vs ${JSON.stringify(A.FILLS)}`);
+check('the steps between share Attention\'s translucency', [2, 3, 4].every((t) => Q.tierFor(t).alpha === 0.24));
+check('a glyph\'s ink is its band\'s hue, solid', Q.ink(Q.tierFor(5)) === 'rgb(40,150,60)');
 
 // ---- the edge ----
 // A 528px sheet with 48px margins: 0 → middle of the right margin (504),
@@ -66,9 +72,11 @@ check('title of an unscored zone', Q.title(Q.spec(['x']), 2) === 'Zone 2 · unsc
 
 // ---- seams ----
 const zone = (closedBy, boxes) => ({ closedBy, boxes: new Map(boxes) });
+const pick = (list) => list.map(({ zi, top, bottom, toEdge, fromEdge }) => ({ zi, top, bottom, toEdge, fromEdge }));
 let b = Q.bands([zone('zone', [[0, { top: 100, bottom: 300 }]]), zone('end', [[0, { top: 320, bottom: 500 }]])]);
 check('a zone meets the one it opened before at the middle of their gap',
-  eq(b.get(0), [{ zi: 0, top: 100, bottom: 310 }, { zi: 1, top: 310, bottom: 500 }]), JSON.stringify(b.get(0)));
+  eq(pick(b.get(0)), [{ zi: 0, top: 100, bottom: 310, toEdge: false, fromEdge: false }, { zi: 1, top: 310, bottom: 500, toEdge: false, fromEdge: false }]),
+  JSON.stringify(b.get(0)));
 b = Q.bands([zone('zone', [[0, { top: 100, bottom: 330 }]]), zone('end', [[0, { top: 310, bottom: 500 }]])]);
 check('a line both share belongs to the later zone',
   b.get(0)[0].bottom === 310 && b.get(0)[1].top === 310, JSON.stringify(b.get(0)));
@@ -76,9 +84,18 @@ b = Q.bands([zone('break', [[0, { top: 100, bottom: 300 }]]), zone('end', [[0, {
 check('a heading between two zones leaves the gap open',
   b.get(0)[0].bottom === 300 && b.get(0)[1].top === 400, JSON.stringify(b.get(0)));
 b = Q.bands([zone('zone', [[0, { top: 600, bottom: 900 }], [1, { top: 50, bottom: 200 }]]), zone('end', [[1, { top: 220, bottom: 400 }]])]);
-check('a zone across a page break: its own span on each page, the seam on the second',
-  eq(b.get(0), [{ zi: 0, top: 600, bottom: 900 }]) && b.get(1)[0].bottom === 210 && b.get(1)[1].top === 210,
-  JSON.stringify([...b]));
+check('a zone running on to the next page runs off the sheet\'s bottom and in from the next one\'s top',
+  b.get(0)[0].toEdge && b.get(1)[0].fromEdge && !b.get(0)[0].fromEdge && !b.get(1)[0].toEdge, JSON.stringify([...b]));
+check('…and still meets the next zone on its second page',
+  b.get(1)[0].bottom === 210 && b.get(1)[1].top === 210 && !b.get(1)[1].fromEdge, JSON.stringify(b.get(1)));
+b = Q.bands([zone('zone', [[2, { top: 100, bottom: 900 }]]), zone('end', [[3, { top: 60, bottom: 400 }]])]);
+check('two zones meeting at a page break join across it',
+  b.get(2)[0].toEdge && b.get(3)[0].fromEdge, JSON.stringify([...b]));
+b = Q.bands([zone('break', [[2, { top: 100, bottom: 900 }]]), zone('end', [[3, { top: 60, bottom: 400 }]])]);
+check('a zone a heading ends does not run on, even at a page\'s foot',
+  !b.get(2)[0].toEdge && !b.get(3)[0].fromEdge, JSON.stringify([...b]));
+b = Q.bands([zone('zone', [[2, { top: 100, bottom: 900 }]]), zone('end', [[4, { top: 60, bottom: 400 }]])]);
+check('pages that are not neighbours do not join', !b.get(2)[0].toEdge && !b.get(4)[0].fromEdge);
 
 // ---- the path ----
 const d = Q.bandPath(100, 40, 400, 528);
@@ -89,6 +106,13 @@ check('its inner edge waves gently around x (±2.5px)',
   inner.every(([x]) => Math.abs(x - 100) <= 2.5 + 1e-6) && Math.max(...inner.map((p) => p[0])) > 102
   && Math.min(...inner.map((p) => p[0])) < 98);
 check('it runs the zone\'s whole height', inner[0][1] === 40 && inner[inner.length - 1][1] === 400);
+// Across a break: page N (offset 0, 800 tall) runs to 800 + 16, page N+1
+// (offset 832) starts at −16 — the same point of the book, the same wave.
+const edgeAt = (path, which) => { const p = [...path.matchAll(/L([-\d.]+) ([-\d.]+)/g)]; return +p[which === 'last' ? p.length - 2 : 0][1]; };
+const pN = Q.bandPath(100, 500, 816, 528, 0);
+const pN1 = Q.bandPath(100, -16, 300, 528, 832);
+check('the wave stays in step across a page break', Math.abs(edgeAt(pN, 'last') - edgeAt(pN1, 'first')) < 0.02,
+  `${edgeAt(pN, 'last')} vs ${edgeAt(pN1, 'first')}`);
 
 // ---- the renderer ----
 const gates = { zones: true };
@@ -106,7 +130,7 @@ check('a zone alone opens no paragraph of its own: two paragraphs, as without it
 check('its glyph rides the next paragraph\'s margin (at its line) and is that sentence\'s fragment',
   /<p class="indented has-anchor-margin"><span class="sentence cmd-anchor-glyph cmd-zone-glyph cmd-anchor-margin cmd-anchor-margin-inline" data-sentence-id="s1"/.test(html), html);
 check('the glyph carries the scores, notes and tier; the tooltip the sum',
-  /data-zone-tier="green" data-scores="2,2,1" data-notes="the rhythm" style="--zone-ink:#2e8b57" title="Zone · 2 \+ 2 \+ 1 = 5&#10;the rhythm|title="Zone · 2 \+ 2 \+ 1 = 5\nthe rhythm"/.test(html), html);
+  /data-zone-tier="green" data-scores="2,2,1" data-notes="the rhythm" style="--zone-ink:rgb\(40,150,60\)" title="Zone · 2 \+ 2 \+ 1 = 5\nthe rhythm"/.test(html), html);
 check('no command text reaches the page', !html.includes('&amp;zone') && !html.includes('&zone'));
 
 html = render(['One.', '\n\n&anchor#here{Here}', '&zone{1,1,0}', '\n\tTwo.']);

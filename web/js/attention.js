@@ -81,6 +81,10 @@ window.WriteSysAttention = {
     STRONG_SCALE: 1.3,
   },
 
+  // The envelope's two fills — shading only, no stroke. The Quality view's
+  // green and red tiers are these (quality.js; test-zone-units).
+  FILLS: { positive: 'rgba(40,150,60,0.24)', negative: 'rgba(180,45,42,0.22)' },
+
   _pages: [],   // [{el, svg}] — pages that received an overlay
   _armed: false,
   pinned: false, // stats-pane toggle: the envelope stays on until released
@@ -360,8 +364,8 @@ window.WriteSysAttention = {
       svg.setAttribute('preserveAspectRatio', 'none');
       svg.style.cssText = `position:absolute;top:0;left:${-W}px;width:${3 * W}px;height:${H}px;`
         + 'z-index:-1;pointer-events:none;';
-      svg.innerHTML = `<path d="${area((a) => Math.max(a, 0))}" fill="rgba(40,150,60,0.24)"/>`
-        + `<path d="${area((a) => Math.min(a, 0))}" fill="rgba(180,45,42,0.22)"/>`;
+      svg.innerHTML = `<path d="${area((a) => Math.max(a, 0))}" fill="${this.FILLS.positive}"/>`
+        + `<path d="${area((a) => Math.min(a, 0))}" fill="${this.FILLS.negative}"/>`;
       // Behind the text: the page becomes its own stacking context and
       // the negative-z child paints above the sheet's white background
       // but below all in-flow prose. Do NOT "simplify" to a positive
