@@ -42,6 +42,10 @@ const WriteSysQuality = {
 
   _pages: [], // [{el, svg}] — pages that received an overlay
   pinned: false,
+  // True once the first build finished — the toggle is ready even when the
+  // book has no zones yet (then it pins an empty view: the first zone
+  // written shows at once).
+  built: false,
 
   // ---- Pure: the command and the geometry (tests/test-zone-units.js) ----
 
@@ -224,6 +228,7 @@ const WriteSysQuality = {
 
   rebuild() {
     this._rebuild();
+    this.built = true;
     // Every exit path: the Quality toggle waits on this to enable.
     document.dispatchEvent(new CustomEvent('ms:quality-rebuilt'));
   },
@@ -265,14 +270,13 @@ const WriteSysQuality = {
       page.appendChild(svg);
       this._pages.push({ el: page, svg });
     }
-    if (!this._pages.length) this.pinned = false;
     if (this.pinned) document.documentElement.classList.add('quality-held');
   },
 
   // The Quality toggle. Pinning it releases Attention, and Attention
   // pinning releases it (init) — one view at a time, or none.
   setPinned(on) {
-    this.pinned = !!on && this._pages.length > 0;
+    this.pinned = !!on;
     if (this.pinned && window.WriteSysAttention && window.WriteSysAttention.pinned) {
       window.WriteSysAttention.setPinned(false);
     }

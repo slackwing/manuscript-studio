@@ -51,7 +51,9 @@ tooltip reads `Zone 3 · 2 + 3 + 1 = 6` with the notes below.
 The chrome's third row: markers · attention · **quality** · footnotes.
 Quality pins the bands on; Attention and Quality are exclusive (pinning one
 releases the other; both may be off). Holding Tab still peeks at attention,
-over the bands. A pinned view survives a re-render.
+over the bands. A pinned view survives a re-render. The button is ready as
+soon as the first build finishes, zones or not: with none it pins an empty
+view, and the first zone written shows at once.
 
 Each zone draws one band per page it covers, from the sheet's **right** edge
 inward (attention grows from the left):

@@ -105,6 +105,25 @@ const state = (page) => page.evaluate(() => ({
   await loginAsTestUser(page);
   await page.goto(TEST_URL);
   await waitForPagination(page);
+
+  // ---- a manuscript with no zones (the fixture has none) ----
+  // Disabled is the toggle's "still building" look — a spinner. With no
+  // zones the build is done, so the button must not spin forever.
+  const bare = await page.evaluate(() => {
+    const b = document.getElementById('mc-quality');
+    return { exists: !!b, disabled: b && b.disabled, zones: document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph').length };
+  });
+  check('no zones: the Quality button is ready, not spinning',
+    bare.exists && bare.zones === 0 && bare.disabled === false, JSON.stringify(bare));
+  if (bare.exists && !bare.disabled) {
+    await page.click('#mc-quality');
+    const on = await state(page);
+    check('no zones: Quality still toggles on (nothing to draw yet)', on.held && on.quality === 'true', JSON.stringify(on));
+    await page.click('#mc-quality');
+    const off = await state(page);
+    check('…and off', !off.held && off.quality === 'false', JSON.stringify(off));
+  }
+
   await render(page);
   await page.waitForFunction(() => document.querySelectorAll('.quality-overlay').length > 0, null, { timeout: 30000, polling: 100 });
 
