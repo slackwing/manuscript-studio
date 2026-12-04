@@ -116,7 +116,27 @@ const WriteSysRenderHTML = {
     const staleMap = (window.WriteSysSuggestions && window.WriteSysSuggestions.staleBySentence) || {};
     const viewer = (window.WriteSysSuggestions && window.WriteSysSuggestions.viewer) || '';
 
-    for (const s of sentences) {
+    // Deleting sentences never joins paragraphs (2026-12-04): the push hands
+    // a deleted opener's break to the next surviving sentence (carryBreaks,
+    // twin of Go's sentence.CarryBreaks). Here that means: a deleted opener
+    // whose break survives gets NO struck ¶/§ (its paragraph already opens
+    // where it did, the struck sentence at its head, the survivors after
+    // it), and a paragraph that inherits a stronger break (a wholly deleted
+    // scene opener's §) opens with it.
+    const C = window.WriteSysCanonicalize;
+    const canonOf = (C && C.canonicalize) || ((t) => t);
+    const carry = (C && C.carryBreaks) ? (() => {
+      const committedC = sentences.map((s) => canonOf(s.text));
+      const effectiveC = sentences.map((s, i) => {
+        const sug = sugMap[s.id];
+        if (sug === undefined) return committedC[i];
+        return (String(sug).trim() === '' && String(s.text).trim() !== '') ? '' : canonOf(sug);
+      });
+      return { ...C.carryBreaks(committedC, effectiveC), effectiveC };
+    })() : null;
+
+    for (let si = 0; si < sentences.length; si++) {
+      const s = sentences[si];
       const id = s.id;
       const committed = s.text;
       const suggestion = sugMap[id]; // undefined if none
@@ -138,17 +158,14 @@ const WriteSysRenderHTML = {
       // Segment the effective text into fragments, all sharing this
       // sentence's real ID (SUGGESTION_RENDER_PLAN.md). Each renders by kind.
       let frags = cmdLib ? cmdLib.segmentFragments(effective) : [{ kind: 'prose', text: effective, marker: '' }];
-      // A DELETE proposal on a paragraph-LEADING sentence deletes its break
-      // too. Preview what WAS there: the paragraph still opens where it did
-      // (the fragment keeps its marker), with a struck ¶/§ glyph and then
-      // the struck sentence at its head, and the rest of its old paragraph
-      // following in the same <p>. A removal shows in place, like a struck
-      // word — the join is what the push produces, not what the reviewer
-      // needs to see (an earlier "preview the join" rendering, which rode
-      // the struck leader onto the END of the previous paragraph, read as
-      // confusing — owner, 2026-11-09).
+      // A DELETE proposal on a paragraph-LEADING sentence: the paragraph
+      // still opens where it did (the fragment keeps its marker), the struck
+      // sentence at its head and the rest of the paragraph following in the
+      // same <p> — a removal shows in place, like a struck word (2026-11-09).
+      // Its break passes to the next survivor (carryBreaks), so it is struck
+      // (¶/§ glyph) only when it really goes: the whole paragraph deleted.
       let deletedLeadGlyph = '';
-      if (isDeleteProposal && frags.length && frags[0].marker) {
+      if (isDeleteProposal && frags.length && frags[0].marker && !(carry && carry.carried.has(si))) {
         deletedLeadGlyph = this.markerGlyphDiff(frags[0].marker, '');
       }
       // A MULTI-PARAGRAPH prose rewrite — every suggested fragment prose,
@@ -178,6 +195,13 @@ const WriteSysRenderHTML = {
           text: this.stripLeadingMarker(effective),
           marker: this.leadingMarker(effective),
         }];
+      }
+      // A survivor that inherits a STRONGER break than its own opens with it.
+      if (carry && !isDeleteProposal && frags.length && frags[0].marker) {
+        const inherited = C.leadingBreak(carry.texts[si]);
+        if (inherited && inherited !== C.leadingBreak(carry.effectiveC[si])) {
+          frags[0] = { ...frags[0], marker: inherited };
+        }
       }
       // The original prose (committed, marker-stripped) to diff a single-prose
       // suggestion against. Canonicalize the committed baseline too so a

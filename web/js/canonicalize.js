@@ -110,7 +110,65 @@ const WriteSysCanonicalize = (function () {
     return dashEdges(prev).trail || dashEdges(next).lead;
   }
 
-  return { canonicalize, dashEdges, emDashGlue };
+  // Deleting sentences never joins paragraphs (2026-12-04). Twin of
+  // sentence.CarryBreaks (Go) — read its comment for the rule; both run
+  // tests/fixtures/carry-breaks-cases.json. committed/effective: parallel
+  // canonical texts in document order, a blank effective text = deleted.
+  // Returns { texts } ("" for a deleted sentence, a survivor with any
+  // break it inherited) and { carried }: indices of deleted sentences whose
+  // break survives on a later sentence (the book shows no struck ¶/§).
+  function leadingBreak(text) {
+    const t = String(text || '');
+    if (t.startsWith(MARKER_SECTION)) return MARKER_SECTION;
+    if (t.startsWith(MARKER_PARAGRAPH)) return MARKER_PARAGRAPH;
+    return '';
+  }
+  function strongerBreak(a, b) {
+    if (a === MARKER_SECTION || b === MARKER_SECTION) return MARKER_SECTION;
+    if (a === MARKER_PARAGRAPH || b === MARKER_PARAGRAPH) return MARKER_PARAGRAPH;
+    return '';
+  }
+  function carryBreaks(committed, effective) {
+    const texts = new Array(effective.length).fill('');
+    const carried = new Set();
+    let pending = '';
+    let from = []; // the deleted sentences whose break is pending
+    for (let i = 0; i < effective.length; i++) {
+      const eff = String(effective[i] || '');
+      if (eff.trim() === '') {
+        const own = leadingBreak(committed[i]);
+        if (own) {
+          // A stronger break replaces a weaker pending one as the one
+          // that survives; an equal one adds a source.
+          if (strongerBreak(pending, own) !== pending) from = [];
+          if (strongerBreak(pending, own) === own) from.push(i);
+          pending = strongerBreak(pending, own);
+        }
+        continue;
+      }
+      texts[i] = eff;
+      if (!pending) continue;
+      const own = leadingBreak(eff);
+      const lib = cmdLib();
+      if (lib && lib.isBlockCommandText(eff)) {
+        // the break goes — a block brings its own
+      } else if (own) {
+        texts[i] = strongerBreak(pending, own) + eff.slice(own.length);
+        if (strongerBreak(pending, own) !== own) from.forEach((k) => carried.add(k));
+      } else if (eff.startsWith('\n')) {
+        texts[i] = canonicalize(pending + eff.replace(/^\n+/, ''));
+        from.forEach((k) => carried.add(k));
+      } else {
+        texts[i] = pending + eff;
+        from.forEach((k) => carried.add(k));
+      }
+      pending = '';
+      from = [];
+    }
+    return { texts, carried };
+  }
+
+  return { canonicalize, dashEdges, emDashGlue, leadingBreak, carryBreaks };
 })();
 
 if (typeof window !== 'undefined') {

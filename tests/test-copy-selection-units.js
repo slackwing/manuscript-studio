@@ -41,7 +41,11 @@ ids = book({ a: 'The cat sat.', b: 'It purred.' }, { a: 'The dog sat down.' });
 check('a suggestion is copied as the book shows it', C.textFor(ids), 'The dog sat down. It purred.');
 
 ids = book({ a: 'Keep this.', b: '\n\tDrop this.', c: 'And this.' }, { b: '' });
-check('a deletion proposal is copied as gone, its break with it', C.textFor(ids), 'Keep this. And this.');
+check('a deleted paragraph opener is copied as gone; its paragraph stays (2026-12-04)', C.textFor(ids), 'Keep this.\n\tAnd this.');
+ids = book({ a: 'Keep this.', b: 'Drop this.', c: 'And this.' }, { b: '' });
+check('a mid-paragraph deletion is copied as gone, one space left', C.textFor(ids), 'Keep this. And this.');
+ids = book({ a: 'Keep this.', b: '\n\tDrop this.', c: 'And this.', d: '\n\tNext.' }, { b: '', c: '' });
+check('a wholly deleted paragraph is copied as gone', C.textFor(ids), 'Keep this.\n\tNext.');
 
 ids = book({ a: 'It was &marker#x tonight.', b: 'A word &marker#y.' }, {}, { markers: false });
 check('markers hidden: dropped, the space closed up', C.textFor(ids), 'It was tonight. A word.');

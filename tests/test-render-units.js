@@ -63,10 +63,11 @@ const { suggestEditor } = require('./test-utils');
       /class="sentence has-suggestion suggested-delete"/.test(html), html);
     check('R2: committed text still visible (not blank)', html.includes('Keep me.'), html);
     // A delete proposal on a paragraph LEADER keeps its paragraph: the
-    // break still renders, a struck ¶ then the struck text at its head,
-    // and the rest of the old paragraph follows in that same <p> — the
-    // removal shows in place, never pre-joined onto the previous
-    // paragraph (2026-11-09; it used to "preview the join").
+    // break still renders, the struck text at its head, and the rest of
+    // the old paragraph follows in that same <p> — the removal shows in
+    // place, never pre-joined onto the previous paragraph (2026-11-09; it
+    // used to "preview the join"). The break itself stays — the push hands
+    // it to the next sentence (carryBreaks, 2026-12-04) — so no struck ¶.
     const lead = await render([
       { id: 'r2a', text: 'Before.' },
       { id: 'r2b', text: '\n\tGone leader.' },
@@ -75,8 +76,8 @@ const { suggestEditor } = require('./test-utils');
     const leadParas = lead.split('\n');
     check('R2: deleted ¶-leader still opens <p class="indented"> (two paragraphs)',
       leadParas.length === 2 && leadParas[1].startsWith('<p class="indented">'), lead);
-    check('R2: struck ¶ glyph heads the struck leader',
-      leadParas[1].startsWith('<p class="indented"><span class="sentence has-suggestion suggested-delete" data-sentence-id="r2b"><span class="marker-removed">¶</span>Gone leader.</span>'), lead);
+    check('R2: no struck ¶ — the break survives on the next sentence (2026-12-04)',
+      leadParas[1].startsWith('<p class="indented"><span class="sentence has-suggestion suggested-delete" data-sentence-id="r2b">Gone leader.</span>'), lead);
     check('R2: the previous paragraph does not absorb it',
       leadParas[0] === '<p><span class="sentence" data-sentence-id="r2a">Before.</span></p>', lead);
     check('R2: the rest of the old paragraph follows in the same <p>',
@@ -86,6 +87,24 @@ const { suggestEditor } = require('./test-utils');
     ], { r2e: '' });
     check('R2: deleted §-leader still opens <p class="section-break"> behind a struck §',
       secLead.split('\n')[1] === '<p class="section-break"><span class="sentence has-suggestion suggested-delete" data-sentence-id="r2e"><span class="marker-removed">§</span>Gone section.</span></p>', secLead);
+    // The WHOLE paragraph deleted: its break really goes — struck ¶.
+    const whole = await render([
+      { id: 'r2f', text: 'Before.' }, { id: 'r2g', text: '\n\tGone one.' },
+      { id: 'r2h', text: 'Gone two.' }, { id: 'r2i', text: '\n\tNext.' },
+    ], { r2g: '', r2h: '' });
+    check('R2: a wholly deleted paragraph shows its struck ¶',
+      whole.split('\n')[1].startsWith('<p class="indented"><span class="sentence has-suggestion suggested-delete" data-sentence-id="r2g"><span class="marker-removed">¶</span>Gone one.</span>'), whole);
+    check('R2: …and the next paragraph keeps its own break',
+      whole.split('\n')[2] === '<p class="indented"><span class="sentence" data-sentence-id="r2i">Next.</span></p>', whole);
+    // A wholly deleted scene opener: its § passes to the next paragraph.
+    const scene = await render([
+      { id: 'r2j', text: 'Before.' }, { id: 'r2k', text: '\n\nGone scene opener.' },
+      { id: 'r2l', text: '\n\tNext.' },
+    ], { r2k: '' });
+    check('R2: a deleted scene opener\'s § opens the next paragraph',
+      scene.split('\n')[2] === '<p class="section-break"><span class="sentence" data-sentence-id="r2l">Next.</span></p>', scene);
+    check('R2: …and is not struck (it survives)',
+      !scene.includes('marker-removed'), scene);
   }
 
   // ---- R3: lone-prose diffs; multi-fragment doesn't ---------------------

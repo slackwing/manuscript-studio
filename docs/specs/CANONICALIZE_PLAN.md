@@ -141,6 +141,18 @@ stay invisible zero-width targets (unchanged).
   preview/diff shown before pushing.)
 - Since canon is per-sentence and idempotent, the server result equals what the
   client rendered sentence-for-sentence.
+- **Deleting sentences never joins paragraphs** (2026-12-04). A paragraph's
+  break lives on its first sentence, so a deleted opener used to take the
+  break with it and the rest of the paragraph ran on into the one above
+  (the push wrote it; the book only showed a small struck ¶). Now a deleted
+  sentence leaves nothing behind (no stray space either), and its break
+  passes to the next surviving sentence: the same paragraph's next sentence
+  opens it; a following paragraph keeps the stronger of the two breaks (a
+  wholly deleted scene opener's § survives); a block command or the end
+  drops it. To join paragraphs, edit the opener and remove its break.
+  `sentence.CarryBreaks` (push) and `WriteSysCanonicalize.carryBreaks`
+  (book view: no struck ¶/§ unless the break really goes; copy) share
+  `tests/fixtures/carry-breaks-cases.json`.
 - Keep the strict **stale-migration 409 guard** (only push from head) — pushing
   a whole reconstructed doc must not clobber intervening commits.
 - The segman sibling file (`.sentences`) regenerates from the committed bytes as

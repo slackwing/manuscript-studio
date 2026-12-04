@@ -186,17 +186,60 @@ function teardownBareRemote(bareDir) {
     assert(fileOnBranch.includes('PUSHED EDIT'),
       `Pushed branch contains the suggested edit`);
 
-    // Second push: force-update, branch list unchanged. (Suggestions stay
-    // accepted after a push, so the button is still armed.)
+    // Deleting a paragraph's OPENING sentence keeps the paragraph: its
+    // break passes to the next sentence (2026-12-04 — the push used to
+    // drop it, running the rest of the paragraph on into the one above).
+    // Trash it the real way (click → trash, twice: accepted on the spot).
+    const lead = await page.evaluate(() => {
+      const ss = window.WriteSysRenderer.currentSentences;
+      const C = window.WriteSysCommand;
+      for (let i = 0; i + 1 < ss.length; i++) {
+        const a = ss[i].text || '', b = ss[i + 1].text || '';
+        if (a.startsWith('\n\t') && a.trim().length > 20 && !/^\n/.test(b) && b.trim().length > 20
+            && !C.isBlockCommandText(b) && !a.includes('&') && !b.includes('&')) {
+          return { id: ss[i].sentence_id || ss[i].id, gone: a.trim(), next: b.trim() };
+        }
+      }
+      return null;
+    });
+    assert(!!lead, `Found a paragraph opener followed by its paragraph (${lead && lead.id.slice(0, 16)}…)`);
+    await page.evaluate(() => {
+      window.WriteSysRenderer.currentSelectedSentenceId = null;
+      document.querySelectorAll('.sentence.selected').forEach((el) => el.classList.remove('selected'));
+    });
+    await page.locator(`.sentence[data-sentence-id="${lead.id}"]`).first().click();
+    const trash = page.locator('.range-trash.range-del');
+    await trash.waitFor({ timeout: 5000 });
+    await trash.click();
+    await page.waitForFunction(() => {
+      const t = document.querySelector('.range-trash.range-del');
+      return t && t.classList.contains('confirming');
+    }, null, { timeout: 3000, polling: 100 });
+    await trash.click();
     await page.waitForFunction(() => {
       const el = document.getElementById('push-btn');
-      return el && !el.disabled;
-    }, null, { timeout: 10000 });
+      return el && !el.disabled && el.title === 'Push own accepted (2)';
+    }, null, { timeout: 20000, polling: 100 });
+    const struck = await page.evaluate((id) => {
+      const el = document.querySelector(`.pagedjs_pages .sentence.suggested-delete[data-sentence-id="${id}"]`);
+      return el ? { found: true, glyph: !!el.querySelector('.marker-removed') } : { found: false };
+    }, lead.id);
+    assert(struck.found && !struck.glyph,
+      `The deleted opener is struck with NO struck ¶ — its break stays (${JSON.stringify(struck)})`);
+
+    // Second push: force-update, branch list unchanged. (Suggestions stay
+    // accepted after a push, so the button is still armed.)
     await page.locator('#push-btn').click();
     await page.waitForFunction(() => {
       const el = document.getElementById('push-btn');
       return el && !el.disabled;
     }, null, { timeout: 15000 });
+    const fileAfter = execSync(`git -C "${bareDir}" show ${branch}:test.manuscript`, { encoding: 'utf-8' });
+    assert(!fileAfter.includes(lead.gone), 'The pushed file drops the deleted opener');
+    assert(fileAfter.includes(`\n\t${lead.next}`),
+      'The next sentence opens the paragraph in the pushed file (its break kept)');
+    assert(!/ {2,}/.test(fileAfter.split('\n').find((l) => l.includes(lead.next.slice(0, 20))) || ''),
+      'No stray double space where the opener was');
     const branchesAfter = execSync(`git -C "${bareDir}" branch --list 'suggestions-*'`, { encoding: 'utf-8' })
       .split('\n').map(s => s.replace('*', '').trim()).filter(Boolean);
     assert(branchesAfter.length === 1 && branchesAfter[0] === branch,

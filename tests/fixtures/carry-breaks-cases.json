@@ -1,0 +1,103 @@
+{
+ "_about": "Deleting sentences never joins paragraphs (2026-12-04). committed/effective are parallel canonical texts in document order; a blank effective text is a deletion. want: each sentence's text after CarryBreaks (\"\" = deleted). carried: indices of deleted sentences whose break SURVIVES on a later sentence (the book view shows no struck ¶/§ for them). Go sentence.CarryBreaks (TestCarryBreaks_SharedCorpus) and WriteSysCanonicalize.carryBreaks (tests/test-carry-breaks-units.js) both run every case.",
+ "cases": [
+  {
+   "name": "a deleted paragraph opener: the next sentence opens the paragraph",
+   "committed": ["Before.", "\n\tGone.", "Stays."],
+   "effective": ["Before.", "", "Stays."],
+   "want": ["Before.", "", "\n\tStays."],
+   "carried": [1]
+  },
+  {
+   "name": "three opening sentences deleted (the 2026-12-04 report)",
+   "committed": ["Before.", "\n\tOne.", "Two.", "Three.", "Stays."],
+   "effective": ["Before.", "", "", "", "Stays."],
+   "want": ["Before.", "", "", "", "\n\tStays."],
+   "carried": [1]
+  },
+  {
+   "name": "a whole paragraph deleted: the next paragraph keeps its own break",
+   "committed": ["Before.", "\n\tOne.", "Two.", "\n\tNext."],
+   "effective": ["Before.", "", "", "\n\tNext."],
+   "want": ["Before.", "", "", "\n\tNext."],
+   "carried": []
+  },
+  {
+   "name": "a deleted section opener: the section break passes on",
+   "committed": ["Before.", "\n\nGone.", "Stays."],
+   "effective": ["Before.", "", "Stays."],
+   "want": ["Before.", "", "\n\nStays."],
+   "carried": [1]
+  },
+  {
+   "name": "a wholly deleted scene opener keeps its section break",
+   "committed": ["Before.", "\n\nOne.", "\n\tNext."],
+   "effective": ["Before.", "", "\n\tNext."],
+   "want": ["Before.", "", "\n\nNext."],
+   "carried": [1]
+  },
+  {
+   "name": "a weaker deleted break never weakens the next",
+   "committed": ["Before.", "\n\tOne.", "\n\nNext."],
+   "effective": ["Before.", "", "\n\nNext."],
+   "want": ["Before.", "", "\n\nNext."],
+   "carried": []
+  },
+  {
+   "name": "a block command takes no carried break",
+   "committed": ["Before.", "\n\tGone.", "&chapter{2}{Two}", "\n\nAfter."],
+   "effective": ["Before.", "", "&chapter{2}{Two}", "\n\nAfter."],
+   "want": ["Before.", "", "&chapter{2}{Two}", "\n\nAfter."],
+   "carried": []
+  },
+  {
+   "name": "deleted at the end: the break goes with it",
+   "committed": ["Before.", "\n\tGone."],
+   "effective": ["Before.", ""],
+   "want": ["Before.", ""],
+   "carried": []
+  },
+  {
+   "name": "a mid-paragraph deletion carries nothing",
+   "committed": ["One.", "Two.", "Three."],
+   "effective": ["One.", "", "Three."],
+   "want": ["One.", "", "Three."],
+   "carried": []
+  },
+  {
+   "name": "the survivor's own edit keeps the carried break",
+   "committed": ["Before.", "\n\tGone.", "Stays."],
+   "effective": ["Before.", "", "Stays, edited."],
+   "want": ["Before.", "", "\n\tStays, edited."],
+   "carried": [1]
+  },
+  {
+   "name": "removing a break by editing the opener still joins",
+   "committed": ["Before.", "\n\tLeader.", "Stays."],
+   "effective": ["Before.", "Leader.", "Stays."],
+   "want": ["Before.", "Leader.", "Stays."],
+   "carried": []
+  },
+  {
+   "name": "a whitespace-only suggestion is a deletion",
+   "committed": ["Before.", "\n\tGone.", "Stays."],
+   "effective": ["Before.", " \n\t ", "Stays."],
+   "want": ["Before.", "", "\n\tStays."],
+   "carried": [1]
+  },
+  {
+   "name": "a zone at the deleted opener's head goes with it; the break stays",
+   "committed": ["Before.", "\n\t&zone{3,2,0} Gone.", "Stays."],
+   "effective": ["Before.", "", "Stays."],
+   "want": ["Before.", "", "\n\tStays."],
+   "carried": [1]
+  },
+  {
+   "name": "an own-line anchor survivor: its bare newline becomes the break",
+   "committed": ["Before.", "\n\tGone.", "\n&anchor{x}\nStays."],
+   "effective": ["Before.", "", "\n&anchor{x}\nStays."],
+   "want": ["Before.", "", "\n\t&anchor{x}\nStays."],
+   "carried": [1]
+  }
+ ]
+}

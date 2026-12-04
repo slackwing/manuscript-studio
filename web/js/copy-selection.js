@@ -2,7 +2,8 @@
 // (range-delete.js), above sketch and trash. Copies the selected sentences
 // as the book would read with every suggestion APPLIED — the rendered
 // winner per sentence (accepted, else People order), canonicalized like the
-// push; a delete proposal drops the sentence, its paragraph break with it.
+// push; a delete proposal drops the sentence, and its paragraph break passes
+// to the next one (deleting sentences never joins paragraphs).
 // Marker syntax rides along only while the stats-pane markers toggle is on.
 // Sentences join with exactly one space (none at an em-dash glue); paragraph
 // / section breaks keep the manuscript's own \n\t / \n\n.
@@ -17,11 +18,15 @@ window.WriteSysCopySelection = {
     const S = window.WriteSysSuggestions;
     const canon = (window.WriteSysCanonicalize && window.WriteSysCanonicalize.canonicalize) || ((t) => t);
     const keepMarkers = !(R && R.hiddenLayers && R.hiddenLayers.markers);
+    // A deletion proposal is copied as gone; its paragraph break passes to
+    // the next sentence, as the push writes it (carryBreaks, 2026-12-04).
+    const committed = ids.map((id) => canon(String((R && R.sentenceMap && R.sentenceMap[id]) || '')));
+    const effective = ids.map((id, i) => ((S && S.isDeletion(id)) ? ''
+      : canon(S ? S.effectiveText(id, committed[i]) : committed[i])));
+    const { texts } = window.WriteSysCanonicalize.carryBreaks(committed, effective);
     let out = '';
-    for (const id of ids) {
-      const committed = String((R && R.sentenceMap && R.sentenceMap[id]) || '');
-      if (S && S.isDeletion(id)) continue; // a deletion proposal: copied as gone
-      let text = canon(S ? S.effectiveText(id, committed) : committed);
+    for (let text of texts) {
+      if (!text) continue;
       if (!keepMarkers) text = this.stripMarkers(text);
       const lead = text.startsWith('\n\n') ? '\n\n' : (text.startsWith('\n\t') ? '\n\t' : '');
       const body = this.tidy(text.slice(lead.length));
