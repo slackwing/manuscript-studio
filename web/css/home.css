@@ -288,7 +288,7 @@ body.home-page {
 /* The book chrome's ⚙ / daily-tasks buttons (.mc-btn, book.css), right. */
 .ms-daily-row { display: flex; justify-content: flex-end; gap: 6px; margin: 0 0 12px; }
 /* Daily-tasks page: a note already awarded points today dims under a big
-   shiny gold check. pointer-events: none keeps the card clickable. */
+   shiny green check (the points grid's daily green). pointer-events: none keeps the card clickable. */
 .note-tile.daily-done { position: relative; }
 .note-tile.daily-done::after {
   content: '';
@@ -307,7 +307,7 @@ body.home-page {
   pointer-events: none;
   z-index: 2;
 }
-.daily-check svg { filter: drop-shadow(0 3px 10px rgba(170, 125, 0, 0.55)); }
+.daily-check svg { filter: drop-shadow(0 3px 10px rgba(60, 120, 40, 0.5)); }
 /* Points grid (#points-grid): tuft's grid-of-squares, vendored at
    web/vendor/tuft/ with its own stylesheet (.gos). Its defaults ARE this
    page's look — 10px cells, 2px gaps, the daily check's gold, the daily

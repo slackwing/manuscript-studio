@@ -146,8 +146,9 @@ export const notes = {
     });
   },
 
-  // Daily tasks: a note awarded points today dims under a big gold check
-  // (still clickable).
+  // Daily tasks: a note awarded points today dims under a big green check
+  // (still clickable) — the points grid's daily green (2026-12-04; it was
+  // gold, which read as the grid's gold "other" points).
   markDailyDone(card) {
     if (card.classList.contains('daily-done')) return;
     card.classList.add('daily-done');
@@ -155,7 +156,7 @@ export const notes = {
     ov.className = 'daily-check';
     ov.innerHTML = '<svg width="64" height="64" viewBox="0 0 24 24">'
       + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#f0c419" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M4.5 13l5 5L20 6.5" fill="none" stroke="#74b355" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
       + '</svg>';
     card.appendChild(ov);
   },
@@ -166,7 +167,7 @@ export const notes = {
   //   changed  a tile holding ANOTHER copy takes the fields and re-mounts
   //            (the tile it was changed on already shows it); the tile's
   //            colour class follows either way
-  //   scored   the daily board puts its gold check on the note; the
+  //   scored   the daily board puts its green check on the note; the
   //            landing's points grid fetches today's total again
   watchNotes() {
     const W = window.WriteSysNoteWidget;

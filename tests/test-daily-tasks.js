@@ -1,7 +1,7 @@
 // Daily tasks (manuscript card link → home.html?view=daily&manuscript_id=N):
 // a date-seeded deterministic pick of up to 16 of the manuscript's live TASK
 // notes, drawn only from notes created before today — same day, same data →
-// same set. Notes awarded points today dim under a big gold check but stay
+// same set. Notes awarded points today dim under a big green check but stay
 // clickable. Today-created and non-task notes never appear.
 const { chromium } = require('playwright');
 const { TEST_URL, TEST_USERNAME, TEST_MANUSCRIPT_ID, cleanupTestNotes, loginAsTestUser, seedNote } = require('./test-utils');
@@ -56,7 +56,7 @@ const psql = require('./test-utils').sql; // the tests' one SQL helper
   const ids2 = await page.locator('.note-tile').evaluateAll(cs => cs.map(c => c.dataset.noteId));
   check('same 16 in the same order after reload', ids1.join(',') === ids2.join(','), `${ids1.length} vs ${ids2.length}`);
 
-  // --- Points awarded today → dimmed + gold check, still clickable ---
+  // --- Points awarded today → dimmed + green check, still clickable ---
   const doneId = ids1[0];
   const csrf = await page.evaluate(() => sessionStorage.getItem('csrf_token'));
   const st = await page.evaluate(async ({ id, csrf }) => {
@@ -70,7 +70,9 @@ const psql = require('./test-utils').sql; // the tests' one SQL helper
   await page.waitForSelector('.note-tile', { timeout: 8000 });
   const doneCard = page.locator(`.note-tile[data-note-id="${doneId}"]`);
   check('awarded note is marked done', await doneCard.evaluate(el => el.classList.contains('daily-done')));
-  check('gold check overlaid', await doneCard.locator('.daily-check svg').count() === 1);
+  check('check overlaid', await doneCard.locator('.daily-check svg').count() === 1);
+  // Green like the points grid's daily squares, never gold (= other points).
+  check('the check is the grid\'s daily green', await doneCard.locator('.daily-check svg path').nth(1).getAttribute('stroke') === '#74b355');
   check('other cards not marked', await page.locator('.note-tile.daily-done').count() === 1);
   check('overlay does not swallow clicks', await doneCard.locator('.daily-check').evaluate(
     el => getComputedStyle(el).pointerEvents === 'none'));
