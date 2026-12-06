@@ -57,8 +57,9 @@ playwright-report/
 playwright/.cache/
 tests/**/screenshots/
 
-# Node modules (for frontend testing)
-node_modules/
+# Node modules (for frontend testing). No trailing slash: worktrees link
+# the main checkout's node_modules, and `node_modules/` misses a symlink.
+node_modules
 
 # Temporary files
 *.tmp
