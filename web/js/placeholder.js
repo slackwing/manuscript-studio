@@ -72,8 +72,9 @@ const WriteSysPlaceholder = {
   // Block (paragraphs-unit) placeholder: N grey paragraphs in a wrapper.
   // Every span carries the sentence id so the whole region is one sentence.
   // `deleted`: a pending deletion proposal — every run is struck (and blue,
-  // as a suggested command), the wrapper says so too.
-  blockHTML(spec, slug, id, changed, escapeHtml, markerCls, deleted = false) {
+  // as a suggested command), the wrapper says so too. `lead`: margin glyphs
+  // (a zone's, an anchor's) that open the first paragraph.
+  blockHTML(spec, slug, id, changed, escapeHtml, markerCls, deleted = false, lead = '') {
     const paras = this.excerptParagraphs(spec.count);
     const slugAttr = slug ? ` data-slug="${this.esc(slug)}"` : '';
     const chCls = (changed ? ' cmd-suggested' : '') + (deleted ? ' suggested-delete' : '');
@@ -81,8 +82,9 @@ const WriteSysPlaceholder = {
     const body = paras.map((p, i) => {
       // First filler paragraph inherits the placeholder's own structural
       // marker (\n\t indent / \n\n section); the rest indent as usual.
-      const cls = i === 0 ? (markerCls ? ` class="${markerCls}"` : '') : ' class="indented"';
-      return `<p${cls}><span class="sentence ph${spanCls}" data-sentence-id="${escapeHtml(id)}" aria-hidden="true">${this.esc(p)}</span></p>`;
+      const first = i === 0 ? [markerCls, lead ? 'has-anchor-margin' : ''].filter(Boolean).join(' ') : 'indented';
+      const cls = first ? ` class="${first}"` : '';
+      return `<p${cls}>${i === 0 ? lead : ''}<span class="sentence ph${spanCls}" data-sentence-id="${escapeHtml(id)}" aria-hidden="true">${this.esc(p)}</span></p>`;
     }).join('');
     return `<div class="cmd-placeholder${chCls}"${slugAttr}>${body}</div>`;
   },

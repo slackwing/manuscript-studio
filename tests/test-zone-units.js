@@ -156,6 +156,32 @@ check('a zone added inside a prose suggestion shows as a suggested zone',
 html = render(['&zone{a,b}', 'Two.']);
 check('an unscored zone still shows its glyph', /data-zone-tier="unscored"/.test(html) && /title="Zone · unscored"/.test(html), html);
 
+// A zone opening on a placeholder (2026-12-06): the glyph opens the lorem
+// ipsum's first paragraph — not the paragraph after it — however written.
+const opensPh = (h, id) => {
+  const ph = h.indexOf('<div class="cmd-placeholder');
+  const glyph = h.search(new RegExp(`cmd-zone-glyph cmd-anchor-margin cmd-anchor-margin-inline[^"]*" data-sentence-id="${id}"`));
+  const firstP = h.slice(ph).match(/^<div class="cmd-placeholder[^"]*"><p class="([^"]*)">(<span[^>]*>)/);
+  return ph >= 0 && glyph > ph && !!firstP && /has-anchor-margin/.test(firstP[1]) && /cmd-zone-glyph/.test(firstP[2])
+    && !/class="[^"]*has-anchor-margin[^"]*"><span class="sentence" data-sentence-id="s\d">Two/.test(h)
+    && !h.includes('&amp;placeholder') && !h.includes('&placeholder');
+};
+html = render(['One.', '\n\n&zone{0,0,0}', '\n\n&placeholder{paragraphs}{s}', '\n\tTwo.']);
+check('a zone before a placeholder opens its lorem ipsum, not the paragraph after', opensPh(html, 's1'), html);
+html = render(['One.', '\n\n&zone{0,0,0} &placeholder{paragraphs}{s}', '\n\tTwo.']);
+check('…written on one line with it: no literal placeholder, the same', opensPh(html, 's1'), html);
+html = render(['One.', '&zone{0,0,0}\n&placeholder{paragraphs}{s}', '\n\tTwo.']);
+check('…or on the line above it', opensPh(html, 's1'), html);
+html = render(['One.', '&placeholder{paragraphs}{s}', '\n\tTwo.'], { s1: '&zone{0,0,0} &placeholder{paragraphs}{s}' });
+check('…or added by a suggestion on the placeholder (marked suggested)',
+  opensPh(html, 's1') && /cmd-zone-glyph[^"]*cmd-suggested/.test(html), html);
+html = render(['One.', '\n\n&zone{1,1,1}', '\n\n&placeholder{sentences}{m}', '\n\tTwo.']);
+check('a sentences placeholder on its own line hosts it too',
+  /<p class="ph-line[^"]*has-anchor-margin[^"]*"><span class="sentence cmd-anchor-glyph cmd-zone-glyph/.test(html), html);
+html = render(['One.', '\n\n&anchor#a{A}', '\n\n&placeholder{paragraphs}{s}', '\n\tTwo.']);
+check('an anchor before a placeholder: its ⚓ opens the lorem ipsum too',
+  /<div class="cmd-placeholder"><p class="[^"]*has-anchor-margin[^"]*"><span class="sentence cmd-anchor-glyph cmd-anchor-margin"[^>]*>⚓/.test(html), html);
+
 gates.zones = false;
 html = render(['One.', '\n\n&zone{2,2,1}', '\n\tTwo &zone{1,0,0} three.']);
 check('without see-attention: no glyph, only the invisible data span, still no empty paragraph',

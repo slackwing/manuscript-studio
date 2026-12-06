@@ -254,7 +254,18 @@ const WriteSysRenderHTML = {
           // Otherwise a block command fragment → render its result, no diff.
           // &meta renders nothing. All share this sentence's id.
           flush();
-          const html = this.renderBlockCommandFrag(f.cmd, id, changed, f.marker, out, isDeleteProposal);
+          // Glyphs waiting for the next paragraph (a zone or anchor just
+          // before) open a placeholder's first paragraph: it stands in for
+          // the prose they introduce (2026-12-06 — they skipped the lorem
+          // ipsum for the paragraph after it). The break they carried is
+          // spent; a placeholder decides its own by context.
+          let lead = '';
+          if (f.cmd.kind === 'placeholder' && pendingMarginGlyphs.length) {
+            lead = pendingMarginGlyphs.map((g) => this.anchorGlyphHTML(g.cmd, g.id, g.changed, /*margin*/ true)).join('');
+            pendingMarginGlyphs = [];
+            pendingCarriedCls = '';
+          }
+          const html = this.renderBlockCommandFrag(f.cmd, id, changed, f.marker, out, isDeleteProposal, lead);
           if (html) out.push(html);
           continue;
         }
@@ -464,7 +475,8 @@ const WriteSysRenderHTML = {
   // way struck prose does — crossed out — but stays BLUE like any suggested
   // command (2026-11-28: a deleted placeholder rendered plain blue, nothing
   // said it was going).
-  renderBlockCommandFrag(cmd, id, changed, marker, out, deleted = false) {
+  // `lead` (placeholders): margin glyphs to open its first paragraph.
+  renderBlockCommandFrag(cmd, id, changed, marker, out, deleted = false, lead = '') {
     // Structural break class from the fragment's leading marker. A block
     // placeholder decides by CONTEXT instead (placeholderBreakClass).
     let markerCls = this.markerClass(marker);
@@ -476,14 +488,14 @@ const WriteSysRenderHTML = {
       const sugClass = (changed ? ' has-suggestion' : '') + delClass;
       if (!lib || !spec.valid) {
         // Mis-syntaxed placeholder prints as literal prose (PLACEHOLDER_PLAN.md).
-        return `<p><span class="sentence${sugClass}" data-sentence-id="${escapeHTML(id)}">${escapeHTML(cmd.raw)}</span></p>`;
+        return `<p${lead ? ' class="has-anchor-margin"' : ''}>${lead}<span class="sentence${sugClass}" data-sentence-id="${escapeHTML(id)}">${escapeHTML(cmd.raw)}</span></p>`;
       }
       if (spec.unit === 'paragraphs') {
-        return lib.blockHTML(spec, cmd.slug, id, changed, escapeHTML, markerCls, deleted);
+        return lib.blockHTML(spec, cmd.slug, id, changed, escapeHTML, markerCls, deleted, lead);
       }
       // A sentences-unit placeholder alone on its line: a one-run paragraph.
-      const chCls = (changed ? ' cmd-suggested' : '') + delClass;
-      return `<p class="ph-line${markerCls ? ' ' + markerCls : ''}${chCls}"><span class="sentence${sugClass}" data-sentence-id="${escapeHTML(id)}">${lib.inlineHTML(spec, cmd.slug)}</span></p>`;
+      const chCls = (changed ? ' cmd-suggested' : '') + delClass + (lead ? ' has-anchor-margin' : '');
+      return `<p class="ph-line${markerCls ? ' ' + markerCls : ''}${chCls}">${lead}<span class="sentence${sugClass}" data-sentence-id="${escapeHTML(id)}">${lib.inlineHTML(spec, cmd.slug)}</span></p>`;
     }
     if (cmd.kind === 'meta') {
       // A changed &meta renders as a small blue marker (it's otherwise

@@ -372,6 +372,35 @@ const state = (page) => page.evaluate(() => ({
     y.nested && yz2 && yz2.page === y.sentence.page && yz2.top <= y.sentence.top + 1 && yz2.top >= y.sentence.top - 30
     && yz1 && near(yz1.bottom, yz2.top, 0.2), JSON.stringify(y));
 
+  // ---- a zone opening on a placeholder (2026-12-06) ----
+  // Its glyph sits on the lorem ipsum's first line and its band starts
+  // there — written on one line with the placeholder or as its own
+  // sentence (they skipped the lorem ipsum for the paragraph after it).
+  for (const [how, mid] of [
+    ['on one line', S('pz', '\n\n&zone{0,0,0} &placeholder{paragraphs}{s}')],
+    ['as its own sentence', [...S('pz', '\n\n&zone{0,0,0}'), ...S('pp', '\n\n&placeholder{paragraphs}{s}')]],
+  ]) {
+    await render(page, [...S('k1', '&chapter#k{1}{K}'), ...P('w1', 3, '\n\n'), ...mid, ...P('w2', 3)]);
+    await page.waitForFunction(() => document.querySelectorAll('.quality-overlay path[data-zone="1"]').length > 0, null, { timeout: 30000, polling: 100 });
+    const ph = await page.evaluate(() => {
+      const local = (el, y) => { const p = el.closest('.pagedjs_page'); const pr = p.getBoundingClientRect(); return (y - pr.top) / (pr.width / p.offsetWidth); };
+      const g = document.querySelector('.pagedjs_pages .cmd-zone-glyph');
+      const lorem = document.querySelector('.pagedjs_pages .cmd-placeholder .ph');
+      const path = document.querySelector('.quality-overlay path[data-zone="1"]');
+      if (!g || !lorem || !path) return { g: !!g, lorem: !!lorem, path: !!path };
+      const line = lorem.getClientRects()[0];
+      const gr = g.getBoundingClientRect();
+      return {
+        literal: [...document.querySelectorAll('.pagedjs_pages .sentence')].some((s) => s.textContent.includes('&placeholder')),
+        glyphMid: local(g, (gr.top + gr.bottom) / 2), line: { top: local(lorem, line.top), bottom: local(lorem, line.bottom) },
+        band: Math.min(...[...path.getAttribute('d').matchAll(/([-\d.]+) ([-\d.]+)/g)].map((m) => +m[2])),
+      };
+    });
+    check(`a zone opening on a placeholder (${how}): its glyph on the lorem ipsum's first line`,
+      ph.line && !ph.literal && ph.glyphMid > ph.line.top && ph.glyphMid < ph.line.bottom, JSON.stringify(ph));
+    check(`…and its band starts there (${how})`, ph.line && near(ph.band, ph.line.top, 1), JSON.stringify(ph));
+  }
+
   // ---- the gate ----
   await page.evaluate(() => {
     window.__saved = window.currentSession;

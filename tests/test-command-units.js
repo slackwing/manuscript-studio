@@ -144,6 +144,25 @@ console.log('=== C8 segmentFragments-leading-anchor-newline-form ===');
   check('whitespace-only trailing prose dropped', alone.length === 1 && alone[0].kind === 'command');
 }
 
+// ---- C8b: glyphs on a placeholder (2026-12-06) -------------------------
+console.log('=== C8b segmentFragments-glyphs-on-a-placeholder ===');
+{
+  const shape = (t) => cmd.segmentFragments(t).map((f) => (f.kind === 'command' ? `${f.cmd.kind}${JSON.stringify(f.marker)}` : `prose:${f.text}${JSON.stringify(f.marker)}`));
+  eq('"&zone{…} &placeholder{paragraphs}…" → the lone zone, then the block placeholder',
+    shape('&zone{0,0,0} &placeholder{paragraphs}{xxl}'), ['prose:&zone{0,0,0}""', 'placeholder""']);
+  eq('the block\'s break rides the placeholder', shape('\n\t&zone{0,0,0} &placeholder{paragraphs}'), ['prose:&zone{0,0,0}""', 'placeholder"\\n\\t"']);
+  eq('the zone on the line above it, or with no space, the same',
+    [shape('&zone{1}{n}\n&placeholder{paragraphs}'), shape('&zone{1}&placeholder{paragraphs}')],
+    [['prose:&zone{1}{n}""', 'placeholder""'], ['prose:&zone{1}""', 'placeholder""']]);
+  eq('anchors and sketches split off as their commands', shape('&anchor#a{A} &zone{1} &placeholder{paragraphs}{s}'),
+    ['anchor""', 'prose:&zone{1}""', 'placeholder""']);
+  eq('a sentences placeholder rides prose as before', shape('&zone{1} &placeholder{sentences}{m}'), ['prose:&zone{1} &placeholder{sentences}{m}""']);
+  eq('prose before or after: prose as before',
+    [shape('Prose &zone{1} &placeholder{paragraphs}'), shape('&zone{1} &placeholder{paragraphs} more')],
+    [['prose:Prose &zone{1} &placeholder{paragraphs}""'], ['prose:&zone{1} &placeholder{paragraphs} more""']]);
+  eq('a mis-syntaxed placeholder is not split', shape('&zone{1} &placeholder{lines}'), ['prose:&zone{1} &placeholder{lines}""']);
+}
+
 // ---- C9: sketch/sketch newline form splits like anchor (FIXED) --------
 console.log('=== C9 segmentFragments-sketch-newline-symmetry ===');
 {

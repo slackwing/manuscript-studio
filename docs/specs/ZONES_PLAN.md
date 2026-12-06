@@ -44,6 +44,16 @@ end of the previous line when the sentence before it fills its line,
 `WriteSysQuality.pinGlyphTop` centres a zone's glyph on the first character
 after it — the line its band starts on.
 
+A zone opening on a placeholder (2026-12-06) — `&zone{…}` as the sentence
+before `&placeholder{paragraphs}…`, or on the same line
+(`&zone{0,0,0} &placeholder{paragraphs}{xxl}`) — puts its glyph on the lorem
+ipsum's first line: pending margin glyphs (zones and anchors alike) open a
+placeholder's first paragraph, which stands in for the prose they introduce,
+and `segmentFragments` splits glyphs-then-a-paragraphs-placeholder off a
+line as their own-line twins (`WriteSysCommand.glyphsOnPlaceholder`; a
+paragraphs placeholder can't ride mid-line). The push leaves the line as
+typed; segman stores the zone and the placeholder as two sentences.
+
 Grey at rest; while the Quality view is on it wears its tier's ink. The
 tooltip reads `Zone 3 · 2 + 3 + 1 = 6` with the notes below.
 

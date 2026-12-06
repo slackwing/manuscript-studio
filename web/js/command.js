@@ -147,6 +147,28 @@ const WriteSysCommand = {
     return spec;
   },
 
+  // glyphsOnPlaceholder(text): one or more margin-glyph commands (zone /
+  // anchor / sketch), spaces or newlines between or none, then a valid
+  // PARAGRAPHS placeholder and nothing else → {glyphs, placeholder}; else
+  // null. (A sentences placeholder rides prose fine, glyph and all.)
+  glyphsOnPlaceholder(text) {
+    let rest = String(text == null ? '' : text).trim();
+    const glyphs = [];
+    for (;;) {
+      const cmd = rest.startsWith('&') ? this.parse(rest) : null;
+      if (!cmd) return null;
+      rest = rest.slice(cmd.raw.length);
+      if (cmd.kind === 'zone' || cmd.kind === 'anchor' || cmd.kind === 'sketch') {
+        rest = rest.replace(/^\s+/, '');
+        glyphs.push(cmd);
+        continue;
+      }
+      if (cmd.kind !== 'placeholder' || rest.trim() !== '' || !glyphs.length) return null;
+      const spec = this.placeholderSpec(cmd.args);
+      return spec.valid && spec.unit === 'paragraphs' ? { glyphs, placeholder: cmd } : null;
+    }
+  },
+
   // segmentFragments splits a sentence's effective text into an ordered list
   // of render fragments (SUGGESTION_RENDER_PLAN.md). Each fragment is one of:
   //   { kind:'command', cmd }              a block command (title/part/chapter/
@@ -171,6 +193,21 @@ const WriteSysCommand = {
       const cmd = this.parse(trimmed);
       if (cmd && this.BLOCK[cmd.kind] && cmd.raw === trimmed) {
         frags.push({ kind: 'command', cmd, marker });
+        marker = '';
+        continue;
+      }
+      // Glyphs on a placeholder (2026-12-06): "&zone{…} &placeholder{
+      // paragraphs}…" — or the glyph on its own line above it. A paragraphs
+      // placeholder can't ride mid-line (it would print literally), so the
+      // line means "these glyphs open the placeholder": each glyph splits
+      // off as its own-line twin would (an anchor/sketch command, a lone
+      // zone's prose run) and the placeholder stays a block, with the break.
+      const onPh = this.glyphsOnPlaceholder(trimmed);
+      if (onPh) {
+        for (const g of onPh.glyphs) {
+          frags.push(g.kind === 'zone' ? { kind: 'prose', text: g.raw, marker: '' } : { kind: 'command', cmd: g, marker: '' });
+        }
+        frags.push({ kind: 'command', cmd: onPh.placeholder, marker });
         marker = '';
         continue;
       }
