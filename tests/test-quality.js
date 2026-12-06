@@ -199,6 +199,20 @@ const state = (page) => page.evaluate(() => ({
   }, null, { polling: 100, timeout: 5000 }).then(() => true, () => false);
   check('the reading-position caret follows the scroll (its own, not the outline\'s)', follows,
     await page.evaluate(() => (document.querySelector('#zones-margin .outline-item.active') || {}).textContent));
+  // Each row wears its zone's ink, the glyph's colour (5 green, 0 red,
+  // 7 green, 3 yellow) — the active row (Zone 3) too.
+  const inks = await page.evaluate(() => {
+    const flat = (c) => String(c).replace(/\s/g, '');
+    const rows = [...document.querySelectorAll('#zones-margin .outline-zone')];
+    const glyphs = [...document.querySelectorAll('.pagedjs_pages .cmd-zone-glyph')];
+    return {
+      rows: rows.map((r) => flat(getComputedStyle(r.querySelector('.outline-text')).color)),
+      glyphs: glyphs.map((g) => flat(g.style.getPropertyValue('--zone-ink'))),
+    };
+  });
+  check('each zone row wears its zone\'s colour, active or not',
+    JSON.stringify(inks.rows) === JSON.stringify(['rgb(40,150,60)', 'rgb(180,45,42)', 'rgb(40,150,60)', 'rgb(205,165,30)'])
+    && JSON.stringify(inks.rows) === JSON.stringify(inks.glyphs), JSON.stringify(inks));
   await page.click('#pane-tabs .pane-tab[data-pane="outline"]');
   check('back on Outline the Zones pane hides',
     await page.evaluate(() => getComputedStyle(document.getElementById('zones-margin')).display === 'none'

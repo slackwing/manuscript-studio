@@ -426,10 +426,14 @@ const WriteSysOutline = {
 
   pushAnchor(items, a) {
     if (a.zone) {
-      // The zone's glyph tooltip, numbers and notes (quality.js).
+      // The zone's glyph tooltip, numbers and notes (quality.js), and its
+      // tier's ink — the colour of its band, solid (2026-12-06). An
+      // unscored zone stays grey.
       const Q = window.WriteSysQuality;
-      const title = Q ? Q.title(Q.spec(a.args), a.zone) : a.description;
-      items.push(this.item('outline-zone', a.description, a.sentence_id, undefined, { zone: a.zone, title }));
+      const spec = Q ? Q.spec(a.args) : null;
+      const title = Q ? Q.title(spec, a.zone) : a.description;
+      const ink = spec && spec.valid ? Q.ink(Q.tierFor(spec.total)) : '';
+      items.push(this.item(ink ? 'outline-zone zone-inked' : 'outline-zone', a.description, a.sentence_id, undefined, { zone: a.zone, title, ink }));
       return;
     }
     const label = a.description || (a.slug ? '#' + a.slug : '(anchor)');
@@ -440,11 +444,12 @@ const WriteSysOutline = {
     // Columns: text | page# | page-count. The reading-position caret is a
     // single element in the nav (not per-item) that glides to the active row.
     // `head` (headings only): which heading of its sentence this row is;
-    // `extra.zone` (zone rows): which zone.
+    // `extra.zone` (zone rows): which zone; `extra.ink`: its tier's colour.
     const headAttr = (head === undefined || head === null) ? '' : ` data-head="${head}"`;
     const zoneAttr = extra.zone ? ` data-zone="${extra.zone}"` : '';
+    const inkAttr = extra.ink ? ` style="--zone-ink:${escapeHTML(extra.ink)}"` : '';
     const titleAttr = extra.title ? ` title="${escapeHTML(extra.title)}"` : '';
-    return `<a class="outline-item ${cls}" data-sentence-id="${escapeHTML(sentenceId)}"${headAttr}${zoneAttr}${titleAttr}>` +
+    return `<a class="outline-item ${cls}" data-sentence-id="${escapeHTML(sentenceId)}"${headAttr}${zoneAttr}${inkAttr}${titleAttr}>` +
       `<span class="outline-text">${escapeHTML(text)}</span>` +
       `<span class="outline-pageinfo"></span>` +
       `</a>`;

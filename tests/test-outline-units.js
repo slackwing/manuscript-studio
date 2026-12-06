@@ -101,5 +101,14 @@ check('a zone alone on its line is not prose: an anchor before it still crosses 
   tree(build(['&chapter{One}', 'Prose.', '&anchor{Night}', '&zone{2,2,1}', '&chapter{Two}', 'Prose.'])).chapters,
   [{ One: [] }, { Two: ['Night'] }]);
 
+// ---- a zone row's colour: its tier's ink, the glyph's (quality.js) ----
+ctx.escapeHTML = require(path.join(web, 'text-markers.js')).escapeHTML;
+ctx.window.WriteSysQuality = require(path.join(web, 'quality.js'));
+const zrow = (args) => { const items = []; O.pushAnchor(items, { description: 'Zone 1', zone: 1, args, sentence_id: 's1' }); return items[0]; };
+check('a scored zone row wears its tier\'s ink',
+  [['2,2,1'], ['1,1,1'], ['0']].map((a) => (zrow(a).match(/class="outline-item outline-zone zone-inked"[^>]* style="--zone-ink:([^"]+)"/) || [])[1]),
+  ['rgb(40,150,60)', 'rgb(205,165,30)', 'rgb(180,45,42)']);
+check('an unscored zone row stays grey', /zone-inked|--zone-ink/.test(zrow(['x'])), false);
+
 console.log(failed ? '\n❌ Test failed' : '\n✅ Test passed');
 process.exit(failed ? 1 : 0);

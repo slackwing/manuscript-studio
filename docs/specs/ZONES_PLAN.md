@@ -101,7 +101,8 @@ the outline by zone instead of by anchor — parts and chapters as in the
 Outline, and under them "Zone 1", "Zone 2"… in reading order, filed the way
 their glyphs are (a zone written just before a heading lists under it). A
 zone row shows the page its glyph is on (no page count: a zone can end
-mid-page); its tooltip is the glyph's. Clicking a row scrolls to the glyph;
+mid-page); its tooltip is the glyph's, and its text wears the glyph's ink
+(its tier's colour; an unscored zone stays grey). Clicking a row scrolls to the glyph;
 the reading-position caret follows the scroll like the Outline's.
 
 One implementation: `WriteSysZoneIndex` is an instance of `WriteSysOutline`
