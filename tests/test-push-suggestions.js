@@ -220,6 +220,11 @@ function teardownBareRemote(bareDir) {
       const el = document.getElementById('push-btn');
       return el && !el.disabled && el.title === 'Push own accepted (2)';
     }, null, { timeout: 20000, polling: 100 });
+    // The Push count lands before the book re-paginates: wait for the
+    // struck sentence, don't read the page once (failed 6/6 on 2026-12-06).
+    await page.waitForFunction((id) => !!document.querySelector(
+      `.pagedjs_pages .sentence.suggested-delete[data-sentence-id="${id}"]`), lead.id, { timeout: 15000, polling: 100 })
+      .catch(() => {});
     const struck = await page.evaluate((id) => {
       const el = document.querySelector(`.pagedjs_pages .sentence.suggested-delete[data-sentence-id="${id}"]`);
       return el ? { found: true, glyph: !!el.querySelector('.marker-removed') } : { found: false };
