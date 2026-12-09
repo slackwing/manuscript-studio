@@ -286,8 +286,11 @@ func (db *DB) ListWordcountHistory(ctx context.Context, manuscriptID int) ([]Wor
 
 // AcceptedNewWords (the statistics pane's NEW ACCEPTED): the words added
 // by the edits accepted RIGHT NOW — accepted on the manuscript's current
-// version and not yet committed (pushed); a commit resets it to 0
-// (2026-10-26: counting every accepted edit ever was the wrong reading).
+// version, not yet in it; the next version resets it to 0 (2026-10-26:
+// counting every accepted edit ever was the wrong reading). A push to the
+// suggestions branch is not that commit — those edits still count until
+// the merge migrates and settle retires them (2026-12-09: every push
+// zeroed it).
 // One frequency counter per edit — its words +1, the committed sentence's
 // words −1 — positives summed (sentence.NewWords), so a moved word nets 0.
 func (db *DB) AcceptedNewWords(ctx context.Context, manuscriptID int) (int, error) {
@@ -299,7 +302,7 @@ func (db *DB) AcceptedNewWords(ctx context.Context, manuscriptID int) (int, erro
 		        SELECT migration_id FROM migration
 		        WHERE manuscript_id = $1 AND status = 'done'
 		        ORDER BY processed_at DESC LIMIT 1)
-		  AND sc.review_status = 'accepted' AND sc.pushed_in_commit IS NULL
+		  AND sc.review_status = 'accepted'
 	`, manuscriptID)
 	if err != nil {
 		return 0, fmt.Errorf("accepted new words: %w", err)
