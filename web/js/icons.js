@@ -22,6 +22,11 @@
       return svg(size, '0 0 20 20', '',
         '<path d="M6 2h8M3 5h14M5 5l1 12h8l1-12M8 8v6M12 8v6" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round"/>');
     },
+    // Magnifying glass — the search row, a search tab.
+    search(size) {
+      return svg(size, '0 0 16 16', 'fill="none" stroke="currentColor" stroke-linecap="round"',
+        '<circle cx="6.8" cy="6.8" r="4.6" stroke-width="1.7"/><path d="M10.3 10.3l4 4" stroke-width="1.9"/>');
+    },
     // Chain link — manuscript chips and variation link buttons.
     link(size) {
       return svg(size, '0 0 16 16', 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"',

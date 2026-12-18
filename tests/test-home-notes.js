@@ -94,6 +94,17 @@ const psql = require('./test-utils').sql; // the tests' one SQL helper
     await page.locator('.note-tile.note-done').count() === 0
     && !(await page.locator('body').innerText()).includes('A finished thought'));
 
+  // ---- A long note grows with its text: a tile is built before it is
+  // placed, and measuring it then clipped every note at four lines. ----
+  seedNote({ user_id: 'test', color: 'purple', body: Array.from({ length: 14 }, (_, i) => `long line ${i}`).join('\n'), scratchpad_id: padId });
+  await page.goto(HOME_URL);
+  await page.waitForSelector('.note-tile.color-purple .note-input');
+  const fit = await page.waitForFunction(() => {
+    const ta = document.querySelector('.note-tile.color-purple .note-input');
+    return ta && ta.scrollHeight > 200 && ta.clientHeight >= ta.scrollHeight - 1 && { client: ta.clientHeight, scroll: ta.scrollHeight };
+  }, null, { timeout: 5000, polling: 100 }).then((h) => h.jsonValue()).catch(() => null);
+  check('a long note shows all its lines (the tile grows, nothing clipped)', !!fit, JSON.stringify(fit));
+
   // cleanup
   psql(`DELETE FROM note WHERE note_id IN (SELECT note_id FROM note_scratchpad WHERE scratchpad_id=${padId}); DELETE FROM scratchpad WHERE scratchpad_id=${padId};`);
   await browser.close();

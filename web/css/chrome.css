@@ -57,7 +57,9 @@ a#brand {
   color: #999;
   padding: 8px 10px 4px;
 }
-.gs-item {
+/* .gs-go: the search row (the dropdown's first) — the same row, a glyph
+   where a result has its kind. */
+.gs-item, .gs-go {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -71,18 +73,20 @@ a#brand {
   font: 13px "Helvetica", sans-serif;
   color: #222;
 }
-.gs-item:hover, .gs-item.active { background: #eef4fa; }
+.gs-item:hover, .gs-item.active, .gs-go:hover, .gs-go.active { background: #eef4fa; }
+.gs-go { align-items: center; }
+.gs-go svg { flex: none; color: #57503f; }
 /* Anchored under #controls to BEAT book.css's legacy `#controls button`
    blue (same trap the manuscript picker and logout hit) — without this,
    every result row paints #007bff/white as if selected. */
-#controls .gs-item {
+#controls .gs-item, #controls .gs-go {
   background: transparent;
   color: #222;
   font-size: 13px;
   border-radius: 6px;
   padding: 8px 10px;
 }
-#controls .gs-item:hover, #controls .gs-item.active { background: #eef4fa; }
+#controls .gs-item:hover, #controls .gs-item.active, #controls .gs-go:hover, #controls .gs-go.active { background: #eef4fa; }
 .gs-item .gs-kind {
   font-size: 10px;
   color: #fff;
@@ -92,8 +96,8 @@ a#brand {
 }
 .gs-kind-manuscript { background: #57503f; }
 .gs-kind-scratchpad { background: var(--accent); }
-.gs-item .gs-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gs-item .gs-meta { font-size: 11px; color: #999; flex: none; }
+.gs-item .gs-title, .gs-go .gs-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-item .gs-meta, .gs-go .gs-meta { font-size: 11px; color: #999; flex: none; }
 .gs-empty { padding: 10px; font: 12px "Helvetica", sans-serif; color: #999; }
 
 /* ALL bar links are chrome, not prose: no underlines, no :visited tint —
@@ -488,6 +492,11 @@ html.embedded #controls, html.embedded #ms-tabs { display: none !important; }
 /* Icon-only tabs (Home, Settings): center the glyph, trim the padding. */
 .ms-tab-home .ms-tab-label, .ms-tab-settings .ms-tab-label, .ms-tab-cheatsheet .ms-tab-label { display: inline-flex; align-items: center; }
 .ms-tab-home, .ms-tab-settings, .ms-tab-cheatsheet { padding: 0 12px; --edge: transparent; }
+/* A search: the glyph, then its terms (which take the ellipsis). */
+.ms-tab-search { --edge: #8a7d5c; }
+.ms-tab-search .ms-tab-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.ms-tab-search .ms-tab-label svg { flex: none; }
+.ms-tab-terms { overflow: hidden; text-overflow: ellipsis; }
 
 /* Icon pair, right side: gear + exit door, equal height, roomy gap. */
 #controls .control-group-right { display: flex; align-items: center; gap: 18px; }

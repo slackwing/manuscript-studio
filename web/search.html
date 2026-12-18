@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" class="has-ms-tabs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search — Manuscript Studio</title>
+  <link rel="stylesheet" href="css/book.css">
+  <link rel="stylesheet" href="notes/note-widget.css">
+  <link rel="stylesheet" href="css/chrome.css">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="notes/note-modal.css">
+  <link rel="stylesheet" href="css/manuscript-chip.css">
+  <link rel="stylesheet" href="css/search.css">
+</head>
+<body class="home-page">
+
+  <!-- One search (search-page.mjs): opened by the top bar's Enter as its
+       own tab — inside a panel the shell owns the header and tab bar. -->
+  <div id="controls" class="pagedjs_ignore"></div>
+  <script src="js/shell.js" data-early></script>
+  <script src="js/chrome.js" data-early></script>
+  <script type="module" src="js/tabs.mjs"></script>
+  <script src="js/mantras.js" defer></script>
+
+  <main class="home-main search-main" id="search-root">
+    <h1 class="search-head"></h1>
+    <section class="home-section" id="search-notes" hidden>
+      <div class="home-section-head"><h2>Notes</h2><span class="home-count"></span></div>
+      <div class="sticky-note-grid search-notes"></div>
+    </section>
+    <section class="home-section" id="search-texts" hidden>
+      <div class="home-section-head"><h2>Pads, sketches, manuscripts</h2><span class="home-count"></span></div>
+      <div class="search-cards"></div>
+    </section>
+    <div class="home-empty" id="search-empty" hidden></div>
+  </main>
+
+  <script src="js/vendor/smartquotes.min.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/session-guard.js" defer></script>
+  <script src="js/edit-pane.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/manuscript-chip.js" defer></script>
+  <!-- The note modal (a tile's caption opens it) renders sentences with the
+       book pipeline; text-markers.js precedes render-html.js. -->
+  <script src="js/text-markers.js" defer></script>
+  <script src="js/command.js" defer></script>
+  <script src="js/canonicalize.js" defer></script>
+  <script src="js/placeholder.js" defer></script>
+  <script src="js/render-html.js" defer></script>
+  <script src="scratchpad/region.js" defer></script>
+  <script src="scratchpad/scratch-render.js" defer></script>
+  <script src="js/search-phrase.js" defer></script>
+  <script src="js/global-search.js" defer></script>
+  <script src="notes/note-api.js" defer></script>
+  <script type="module" src="notes/note-widget.mjs"></script>
+  <script src="notes/note-modal.js" defer></script>
+  <script src="notes/note-picker.js" defer></script>
+  <script src="js/scratchpad-modal.js" defer></script>
+  <script src="js/pane-widget.js" defer></script>
+  <script type="module" src="js/search-page.mjs"></script>
+</body>
+</html>

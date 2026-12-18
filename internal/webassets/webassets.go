@@ -17,6 +17,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,7 @@ type file struct {
 	mod  time.Time
 	size int64
 	raw  []byte
+	sum  string // sha256 of raw
 	refs []ref
 }
 
@@ -71,7 +73,7 @@ func (a *Assets) Hash(rel string) (string, error) {
 	if _, err := a.load(rel); err != nil {
 		return "", err
 	}
-	return a.hash(rel, map[string]string{}, map[string]bool{}), nil
+	return a.hash(rel, map[string]string{}), nil
 }
 
 func (a *Assets) stamp(f *file, memo map[string]string) []byte {
@@ -81,7 +83,7 @@ func (a *Assets) stamp(f *file, memo map[string]string) []byte {
 	var b strings.Builder
 	last := 0
 	for _, r := range f.refs {
-		h := a.hash(r.target, memo, map[string]bool{})
+		h := a.hash(r.target, memo)
 		url := string(f.raw[r.start:r.end])
 		if i := strings.Index(url, "?v="); i >= 0 {
 			url = url[:i]
@@ -98,27 +100,46 @@ func (a *Assets) stamp(f *file, memo map[string]string) []byte {
 	return []byte(b.String())
 }
 
-// hash: sha256 over the file's bytes and its targets' hashes; "" when the
-// file cannot be read. A reference cycle contributes the file's own bytes
-// only (the cycle is cut where it closes).
-func (a *Assets) hash(rel string, memo map[string]string, visiting map[string]bool) string {
+// hash: sha256 over every file rel reaches, itself included — each as its
+// path and the sha256 of its bytes, in path order; "" when rel cannot be
+// read. A SET, not a walk: a file inside an import cycle hashes the same
+// whichever file the walk entered the cycle from, so every importer stamps
+// it with ONE url (two urls load two instances of a module — two copies of
+// its state). A reference that can't be read still counts by name, so its
+// appearing changes the hash.
+func (a *Assets) hash(rel string, memo map[string]string) string {
 	if h, ok := memo[rel]; ok {
 		return h
 	}
-	f, err := a.load(rel)
-	if err != nil {
+	if _, err := a.load(rel); err != nil {
 		return ""
 	}
-	if visiting[rel] {
-		return "cycle"
+	sums := map[string]string{}
+	var visit func(p string)
+	visit = func(p string) {
+		if _, ok := sums[p]; ok {
+			return
+		}
+		f, err := a.load(p)
+		if err != nil {
+			sums[p] = ""
+			return
+		}
+		sums[p] = f.sum
+		for _, r := range f.refs {
+			visit(r.target)
+		}
 	}
-	visiting[rel] = true
+	visit(rel)
+	paths := make([]string, 0, len(sums))
+	for p := range sums {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
 	h := sha256.New()
-	h.Write(f.raw)
-	for _, r := range f.refs {
-		h.Write([]byte(r.target + "=" + a.hash(r.target, memo, visiting) + ";"))
+	for _, p := range paths {
+		h.Write([]byte(p + "=" + sums[p] + ";"))
 	}
-	delete(visiting, rel)
 	sum := hex.EncodeToString(h.Sum(nil)[:5])
 	memo[rel] = sum
 	return sum
@@ -143,7 +164,8 @@ func (a *Assets) load(rel string) (*file, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &file{mod: st.ModTime(), size: st.Size(), raw: raw}
+	sum := sha256.Sum256(raw)
+	f := &file{mod: st.ModTime(), size: st.Size(), raw: raw, sum: hex.EncodeToString(sum[:])}
 	if Rewritable(rel) {
 		f.refs = findRefs(rel, raw)
 	}

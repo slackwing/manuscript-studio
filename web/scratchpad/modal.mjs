@@ -5,6 +5,7 @@
  * (#scratchpad=N) so a reload restores it. Close flushes autosave.
  */
 import { createScratchpadEditor, setCurrentScratchpadId, suspendScrollHolds } from './editor-core.mjs';
+import { revealProse, revealInWidget } from './find.mjs';
 
 function ensureCSS() {
   if (document.getElementById('scratchpad-css')) return;
@@ -135,8 +136,10 @@ export const ScratchpadModal = {
 
     // Deep link: #scratchpad=N&sketch=ID&variation=ORDINAL scrolls to that
     // variation's widget (the peer preview's "navigate to source"). Identity is
-    // (sketch, ordinal). Retry briefly while widgets mount.
-    if (dl.sketchId && dl.ordinal) this.scrollToVariationWidget(dl.sketchId, dl.ordinal);
+    // (sketch, ordinal). Retry briefly while widgets mount. With find=, a
+    // search hit: in that widget, or in the pad's prose.
+    if (dl.find) this.revealHit(dl);
+    else if (dl.sketchId && dl.ordinal) this.scrollToVariationWidget(dl.sketchId, dl.ordinal);
 
     // Deep link from the landing Notes grid: scroll to the note's inline anchor.
     if (opts.noteId) this.scrollToNoteAnchor(opts.noteId);
@@ -247,6 +250,28 @@ export const ScratchpadModal = {
         }, ms));
         return;
       }
+      if (++tries < 30) setTimeout(tick, 200);
+    };
+    setTimeout(tick, 300);
+  },
+
+  // A search hit (scratchpad-modal.js parseHash: find, near): in a sketch
+  // widget once it has rendered its preview, else in the prose. Retries
+  // while the pad builds; a widget that never shows its preview (being
+  // edited) still gets scrolled to.
+  revealHit(dl) {
+    let tries = 0;
+    const tick = () => {
+      if (!this.overlay) return;
+      if (dl.sketchId && dl.ordinal) {
+        const w = this.overlay.querySelector(
+          `.sn-widget[data-sketch-id="${CSS.escape(dl.sketchId)}"][data-ordinal="${dl.ordinal}"]`);
+        if (w && revealInWidget(w, dl.find, dl.near[0], dl.near[1])) return;
+        if (++tries < 30) { setTimeout(tick, 200); return; }
+        this.scrollToVariationWidget(dl.sketchId, dl.ordinal);
+        return;
+      }
+      if (revealProse(dl.find, dl.near[0], dl.near[1])) return;
       if (++tries < 30) setTimeout(tick, 200);
     };
     setTimeout(tick, 300);

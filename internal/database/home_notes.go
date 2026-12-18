@@ -26,6 +26,7 @@ type HomeNote struct {
 	Impact          string
 	Blocked         bool
 	UpdatedAt       time.Time
+	CreatedAt       time.Time // only ListNotesForSearch sets it (results sort by it)
 	ManuscriptID    *int
 	ScratchpadID    *int
 	SentenceID      string

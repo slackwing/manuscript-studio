@@ -35,6 +35,9 @@ const WriteSysScratchRender = {
                                       darker grey for a disabled peer preview) */
         padding: 14px 18px;
       }
+      /* A search hit landing here (scratchpad/find.mjs) — the pad's own
+         rule (scratchpad.css) can't reach into this shadow tree. */
+      ::highlight(ms-find-flash) { background-color: rgba(255, 140, 0, 0.42); }
       /* Widgets are working views, not pages: left-justify prose. */
       .scratch-book p { text-align: left; }
       /* Pre-rendered diff HTML (renderHTML) shares the book typography. */

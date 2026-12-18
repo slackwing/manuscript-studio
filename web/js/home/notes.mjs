@@ -1,9 +1,6 @@
 // Notes on the landing: the note tiles, the All-notes filters, the deep link to a note, and the card a note is born from.
 // Methods of window.WriteSysHome (home.mjs assembles them; `this` is that object).
 
-// Each tile's note object and how to re-mount it (watchNotes).
-const liveTiles = new WeakMap();
-
 export const notes = {
   // ---- All-notes search filters -----------------------------------------
   // The SAME criteria chip-row the settings Daily-task-rules builder uses
@@ -55,58 +52,12 @@ export const notes = {
     if (grid.dataset.noteGhost) this.mountNoteGhost(grid, 'notes');
   },
 
-  // A note in a grid (2026-11-29): the tile is THE live note — the shared
-  // component, every chip and control, bound to the API (note-controller.mjs
-  // mountLiveNote: the same mount the modal and the veil use) — followed by
-  // a caption with where it lives, which opens the note modal (placements).
-  // No frame of its own: the rounded card is for manuscripts / scratchpads /
-  // boards. Someone else's note keeps its text theirs (lockBody).
+  // A note in a grid: THE note tile (notes/note-tile.mjs — the live note
+  // and its caption). Completed or deleted, it leaves this page's lists too.
   noteCardEl(n) {
-    const ctx = n.context || 'no context';
-    const tile = document.createElement('div');
-    tile.className = `note-tile color-${this.esc(n.color)}`;
-    if (n.completed_at) tile.classList.add('note-done'); // All-notes shows completed
-    tile.dataset.noteId = n.note_id;
-    if (n.scratchpad_id) tile.dataset.scratchpadId = n.scratchpad_id;
-    if (n.manuscript_id) tile.dataset.manuscriptId = n.manuscript_id;
-    if (n.sentence_id) tile.dataset.sentenceId = n.sentence_id;
-
-    const W = window.WriteSysNoteWidget;
-    const slot = document.createElement('div');
-    slot.className = 'note-tile-note';
-    tile.appendChild(slot);
-    if (W && W.mountLiveNote) {
-      const me = (window.currentSession && window.currentSession.username) || '';
-      const mount = () => W.mountLiveNote(slot, n, {
-        lockBody: !!(n.owner && me && n.owner !== me),
-        onGone: () => { tile.remove(); this.forgetNote(n.note_id); this.afterTileGone(); },
-        onPinned: () => {},
-      });
-      mount();
-      liveTiles.set(tile, { note: n, mount });
-    } else {
-      const body = document.createElement('p');
-      body.className = 'note-readonly-body';
-      body.textContent = n.body || n.default_body || '(empty note)';
-      slot.appendChild(body);
-    }
-
-    const foot = document.createElement('div');
-    foot.className = 'note-tile-foot';
-    const ctxBtn = document.createElement('span');
-    ctxBtn.className = 'note-tile-ctx';
-    ctxBtn.textContent = ctx;
-    ctxBtn.title = 'Open';
-    ctxBtn.setAttribute('role', 'button');
-    ctxBtn.tabIndex = 0;
-    // The caption opens the note modal (placements); the note itself is
-    // live — clicks in it edit.
-    const open = () => { if (window.WriteSysNoteModal) window.WriteSysNoteModal.open(n.note_id); };
-    ctxBtn.addEventListener('click', open);
-    ctxBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
-    foot.appendChild(ctxBtn);
-    tile.appendChild(foot);
-    return tile;
+    return window.WriteSysNoteWidget.buildNoteTile(n, {
+      onGone: (tile) => { tile.remove(); this.forgetNote(n.note_id); this.afterTileGone(); },
+    });
   },
 
   // A note deleted / completed from its tile leaves the lists the views
@@ -176,17 +127,12 @@ export const notes = {
     W.subscribe((ev) => {
       const tiles = [...document.querySelectorAll(`#home-root .note-tile[data-note-id="${CSS.escape(String(ev.id))}"]`)];
       if (ev.type === 'changed') {
-        tiles.forEach((tile) => {
-          const live = liveTiles.get(tile);
-          if (!live) return;
-          if (live.note !== ev.origin) { Object.assign(live.note, ev.fields); live.mount(); }
-          if (ev.fields.color) tile.className = tile.className.replace(/\bcolor-\S+/, `color-${live.note.color}`);
-        });
+        W.followNoteChange(tiles, ev);
       } else if (ev.type === 'scored') {
         if (this.view() === 'daily') {
           tiles.forEach((tile) => {
-            const live = liveTiles.get(tile);
-            if (live) live.note.done_today = true;
+            const rec = W.tileRecord(tile);
+            if (rec) rec.note.done_today = true;
             this.markDailyDone(tile);
           });
         }

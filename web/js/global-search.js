@@ -1,13 +1,16 @@
 /**
- * Global top-bar search (HOME_PLAN.md): finds manuscripts and scratchpads
- * by name/title over the /api/home payload (server FTS comes later).
- * Selecting a manuscript navigates to it; selecting a scratchpad opens THE
+ * Global top-bar search. Typing suggests manuscripts and scratchpads whose
+ * TITLE holds the phrase (the exact-phrase rule, search-phrase.js — the
+ * same one the server searches with), over the /api/home payload. The first
+ * row is the search itself: Enter on it opens a NEW search tab (the search
+ * page, search.html — every Enter its own tab); arrowing down picks a
+ * title instead. A manuscript opens as its tab; a scratchpad opens THE
  * scratchpad modal — over the landing page or an open manuscript alike.
  */
 const WriteSysGlobalSearch = {
   data: null,
   fetchedAt: 0,
-  activeIdx: -1,
+  activeIdx: 0,
   items: [],
 
   init() {
@@ -36,33 +39,43 @@ const WriteSysGlobalSearch = {
 
   esc(t) { return escapeHTML(t); }, // the one escaper (text-markers.js)
 
+  // Titles holding the phrase, as the dropdown lists them (pure — no DOM).
+  matches(q, data) {
+    const re = window.WriteSysSearchPhrase.compile(q);
+    if (!re) return { manuscripts: [], scratchpads: [] };
+    const has = (t) => { re.lastIndex = 0; return re.test(t || ''); };
+    return {
+      manuscripts: (data.manuscripts || []).filter((m) => has(m.display_name) || has(m.name)).slice(0, 8),
+      scratchpads: (data.scratchpads || []).filter((s) => has(s.title)).slice(0, 8),
+    };
+  },
+
   async render() {
-    const q = this.input.value.trim().toLowerCase();
+    const q = this.input.value.trim();
     if (!q) { this.hide(); return; }
     await this.load();
-    const ms = (this.data.manuscripts || []).filter(m =>
-      m.name.toLowerCase().includes(q) || (m.display_name || '').toLowerCase().includes(q)).slice(0, 8);
-    const sp = (this.data.scratchpads || []).filter(s =>
-      s.title.toLowerCase().includes(q) || (s.sketch || '').toLowerCase().includes(q)).slice(0, 8);
+    if (this.input.value.trim() !== q) return; // typed on while it loaded
+    const { manuscripts: ms, scratchpads: sp } = this.matches(q, this.data);
     this.items = [
-      ...ms.map(m => ({ type: 'manuscript', id: m.manuscript_id, title: m.display_name || m.name, meta: `${(m.word_count || 0).toLocaleString('en-US')} words` })),
-      ...sp.map(s => ({ type: 'scratchpad', id: s.scratchpad_id, title: s.title, meta: new Date(s.updated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) })),
+      { type: 'search', q },
+      ...ms.map(m => ({ type: 'manuscript', id: m.manuscript_id, title: m.display_name || m.name })),
+      ...sp.map(s => ({ type: 'scratchpad', id: s.scratchpad_id, title: s.title })),
     ];
-    this.activeIdx = this.items.length ? 0 : -1;
-    let html = '';
+    this.activeIdx = 0;
+    let html = `<button type="button" class="gs-go" data-idx="0">${window.WriteSysIcons ? window.WriteSysIcons.search(13) : ''}`
+      + `<span class="gs-title">${this.esc(q)}</span><span class="gs-meta">↵</span></button>`;
     if (ms.length) {
       html += '<div class="gs-group">Manuscripts</div>' + ms.map((m, i) =>
-        this.itemHTML(i, 'manuscript', m.display_name || m.name, `${(m.word_count || 0).toLocaleString('en-US')} words`)).join('');
+        this.itemHTML(1 + i, 'manuscript', m.display_name || m.name, `${(m.word_count || 0).toLocaleString('en-US')} words`)).join('');
     }
     if (sp.length) {
       html += '<div class="gs-group">Scratchpads</div>' + sp.map((s, i) =>
-        this.itemHTML(ms.length + i, 'scratchpad', s.title,
+        this.itemHTML(1 + ms.length + i, 'scratchpad', s.title,
           new Date(s.updated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))).join('');
     }
-    if (!html) html = '<div class="gs-empty">Nothing matches.</div>';
     this.dropdown.innerHTML = html;
     this.dropdown.hidden = false;
-    this.dropdown.querySelectorAll('.gs-item').forEach(btn => {
+    this.dropdown.querySelectorAll('[data-idx]').forEach(btn => {
       btn.addEventListener('mousedown', (e) => e.preventDefault());
       btn.addEventListener('click', () => this.pick(parseInt(btn.dataset.idx, 10)));
     });
@@ -78,21 +91,37 @@ const WriteSysGlobalSearch = {
   },
 
   highlight() {
-    this.dropdown.querySelectorAll('.gs-item').forEach((el, i) =>
-      el.classList.toggle('active', i === this.activeIdx));
+    this.dropdown.querySelectorAll('[data-idx]').forEach((el) =>
+      el.classList.toggle('active', +el.dataset.idx === this.activeIdx));
   },
 
   onKey(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      // Enter searches even before the dropdown has drawn (a fast typist).
+      if (this.dropdown.hidden || !this.items.length) this.search(this.input.value);
+      else this.pick(this.activeIdx);
+      return;
+    }
     if (this.dropdown.hidden) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); this.activeIdx = Math.min(this.activeIdx + 1, this.items.length - 1); this.highlight(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); this.activeIdx = Math.max(this.activeIdx - 1, 0); this.highlight(); }
-    else if (e.key === 'Enter') { e.preventDefault(); this.pick(this.activeIdx); }
     else if (e.key === 'Escape') { this.hide(); this.input.blur(); }
+  },
+
+  search(q) {
+    q = String(q || '').trim();
+    if (!q || !window.WriteSysTabs || !window.WriteSysTabs.openSearch) return;
+    this.hide();
+    this.input.value = '';
+    this.input.blur();
+    window.WriteSysTabs.openSearch(q);
   },
 
   pick(idx) {
     const item = this.items[idx];
     if (!item) return;
+    if (item.type === 'search') { this.search(item.q); return; }
     this.hide();
     this.input.value = '';
     if (item.type === 'manuscript') {
@@ -105,6 +134,7 @@ const WriteSysGlobalSearch = {
 
   hide() {
     this.dropdown.hidden = true;
+    this.items = [];
   },
 };
 

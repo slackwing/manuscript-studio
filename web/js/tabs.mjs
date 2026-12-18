@@ -135,7 +135,9 @@ const panelsHost = () => {
   }
   return host;
 };
+// A search tab's query is its name — the pin carries it.
 const PANEL_SRC = {
+  search: (id, p) => 'search.html?id=' + id + '&q=' + encodeURIComponent(p.name),
   manuscript: (id) => './?manuscript_id=' + id,
   scratchpad: (id) => 'pad.html?scratchpad_id=' + id,
   board: (id) => 'home.html?view=board&board_id=' + id,
@@ -148,7 +150,7 @@ const ensureFrame = (key) => {
   if (!p) return;
   const frame = document.createElement('iframe');
   frame.className = 'ms-panel';
-  frame.src = PANEL_SRC[p.type](p.id) + (pendingHash.get(key) || ''); // a deep link rides in
+  frame.src = PANEL_SRC[p.type](p.id, p) + (pendingHash.get(key) || ''); // a deep link rides in
   pendingHash.delete(key);
   // Clicks inside an iframe never bubble out — reach in (same-origin) so
   // interacting with a pane focuses it; the pane is computed at event time
@@ -231,7 +233,7 @@ const atHashOf = (hash) => {
   const m = (hash || '').match(/[#&]at=([^&]+)/);
   return m ? '#at=' + m[1] : '';
 };
-const TAB_HASH = /[#&]tab=([msgcb]\d+)/;
+const TAB_HASH = /[#&]tab=([msgcbq]\d+)/;
 // A shell hash naming a manuscript's spot: remembered, and carried into its
 // panel (forwarded live, or ridden in on load).
 const takeAt = (key, hash) => {
@@ -349,6 +351,15 @@ const openBoard = (id, name) => openTab('board', id, name);
 // and ⓘ open them instead of navigating.
 const openSettings = () => openTab('settings', 1, 'Settings');
 const openCheatsheet = () => openTab('cheatsheet', 1, 'Syntax');
+// Every search is a NEW tab (several stay open side by side); its query is
+// its name, its id when it was asked — unique across browser tabs.
+let lastSearchId = 0;
+const openSearch = (q) => {
+  const text = String(q || '').trim().replace(/\s+/g, ' ');
+  if (!text) return;
+  lastSearchId = Math.max(Date.now(), lastSearchId + 1);
+  openTab('search', lastSearchId, text);
+};
 
 // ---- LINK ROUTER (2026-09-11): ONE layer for every same-origin link — a
 // click on any <a href> in the shell or a panel, and every programmatic
@@ -494,6 +505,7 @@ const isActive = (p) => {
   if (!SHELL) {
     if (p.type === 'settings') return /settings\.html$/.test(location.pathname);
     if (p.type === 'cheatsheet') return /cheatsheet\.html$/.test(location.pathname);
+    if (p.type === 'search') return /search\.html$/.test(location.pathname) && +new URLSearchParams(location.search).get('id') === p.id;
     return p.type === 'manuscript' ? p.id === bookId() && !openPadId() : p.id === openPadId();
   }
   const k = keyOf(p);
@@ -587,6 +599,6 @@ const close = (type, id) => {
 const keyFor = (type, id) => keyOf({ type, id });
 
 window.WriteSysTabs = {
-  pin, close, rename, isPinned, render, openManuscript, openPad, openSettings, openCheatsheet, openBoard,
+  pin, close, rename, isPinned, render, openManuscript, openPad, openSettings, openCheatsheet, openBoard, openSearch,
   activate, rememberAt, keyFor, route, paneRoot, _classify: classify,
 };

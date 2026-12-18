@@ -11,8 +11,9 @@ SCRATCHPAD_PLAN.md (whose deferred "Evernote-style homepage" this is).
    same page to a scrollable all-cards grid (`?view=manuscripts|scratchpads`).
 2. **Global top bar** (shared component, both pages): home icon + the
    "manuscript studio" wordmark — BOTH click through to the landing page —
-   then a **search box**. Search v1 finds manuscripts and scratchpads by
-   name/title (server FTS later). Selecting a manuscript opens it; selecting
+   then a **search box**. It suggests manuscripts and scratchpads by title
+   (the exact-phrase rule; Enter searches everything — SEARCH_PLAN.md).
+   Selecting a manuscript opens it; selecting
    a scratchpad opens **the modal** — over the landing page or over an open
    manuscript alike. No more Scratchpads button; no more manuscript
    dropdown (picker deleted; its test replaced by a search test).

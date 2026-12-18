@@ -7,9 +7,11 @@ const PINS_KEY = 'ms_pinned_tabs';
 const SPLIT_KEY = 'ms_split'; // { right: [keys], dividerPct }
 export const STORAGE_KEYS = [PINS_KEY, SPLIT_KEY];
 
-// 'm42' / 's7877' / 'g1' / 'c1' / 'b3' — settings takes 'g' (gear), the
-// syntax cheatsheet 'c'; 's' is scratchpads'.
-export const keyOf = (p) => (p.type === 'settings' ? 'g' : p.type[0]) + p.id;
+// 'm42' / 's7877' / 'g1' / 'c1' / 'b3' / 'q1734…' — settings takes 'g'
+// (gear), the syntax cheatsheet 'c', a search 'q' (query); 's' is
+// scratchpads'.
+const LETTER = { settings: 'g', search: 'q' };
+export const keyOf = (p) => (LETTER[p.type] || p.type[0]) + p.id;
 
 export function readPins() {
   try { return JSON.parse(localStorage.getItem(PINS_KEY)) || []; } catch (e) { return []; }

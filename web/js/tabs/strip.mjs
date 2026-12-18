@@ -10,7 +10,8 @@ import { keyOf } from './layout-store.mjs';
 
 const svg = (body) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${body}</svg>`;
 // Icon tabs — Home, Settings and the syntax cheatsheet wear a glyph; the
-// title carries the name.
+// title carries the name. A search wears the house magnifier (icons.js)
+// AND its terms.
 const ICON = {
   home: svg('<path fill="currentColor" d="M8 1 1 7h2v7h4v-4h2v4h4V7h2L8 1z"/>'),
   settings: svg('<path fill="currentColor" d="M8 4.75a3.25 3.25 0 100 6.5 3.25 3.25 0 000-6.5zM6.5 8a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z"/>'
@@ -99,7 +100,16 @@ export function renderStrip(host, view, act) {
   const mkPinTab = (bar, p) => {
     const active = view.isActive(p);
     const tab = mkTab(bar, 'ms-tab-' + p.type, p.name, active, () => act.go(p));
-    if (ICON[p.type]) tab.querySelector('.ms-tab-label').innerHTML = ICON[p.type];
+    if (p.type === 'search') {
+      const label = tab.querySelector('.ms-tab-label');
+      label.innerHTML = window.WriteSysIcons ? window.WriteSysIcons.search(14) : '';
+      const terms = document.createElement('span');
+      terms.className = 'ms-tab-terms';
+      terms.textContent = p.name;
+      label.appendChild(terms);
+    } else if (ICON[p.type]) {
+      tab.querySelector('.ms-tab-label').innerHTML = ICON[p.type];
+    }
     if (active) addRefresh(tab, () => act.refresh(p));
     const x = document.createElement('span');
     x.className = 'ms-tab-x';

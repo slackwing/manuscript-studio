@@ -120,3 +120,43 @@ func TestRead_MissingTargetLeftAsWritten(t *testing.T) {
 		t.Errorf("a missing target was rewritten: %s", out)
 	}
 }
+
+// A module's stamped URL is the same in every file that imports it — even
+// inside an import cycle. When the cycle was cut wherever the walk happened
+// to enter it, two importers stamped two different ?v= for the same file
+// and the browser loaded it TWICE: two instances, two copies of its state
+// (pad-notes.mjs ↔ scroll.mjs — a module reading pad-notes' active editor
+// through scroll's copy found none).
+func TestRead_OneURLPerFileThroughACycle(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a.mjs", `import './b.mjs'; export const a = 1;`)
+	write(t, root, "b.mjs", `import './a.mjs'; export const b = 1;`)
+	write(t, root, "c.mjs", `import './a.mjs'; import './b.mjs';`)
+	write(t, root, "d.mjs", `import './b.mjs'; import './a.mjs';`)
+	as := &Assets{Root: root}
+	urls := map[string]map[string]bool{} // target → every ?v= stamped for it
+	for _, from := range []string{"a.mjs", "b.mjs", "c.mjs", "d.mjs"} {
+		out, _, err := as.Read(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`'\./([a-z]\.mjs)\?v=([0-9a-f]+)'`).FindAllStringSubmatch(string(out), -1) {
+			if urls[m[1]] == nil {
+				urls[m[1]] = map[string]bool{}
+			}
+			urls[m[1]][m[2]] = true
+		}
+	}
+	for target, vs := range urls {
+		if len(vs) != 1 {
+			t.Errorf("%s stamped %d ways: %v", target, len(vs), vs)
+		}
+	}
+	// Still a content hash: an edit anywhere in the cycle changes both.
+	h1, _ := as.Hash("a.mjs")
+	write(t, root, "b.mjs", `import './a.mjs'; export const b = 2;`)
+	h2, _ := as.Hash("a.mjs")
+	if h1 == h2 {
+		t.Error("a.mjs's hash ignored an edit to b.mjs")
+	}
+}

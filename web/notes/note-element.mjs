@@ -6,6 +6,7 @@ import { PIN_SVG } from './note-model.mjs';
 import { buildColorCircle, wireHideChip } from './note-chips.mjs';
 import { renderTags, startTagInput, tagCounts } from './note-tags.mjs';
 import { autoResize, twoClick, armStar, markSaveFailed, touchRecent, updateDims, fillReadonlyBody } from './note-controls.mjs';
+import { markFind } from './note-find.mjs';
 
 const CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 20 20"><path d="M4 10l4 4 8-8" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 20 20"><path d="M6 2h8M3 5h14M5 5l1 12h8l1-12M8 8v6M12 8v6" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -165,7 +166,9 @@ const CONTROLS = '.note-trash, .complete-check, .points-star, .blocked-chip, .pi
 //   opts     — { readOnly (nothing editable), lockBody (someone else's
 //                words: text read-only, chips live), showDelete,
 //                showComplete, showPoints, allowHide, hideColorCircle,
-//                collapsed, expandable }
+//                collapsed, expandable, find ({start, end} — the text
+//                scrolls in a fixed height with that range marked:
+//                note-find.mjs) }
 export function buildNoteElement(note, handlers, opts) {
   handlers = handlers || {};
   opts = opts || {};
@@ -190,6 +193,7 @@ export function buildNoteElement(note, handlers, opts) {
     // A clamped preview, no events. The bottom row is edit-only — except
     // the eye where the host offers hiding (the row then holds it alone).
     fillReadonlyBody(noteEl, note);
+    markFind(noteEl, opts.find);
     const row = noteEl.querySelector('.priority-flag-container');
     if (opts.allowHide) row.classList.add('row-hide-only');
     else row.style.display = 'none';
@@ -203,6 +207,7 @@ export function buildNoteElement(note, handlers, opts) {
   if (lockBody) fillReadonlyBody(noteEl, note);
   const ta = noteEl.querySelector('.note-input');
   if (ta) wireText(noteEl, ta, note, handlers, commit);
+  markFind(noteEl, opts.find);
   wirePin(noteEl, note, handlers, commit);
   wireHideChip(noteEl, note, handlers);
   wireBlocked(noteEl, note, handlers, commit);

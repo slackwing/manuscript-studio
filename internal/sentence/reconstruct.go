@@ -33,7 +33,25 @@ func IsStructuralText(text string) bool {
 //     only ever joins suggested sentences; round trips are unchanged.
 //   - The output ends with a trailing newline (matches typical source files).
 func Reconstruct(sentences []string) string {
+	return reconstruct(sentences, nil)
+}
+
+// ReconstructSpans is Reconstruct plus where each sentence landed: starts[i]
+// is the byte offset in the text where sentence i's own bytes begin (its
+// paragraph marker included; separators the rebuild adds are not). A byte
+// at offset k belongs to the last sentence whose start is <= k.
+func ReconstructSpans(sentences []string) (string, []int) {
+	starts := make([]int, 0, len(sentences))
+	return reconstruct(sentences, &starts), starts
+}
+
+func reconstruct(sentences []string, starts *[]int) string {
 	var b strings.Builder
+	at := func() {
+		if starts != nil {
+			*starts = append(*starts, b.Len())
+		}
+	}
 	prevWasStructural := false // last emit was a block &-command
 	prevWasContent := false    // last emit was a content sentence (vs. structural or nothing)
 	prevText := ""             // the last content sentence emitted (em-dash glue)
@@ -45,6 +63,7 @@ func Reconstruct(sentences []string) string {
 			if b.Len() > 0 {
 				ensureTrailingBlankLine(&b)
 			}
+			at()
 			b.WriteString(s)
 			b.WriteByte('\n')
 			prevWasStructural = true
@@ -58,15 +77,19 @@ func Reconstruct(sentences []string) string {
 				// Structural line already ended with "\n"; one more newline
 				// gives the blank-line gap, then the body sans marker.
 				b.WriteByte('\n')
+				at()
 				b.WriteString(s[len(MarkerSection):])
 			} else {
+				at()
 				b.WriteString(s)
 			}
 		case strings.HasPrefix(s, MarkerParagraph):
+			at()
 			b.WriteString(s)
 		default:
 			if prevWasStructural {
 				b.WriteByte('\n')
+				at()
 				b.WriteString(s)
 			} else if prevWasContent && !strings.HasPrefix(s, "\n") {
 				// Continuation within a paragraph: one space, none at an
@@ -74,11 +97,13 @@ func Reconstruct(sentences []string) string {
 				if !EmDashGlue(prevText, s) {
 					b.WriteByte(' ')
 				}
+				at()
 				b.WriteString(s)
 			} else {
 				// Starts with its own separator (e.g. "\n&sketch#…{}" — the
 				// own-line anchor form): no space, or it trails the previous
 				// line.
+				at()
 				b.WriteString(s)
 			}
 		}

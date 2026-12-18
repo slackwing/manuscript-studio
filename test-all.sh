@@ -27,6 +27,8 @@ FAST_TESTS=(
   test-tabs-units
   test-command-corpus-units
   test-emdash-glue-units
+  test-search-units
+  test-search
   test-carry-breaks-units
   test-copy-selection-units
   test-note-events-units

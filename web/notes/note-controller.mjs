@@ -22,6 +22,7 @@
 // showManuscriptChip, …) passes through to buildNoteElement.
 import { buildNoteElement } from './note-element.mjs';
 import { autoResize, markSaveFailed, updateDims } from './note-controls.mjs';
+import { revealFind } from './note-find.mjs';
 import { publish } from './note-events.mjs';
 
 // Every note write in flight in this document. settled() resolves once they
@@ -130,11 +131,14 @@ export function createNoteController(note, hooks) {
   });
 }
 
-// mountLiveNote(host, note, { onGone, onPinned, lockBody, focus }): THE note
-// — every chip and control, bound to the API — into host (replacing a
-// previous mount): the modal, the grid tiles, the mantras veil. lockBody for
-// someone else's note (the text is theirs; chips stay live). Completing or
-// deleting it hands it back (onGone). Returns the element.
+// mountLiveNote(host, note, { onGone, onPinned, lockBody, focus, find }):
+// THE note — every chip and control, bound to the API — into host
+// (replacing a previous mount): the modal, the grid tiles, the mantras
+// veil, the search page. lockBody for someone else's note (the text is
+// theirs; chips stay live). find ({start, end}) marks a found range and
+// scrolls the text to it (note-find.mjs); typing retires it, so a re-mount
+// (a colour change) doesn't mark a stale range. Completing or deleting it
+// hands it back (onGone). Returns the element.
 export function mountLiveNote(host, note, opts) {
   opts = Object.assign({}, opts || {}, { host });
   const had = host.querySelector(':scope > .sticky-note');
@@ -144,15 +148,28 @@ export function mountLiveNote(host, note, opts) {
     rerender: () => mountLiveNote(host, note, opts),
     gone: () => { if (opts.onGone) opts.onGone(note); },
     onPinned: () => { if (opts.onPinned) opts.onPinned(note); },
-  }), { showDelete: true, showComplete: true, lockBody: !!opts.lockBody });
+  }), {
+    showDelete: true, showComplete: true, lockBody: !!opts.lockBody,
+    find: opts.find ? { start: opts.find.start, end: opts.find.end, cleared: () => { opts.find = null; } } : null,
+  });
   if (had) had.replaceWith(el); else host.appendChild(el);
   const ta = el.querySelector('.note-input');
-  if (ta) {
-    autoResize(ta);
-    if (focused || opts.focus) {
-      ta.focus();
-      try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) { /* not a text control */ }
-    }
+  // The note grows with its text — measured where it is laid out. A host
+  // still detached (a grid tile built before it is placed) measures 0 and
+  // the text was clipped at the textarea's minimum; so fit again once it is
+  // in the document, and once the hand (Caveat) has loaded, whose metrics
+  // differ. Then a found range scrolls into view (note-find.mjs).
+  const fit = () => {
+    if (!el.isConnected) return;
+    if (ta) autoResize(ta);
+    if (opts.find) revealFind(el);
+  };
+  if (ta) autoResize(ta);
+  if (ta && (focused || opts.focus)) {
+    ta.focus();
+    try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (e) { /* not a text control */ }
   }
+  requestAnimationFrame(fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   return el;
 }

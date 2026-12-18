@@ -1,0 +1,19 @@
+{
+  "about": "The exact-phrase rule: Go internal/search Compile/Find (server search) and web/js/search-phrase.js (the top-bar title match, a search page note copy re-finding its match) both run these. Matches are the matched substrings, in order.",
+  "cases": [
+    { "q": "harbor road", "text": "the Harbor Road gate", "matches": ["Harbor Road"] },
+    { "q": "harbor road", "text": "harbor, road", "matches": [] },
+    { "q": "harbor road", "text": "road harbor", "matches": [] },
+    { "q": "harbor road", "text": "the harbor\n\troad", "matches": ["harbor\n\troad"] },
+    { "q": "harbor road", "text": "harbor road", "matches": [] },
+    { "q": "  harbor   road ", "text": "harbor road", "matches": ["harbor road"] },
+    { "q": "don't", "text": "I don’t know", "matches": ["don’t"] },
+    { "q": "“so”", "text": "he said \"so\"", "matches": ["\"so\""] },
+    { "q": "a.b (c)", "text": "a.b (c) axb c", "matches": ["a.b (c)"] },
+    { "q": "go", "text": "go go", "matches": ["go", "go"] },
+    { "q": "Été", "text": "un été chaud", "matches": ["été"] },
+    { "q": "pad", "text": "Padded paddle", "matches": ["Pad", "pad"] },
+    { "q": "x+y", "text": "x+y and xxy", "matches": ["x+y"] }
+  ],
+  "invalid": ["", "   \n\t"]
+}

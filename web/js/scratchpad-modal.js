@@ -20,16 +20,24 @@ const WriteSysScratchpadModal = {
   },
 
   // ONE grammar for the pad deep-link hash — modal.mjs (writer) and
-  // restoreFromHash (reader) both parse through here.
+  // restoreFromHash (reader) both parse through here. A search hit rides
+  // as find=<the matched text>&near=<block>.<offset> (prose) or, with
+  // sketch/variation, near=<offset>.<text length> (scratchpad/find.mjs).
   parseHash(h) {
     h = h || '';
     const sp = h.match(/[#&]scratchpad=(\d+)/);
     const sk = h.match(/[#&]sketch=([a-z0-9]+)/i);
     const ord = h.match(/[#&]variation=(\d+)/);
+    const fd = h.match(/[#&]find=([^&]*)/);
+    const nr = h.match(/[#&]near=(\d+)\.(\d+)/);
+    let find = '';
+    try { find = fd ? decodeURIComponent(fd[1]) : ''; } catch (e) { /* a mangled link finds nothing */ }
     return {
       scratchpadId: sp ? parseInt(sp[1], 10) : 0,
       sketchId: sk ? sk[1] : null,
       ordinal: ord ? parseInt(ord[1], 10) : 0,
+      find,
+      near: nr ? [parseInt(nr[1], 10), parseInt(nr[2], 10)] : [0, 0],
     };
   },
 
@@ -65,8 +73,9 @@ const WriteSysScratchpadModal = {
     const dl = this.parseHash(window.location.hash);
     if (!dl.scratchpadId) return;
     if (this._mod && this._mod.ScratchpadModal.currentId() === dl.scratchpadId) {
-      // Same pad already open — just scroll to the variation, if any.
-      if (dl.sketchId && dl.ordinal) this._mod.ScratchpadModal.scrollToVariationWidget(dl.sketchId, dl.ordinal);
+      // Same pad already open — just go to the hit or the variation, if any.
+      if (dl.find) this._mod.ScratchpadModal.revealHit(dl);
+      else if (dl.sketchId && dl.ordinal) this._mod.ScratchpadModal.scrollToVariationWidget(dl.sketchId, dl.ordinal);
     } else {
       this.open(dl.scratchpadId);
     }

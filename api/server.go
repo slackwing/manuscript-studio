@@ -49,6 +49,7 @@ type Server struct {
 	boardHandlers      *handlers.BoardHandlers
 	featureHandlers    *handlers.FeatureHandlers
 	homeHandlers       *handlers.HomeHandlers
+	searchHandlers     *handlers.SearchHandlers
 	adminHandlers      *handlers.AdminHandlers
 	signupHandlers     *handlers.SignupHandlers
 
@@ -138,6 +139,10 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool) *Server {
 			DB:           dbWrapper,
 			SessionStore: sessionStore,
 			Config:       cfg,
+		},
+		searchHandlers: &handlers.SearchHandlers{
+			DB:     dbWrapper,
+			Config: cfg,
 		},
 		adminHandlers: &handlers.AdminHandlers{
 			DB:        dbWrapper,

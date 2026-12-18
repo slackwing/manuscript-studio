@@ -189,3 +189,37 @@ func TestEmDashGlue_SharedCorpus(t *testing.T) {
 		}
 	}
 }
+
+// ReconstructSpans returns Reconstruct's exact text, and each start points at
+// that sentence's own bytes: every branch (structural, section marker after
+// a command, paragraph marker, continuation, em-dash glue) lands right.
+func TestReconstructSpans(t *testing.T) {
+	sentences := []string{
+		"&chapter{One}",
+		"\n\nFirst para.",
+		"Still first—",
+		"glued on.",
+		"\n\tSecond para.",
+		"&chapter{Two}",
+		"After the command.",
+	}
+	text, starts := ReconstructSpans(sentences)
+	if want := Reconstruct(sentences); text != want {
+		t.Fatalf("text differs from Reconstruct:\n got %q\nwant %q", text, want)
+	}
+	if len(starts) != len(sentences) {
+		t.Fatalf("got %d starts for %d sentences", len(starts), len(sentences))
+	}
+	for i, s := range sentences {
+		own := s
+		if strings.HasPrefix(text[starts[i]:], strings.TrimPrefix(s, MarkerSection)) && !strings.HasPrefix(text[starts[i]:], s) {
+			own = strings.TrimPrefix(s, MarkerSection) // the section gap after a command is the rebuild's
+		}
+		if !strings.HasPrefix(text[starts[i]:], own) {
+			t.Errorf("sentence %d %q: text at its start is %q", i, s, text[starts[i]:])
+		}
+		if i > 0 && starts[i] <= starts[i-1] {
+			t.Errorf("starts not increasing at %d: %v", i, starts)
+		}
+	}
+}

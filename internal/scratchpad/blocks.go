@@ -107,3 +107,41 @@ func Summary(doc json.RawMessage, n int) (preview string, variationIDs []int, er
 	}
 	return string(runes), variationIDs, nil
 }
+
+// TextBlocks returns the text of every textblock (paragraph, heading) in
+// document order — the pad's prose, as search reads it. Inline content
+// reads as the reader sees it: text runs, a noteRef's highlighted text, a
+// hard break as "\n". Sketch placements, note blocks and images are not
+// textblocks and contribute nothing. Empty blocks stay, so an index here
+// is the same textblock in the editor's doc.descendants walk
+// (web/scratchpad/find.mjs).
+func TextBlocks(doc json.RawMessage) ([]string, error) {
+	var root map[string]interface{}
+	if err := json.Unmarshal(doc, &root); err != nil {
+		return nil, fmt.Errorf("parse doc: %w", err)
+	}
+	var out []string
+	walk(root, func(n pmNode) {
+		if t, _ := n["type"].(string); t != "paragraph" && t != "heading" {
+			return
+		}
+		var b []byte
+		content, _ := n["content"].([]interface{})
+		for _, c := range content {
+			child, _ := c.(map[string]interface{})
+			switch child["type"] {
+			case "text":
+				s, _ := child["text"].(string)
+				b = append(b, s...)
+			case "noteRef":
+				attrs, _ := child["attrs"].(map[string]interface{})
+				s, _ := attrs["text"].(string)
+				b = append(b, s...)
+			case "hard_break":
+				b = append(b, '\n')
+			}
+		}
+		out = append(out, string(b))
+	})
+	return out, nil
+}

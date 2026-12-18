@@ -12,6 +12,8 @@
 //                        surface in the document that shows it
 //   note-uncreated.mjs   buildUncreatedNote — the card a note is born from
 //   note-criteria.mjs    the criteria row and matcher (rules, filters)
+//   note-find.mjs        the `find` option: a found range, marked + scrolled to
+//   note-tile.mjs        buildNoteTile — a note in a grid, with its caption
 // Modules import what they need; classic scripts reach the same API as
 // window.WriteSysNoteWidget until they become modules too.
 import { COLORS, typeColor, squareCols } from './note-model.mjs';
@@ -21,6 +23,7 @@ import { createNoteController, mountLiveNote, settled } from './note-controller.
 import { buildUncreatedNote } from './note-uncreated.mjs';
 import { subscribe } from './note-events.mjs';
 import { buildCriteriaRow, criteriaMatches } from './note-criteria.mjs';
+import { buildNoteTile, tileRecord, followNoteChange } from './note-tile.mjs';
 
 export const WriteSysNoteWidget = Object.freeze({
   COLORS,
@@ -37,5 +40,8 @@ export const WriteSysNoteWidget = Object.freeze({
   buildColorDot,
   buildCriteriaRow,
   criteriaMatches,
+  buildNoteTile,
+  tileRecord,
+  followNoteChange,
 });
 window.WriteSysNoteWidget = WriteSysNoteWidget;

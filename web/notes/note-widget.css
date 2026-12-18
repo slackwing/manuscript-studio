@@ -63,13 +63,43 @@
    alike, in every host. ONE set of values; variants may clamp/clip but
    never restate the face. */
 .note-readonly-body,
-.sticky-note .note-input {
+.sticky-note .note-input,
+.note-find-mirror {
   font-family: "Caveat", "Helvetica", sans-serif;
   font-size: 18px;
   line-height: 1.2;
   color: #333;
 }
 .note-readonly-body { white-space: pre-wrap; }
+
+/* A note showing a found phrase (buildNoteElement `find` — note-find.mjs,
+   the search page): the text scrolls within the height a square note gives
+   it (232 − padding − the two control rows), so a long note keeps the
+   note's square; the phrase is marked in a mirror BEHIND the textarea (same
+   face, same wrapping, transparent ink) — a textarea can't colour a range
+   of its own text. */
+.sticky-note-find .note-container {
+  position: relative;
+  min-height: 0;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.sticky-note-find .note-input { position: relative; z-index: 1; flex: none; }
+.note-find-mirror {
+  position: absolute;
+  inset: 0 0 auto 0;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+.note-find-mark {
+  color: inherit;
+  background: rgba(255, 140, 0, 0.42);
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px rgba(255, 140, 0, 0.42);
+}
+.note-find-mirror .note-find-mark { color: transparent; }
 
 /* 052: a blank note's DEFAULT text on read-only cards — the same quiet
    look as the editable note's placeholder. */

@@ -960,3 +960,8 @@ textarea.sn-mono-ro::selection { background: #bcd6ee; }
   color: #a49b8a; font-size: 14px; line-height: 1; padding: 1px 5px;
 }
 .pw-nav-prev:hover, .pw-nav-next:hover { color: #57503f; }
+
+/* A search hit landing in the pad (scratchpad/find.mjs): a CSS highlight,
+   so the doc's DOM is untouched. The sketch preview's shadow tree states
+   the same rule (scratch-render.js). */
+::highlight(ms-find-flash) { background-color: rgba(255, 140, 0, 0.42); }

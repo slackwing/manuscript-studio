@@ -88,6 +88,7 @@ func (s *Server) apiRoutes() []route {
 		{"POST", "/manuscripts/{manuscript_id}/migrations/{migration_id}/push-suggestions", need(perm.CommitAndPushSuggestions, handlers.ByManuscript), s.suggestionHandlers.HandlePushSuggestions},
 		{"GET", "/manuscripts/{manuscript_id}/migrations/{migration_id}/push-state", need(perm.SeeManuscript, handlers.ByManuscript), s.suggestionHandlers.HandleGetPushState},
 		{"GET", "/home", session(""), s.homeHandlers.HandleHome},
+		{"GET", "/search", session("only the caller's notes, pads and sketches; manuscripts they may see"), s.searchHandlers.HandleSearch},
 		{"GET", "/daily-tasks", need(handlers.AnyRole, handlers.ByManuscriptQuery), s.homeHandlers.HandleDailyTasks},
 		{"GET", "/points-daily", session(""), s.homeHandlers.HandleDailyPoints},
 		{"GET", "/daily-rules", session(""), s.dailyRuleHandlers.HandleList},

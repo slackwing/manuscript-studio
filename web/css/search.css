@@ -1,0 +1,82 @@
+/* The search page (search.html, search-page.mjs). Layout and section heads
+   come from home.css; notes are THE note tile (home.css .note-tile, the
+   note component's own sheet). Only the page head and the result cards
+   are this sheet's. */
+
+.search-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 22px;
+  font: 400 24px Georgia, serif;
+  color: #2a2620;
+  min-width: 0;
+}
+.search-head svg { flex: none; color: #57503f; }
+.search-terms { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Notes: as many per row as fit, then the next row (the note grid's own
+   rule, note-widget.css .sticky-note-grid) — the tiles are its cells. */
+.search-notes { gap: 14px; }
+
+/* A result card: the full width, as tall as its few lines. */
+.search-cards { display: flex; flex-direction: column; gap: 10px; }
+.search-card {
+  display: block;
+  background: #fff;
+  border: 1px solid #e3e0d8;
+  border-radius: 10px;
+  padding: 11px 16px 13px;
+  color: #222;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(40, 32, 16, 0.06);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+a.search-card:hover {
+  border-color: #cfc6b0;
+  box-shadow: 0 6px 18px -10px rgba(40, 32, 16, 0.35);
+}
+.search-card-homeless { opacity: 0.7; cursor: default; }
+
+.search-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  min-width: 0;
+  font: 12px "Helvetica", sans-serif;
+}
+.search-kind {
+  flex: none;
+  font-size: 10px;
+  color: #fff;
+  border-radius: 4px;
+  padding: 1px 6px;
+  background: #8a7d5c;
+}
+.search-card-manuscript .search-kind { background: #57503f; } /* the book's colour (tabs, top bar) */
+.search-card-pad .search-kind { background: var(--accent); }   /* a pad's */
+.search-card-sketch .search-kind { background: #5f7a52; }
+.search-card .card-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #444;
+}
+.search-card-date { flex: none; font-size: 11px; color: #999; }
+
+/* The text, as written: its line breaks kept, its spacing collapsed. */
+.search-card-text {
+  font: 14px/1.55 Georgia, serif;
+  color: #3a3630;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.search-card-text mark {
+  color: inherit;
+  background: rgba(255, 140, 0, 0.42); /* the note's find mark (note-widget.css) */
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px rgba(255, 140, 0, 0.42);
+}
